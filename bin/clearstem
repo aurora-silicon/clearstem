@@ -4,6 +4,7 @@ set -euo pipefail
 # clearstem: compositor-agnostic text rendering tuner (https://github.com/aurora-silicon/clearstem)
 ENV_FILE="$HOME/.config/environment.d/10-clearstem.conf"
 LEGACY_ENV_FILE="$HOME/.config/environment.d/10-macos-fonts.conf"
+PLASMA_ENV_FILE="$HOME/.config/plasma-workspace/env/10-clearstem.sh"
 HYPR_LUA="$HOME/.config/hypr/hyprland.lua"
 HYPR_CONF="$HOME/.config/hypr/clearstem.conf"
 
@@ -44,6 +45,33 @@ QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
 EOF
 }
 
+update_plasma_env_file() {
+  local path="$1" ft_gamma="$2" ft_darken="$3" cairo_gamma="$4" ft_props="$5"
+  mkdir -p "$(dirname "$path")"
+  cat >"$path" <<EOF
+#!/bin/sh
+# Clearstem KDE Plasma session environment (https://github.com/aurora-silicon/clearstem)
+export FREETYPE_PROPERTIES="$ft_props"
+export CLEARSTEM_DARKEN="$ft_darken"
+export CLEARSTEM_FT_GAMMA="$ft_gamma"
+export CLEARSTEM_CAIRO_GAMMA="$cairo_gamma"
+export CLEARSTEM_GTK_GAMMA="$cairo_gamma"
+export FREETYPE_MACOS_DARKEN="$ft_darken"
+export FREETYPE_MACOS_GAMMA="$ft_gamma"
+export CAIRO_MACOS_GAMMA="$cairo_gamma"
+export QML_DISABLE_DISTANCEFIELD=1
+export QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
+EOF
+  chmod +x "$path"
+}
+
+is_kde_present() {
+  [[ "${XDG_CURRENT_DESKTOP:-}" == *KDE* ]] \
+    || [[ -d "$HOME/.config/plasma-workspace" ]] \
+    || [[ -f "$HOME/.config/kdeglobals" ]] \
+    || command -v plasmashell >/dev/null 2>&1
+}
+
 apply_values() {
   local ft_gamma="$1"
   local ft_darken="$2"
@@ -52,6 +80,11 @@ apply_values() {
 
   update_env_file "$ENV_FILE" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
   [[ -f "$LEGACY_ENV_FILE" ]] && rm -f "$LEGACY_ENV_FILE"
+
+  # KDE Plasma session env (sourced on login for both Wayland and X11)
+  if is_kde_present; then
+    update_plasma_env_file "$PLASMA_ENV_FILE" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
+  fi
 
   # Hyprland Lua (Omarchy)
   if [[ -f "$HYPR_LUA" ]]; then
@@ -119,6 +152,7 @@ EOF
 cmd="${1:-status}"
 case "$cmd" in
   status)
+    echo "Desktop: ${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown})"
     echo "Packages:"
     if command -v pacman >/dev/null 2>&1; then
       echo "  $(pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
