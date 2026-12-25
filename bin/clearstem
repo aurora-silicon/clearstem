@@ -16,11 +16,11 @@ Usage:
 
 Presets:
   balanced  Default Clearstem curve: pure stem darkening (FT gamma=1.0, darken=1.0)
-            + polarity-aware Cairo blending (1.45 dark-on-light, 0.90 light-on-dark).
+            + polarity-aware Cairo & GTK4 GSK blending (1.45 dark-on-light, 0.90 light-on-dark).
             Zero double-gamma in Chromium/WebKitGTK/Electron, zero OLED dark-mode bloom.
-  crisp     Slightly punchier globally (FT gamma=1.12, darken=1.0, Cairo=1.40,0.92).
-  heavy     Heavier Retina ink (FT gamma=1.20, darken=1.2, Cairo=1.55,0.95).
-  stock     Revert runtime behavior to stock Linux FreeType + Cairo.
+  crisp     Slightly punchier globally (FT gamma=1.12, darken=1.0, Cairo/GTK4=1.40,0.92).
+  heavy     Heavier Retina ink (FT gamma=1.20, darken=1.2, Cairo/GTK4=1.55,0.95).
+  stock     Revert runtime behavior to stock Linux FreeType + Cairo + GTK4.
 EOF
 }
 
@@ -33,9 +33,12 @@ FREETYPE_PROPERTIES=$ft_props
 CLEARSTEM_DARKEN=$ft_darken
 CLEARSTEM_FT_GAMMA=$ft_gamma
 CLEARSTEM_CAIRO_GAMMA=$cairo_gamma
+CLEARSTEM_GTK_GAMMA=$cairo_gamma
 FREETYPE_MACOS_DARKEN=$ft_darken
 FREETYPE_MACOS_GAMMA=$ft_gamma
 CAIRO_MACOS_GAMMA=$cairo_gamma
+QML_DISABLE_DISTANCEFIELD=1
+QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough
 EOF
 }
 
@@ -59,9 +62,12 @@ pairs = [
     ("CLEARSTEM_DARKEN", darken),
     ("CLEARSTEM_FT_GAMMA", ft_gamma),
     ("CLEARSTEM_CAIRO_GAMMA", cairo_gamma),
+    ("CLEARSTEM_GTK_GAMMA", cairo_gamma),
     ("FREETYPE_MACOS_DARKEN", darken),
     ("FREETYPE_MACOS_GAMMA", ft_gamma),
     ("CAIRO_MACOS_GAMMA", cairo_gamma),
+    ("QML_DISABLE_DISTANCEFIELD", "1"),
+    ("QT_SCALE_FACTOR_ROUNDING_POLICY", "PassThrough"),
 ]
 for k, v in pairs:
     pat = rf'hl\.env\("{k}",[^\n]*\)'
@@ -82,6 +88,9 @@ env = FREETYPE_PROPERTIES,$ft_props
 env = CLEARSTEM_DARKEN,$ft_darken
 env = CLEARSTEM_FT_GAMMA,$ft_gamma
 env = CLEARSTEM_CAIRO_GAMMA,$cairo_gamma
+env = CLEARSTEM_GTK_GAMMA,$cairo_gamma
+env = QML_DISABLE_DISTANCEFIELD,1
+env = QT_SCALE_FACTOR_ROUNDING_POLICY,PassThrough
 EOF
     command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
   fi
@@ -93,12 +102,15 @@ EOF
       "CLEARSTEM_DARKEN=$ft_darken" \
       "CLEARSTEM_FT_GAMMA=$ft_gamma" \
       "CLEARSTEM_CAIRO_GAMMA=$cairo_gamma" \
+      "CLEARSTEM_GTK_GAMMA=$cairo_gamma" \
       "FREETYPE_MACOS_DARKEN=$ft_darken" \
       "FREETYPE_MACOS_GAMMA=$ft_gamma" \
-      "CAIRO_MACOS_GAMMA=$cairo_gamma" 2>/dev/null || true
+      "CAIRO_MACOS_GAMMA=$cairo_gamma" \
+      "QML_DISABLE_DISTANCEFIELD=1" \
+      "QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough" 2>/dev/null || true
   fi
 
-  echo "Clearstem applied: ft_gamma=$ft_gamma, ft_darken=$ft_darken, cairo_gamma=$cairo_gamma"
+  echo "Clearstem applied: ft_gamma=$ft_gamma, ft_darken=$ft_darken, cairo_gtk_gamma=$cairo_gamma"
   echo "Restart open apps (or open a new window) for changes to take effect."
 }
 
@@ -109,6 +121,7 @@ case "$cmd" in
     if command -v pacman >/dev/null 2>&1; then
       echo "  $(pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
       echo "  $(pacman -Q cairo-clearstem 2>/dev/null || pacman -Q cairo-macos 2>/dev/null || pacman -Q cairo 2>/dev/null || true)"
+      echo "  $(pacman -Q gtk4-clearstem 2>/dev/null || pacman -Q gtk4 2>/dev/null || true)"
     fi
     echo "Fontconfig:"
     printf "  sans-serif -> %s\n" "$(fc-match sans-serif)"

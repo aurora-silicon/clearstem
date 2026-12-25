@@ -1,0 +1,267 @@
+diff --git i/gsk/gpu/gskgpucachedglyph.c w/gsk/gpu/gskgpucachedglyph.c
+index 223ff28..e479cb3 100644
+--- i/gsk/gpu/gskgpucachedglyph.c
++++ w/gsk/gpu/gskgpucachedglyph.c
+@@ -92,6 +92,7 @@ typedef struct
+ {
+   PangoFont *font;
+   PangoGlyph glyph;
++  gboolean is_color;
+ } DrawGlyph;
+ 
+ static void
+@@ -110,7 +111,14 @@ draw_glyph (gpointer  data,
+   DrawGlyph *dg = (DrawGlyph *) data;
+   PangoRectangle ink_rect = { 0, };
+ 
+-  /* Draw glyph */
++  /* Draw glyph.
++   * For monochrome glyph masks, use CAIRO_OPERATOR_SOURCE on the freshly
++   * cleared atlas tile so the GPU receives pure linear FreeType coverage
++   * (avoiding double-gamma if cairo-clearstem is active) and applies
++   * polarity-aware linear-light blending once in gskgpucolorize.glsl.
++   */
++  if (!dg->is_color)
++    cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
+   cairo_set_source_rgba (cr, 1, 1, 1, 1);
+ 
+   /* The pango code for drawing hex boxes uses the glyph width */
+@@ -152,6 +160,7 @@ gsk_gpu_cached_glyph_lookup (GskGpuCache            *self,
+                              GskGpuFrame            *frame,
+                              PangoFont              *font,
+                              PangoGlyph              glyph,
++                             gboolean                is_color,
+                              GskGpuGlyphLookupFlags  flags,
+                              float                   scale,
+                              graphene_rect_t        *out_bounds,
+@@ -245,7 +254,8 @@ gsk_gpu_cached_glyph_lookup (GskGpuCache            *self,
+                                 draw_glyph_print,
+                                 g_memdup2 (&(DrawGlyph) {
+                                   .font = g_object_ref (scaled_font),
+-                                  .glyph = glyph
++                                  .glyph = glyph,
++                                  .is_color = is_color
+                                 }, sizeof (DrawGlyph)),
+                                 draw_glyph_free);
+ 
+diff --git i/gsk/gpu/gskgpucachedglyphprivate.h w/gsk/gpu/gskgpucachedglyphprivate.h
+index 09eeec3..e40d42a 100644
+--- i/gsk/gpu/gskgpucachedglyphprivate.h
++++ w/gsk/gpu/gskgpucachedglyphprivate.h
+@@ -23,6 +23,7 @@ GskGpuImage *           gsk_gpu_cached_glyph_lookup                     (GskGpuC
+                                                                          GskGpuFrame            *frame,
+                                                                          PangoFont              *font,
+                                                                          PangoGlyph              glyph,
++                                                                         gboolean                is_color,
+                                                                          GskGpuGlyphLookupFlags  flags,
+                                                                          float                   scale,
+                                                                          graphene_rect_t        *out_bounds,
+diff --git i/gsk/gpu/gskgpunodeprocessor.c w/gsk/gpu/gskgpunodeprocessor.c
+index c5bb9e3..17df720 100644
+--- i/gsk/gpu/gskgpunodeprocessor.c
++++ w/gsk/gpu/gskgpunodeprocessor.c
+@@ -2203,7 +2203,8 @@ gsk_gpu_node_processor_add_shadow_node (GskGpuRenderPass *self,
+                                image,
+                                GSK_GPU_SAMPLER_TRANSPARENT,
+                                &tex_rect,
+-                               &shadow->color);
++                               &shadow->color,
++                               1.0f);
+           gsk_gpu_render_pass_pop_translate (self, &storage);
+         }
+       else
+@@ -2554,7 +2555,8 @@ gsk_gpu_node_processor_add_mask_node (GskGpuRenderPass *self,
+                                mask_image,
+                                GSK_GPU_SAMPLER_DEFAULT,
+                                &mask_rect,
+-                               color);
++                               color,
++                               1.0f);
+         }
+       else
+         {
+@@ -2604,6 +2606,87 @@ gsk_gpu_node_processor_add_mask_node (GskGpuRenderPass *self,
+   g_object_unref (mask_image);
+ }
+ 
++/* Clearstem: polarity-aware linear-light text alpha gamma for GSK GPU.
++ * Dark text on light backgrounds receives gamma ~1.45 (richer strokes,
++ * compensating for sRGB blending thinning); light text on dark/OLED
++ * backgrounds receives gamma ~0.90 (crisper edges without white bloom).
++ * Controlled by CLEARSTEM_GTK_GAMMA (falls back to CLEARSTEM_CAIRO_GAMMA):
++ * unset/"1" = default ("1.45,0.90"), "0" = disabled (stock GTK4),
++ * or "<g_dark>,<g_light>".
++ */
++static void
++clearstem_get_gtk_gamma_config (float *dark_out,
++                                float *light_out)
++{
++  static gsize init_once = 0;
++  static float cfg_dark = 1.45f;
++  static float cfg_light = 0.90f;
++
++  if (g_once_init_enter (&init_once))
++    {
++      const char *env = g_getenv ("CLEARSTEM_GTK_GAMMA");
++      if (env == NULL || *env == '\0')
++        env = g_getenv ("CLEARSTEM_CAIRO_GAMMA");
++      if (env != NULL && *env != '\0')
++        {
++          if (env[0] == '0' && env[1] == '\0')
++            {
++              cfg_dark = 1.0f;
++              cfg_light = 1.0f;
++            }
++          else if (!(env[0] == '1' && env[1] == '\0'))
++            {
++              char *end = NULL;
++              double v1 = g_ascii_strtod (env, &end);
++              if (end != env)
++                {
++                  if (v1 <= 0.0)
++                    {
++                      cfg_dark = 1.0f;
++                      cfg_light = 1.0f;
++                    }
++                  else
++                    {
++                      double v2 = v1;
++                      if (*end == ',' || *end == ':' || *end == ' ')
++                        {
++                          char *end2 = NULL;
++                          double parsed = g_ascii_strtod (end + 1, &end2);
++                          if (end2 != end + 1 && parsed > 0.0)
++                            v2 = parsed;
++                        }
++                      cfg_dark = (float) CLAMP (v1, 0.5, 2.5);
++                      cfg_light = (float) CLAMP (v2, 0.5, 2.5);
++                    }
++                }
++            }
++        }
++      g_once_init_leave (&init_once, 1);
++    }
++
++  *dark_out = cfg_dark;
++  *light_out = cfg_light;
++}
++
++static float
++clearstem_compute_text_gamma_exp (const GdkColor *color)
++{
++  float g_dark, g_light;
++  float rgba[4];
++  float luma, gamma;
++
++  clearstem_get_gtk_gamma_config (&g_dark, &g_light);
++  if (g_dark == 1.0f && g_light == 1.0f)
++    return 1.0f;
++
++  gdk_color_to_float (color, GDK_COLOR_STATE_SRGB, rgba);
++  luma = 0.2126f * CLAMP (rgba[0], 0.0f, 1.0f)
++       + 0.7152f * CLAMP (rgba[1], 0.0f, 1.0f)
++       + 0.0722f * CLAMP (rgba[2], 0.0f, 1.0f);
++  gamma = g_dark + (g_light - g_dark) * luma;
++  return 1.0f / gamma;
++}
++
+ static void
+ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+                                        GskRenderNode       *node)
+@@ -2621,6 +2704,7 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+   const GdkColor *color;
+   GdkColorState *acs;
+   GdkColor color2;
++  float text_gamma_exp;
+ 
+   if (gsk_gpu_render_pass_has_opacity (self) &&
+       gsk_text_node_has_color_glyphs (node))
+@@ -2636,6 +2720,7 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+   offset = *gsk_text_node_get_offset (node);
+   hint_style = gsk_text_node_get_font_hint_style (node);
+   color = gsk_text_node_get_gdk_color (node);
++  text_gamma_exp = clearstem_compute_text_gamma_exp (color);
+ 
+   acs = gsk_gpu_color_states_find (self->ccs, color);
+   gdk_color_convert (&color2, acs, color);
+@@ -2680,6 +2765,7 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+                                            self->frame,
+                                            font,
+                                            glyphs[i].glyph,
++                                           glyphs[i].attr.is_color,
+                                            flags,
+                                            scale,
+                                            &glyph_bounds,
+@@ -2713,7 +2799,8 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+                                  image,
+                                  GSK_GPU_SAMPLER_DEFAULT,
+                                  &glyph_tex_rect,
+-                                 &color2);
++                                 &color2,
++                                 text_gamma_exp);
+         }
+ 
+       offset.x += glyphs[i].geometry.width / pango_scale;
+@@ -3198,7 +3285,8 @@ gsk_gpu_node_processor_add_fill_node (GskGpuRenderPass *self,
+                            mask_image,
+                            GSK_GPU_SAMPLER_DEFAULT,
+                            &mask_rect,
+-                           color);
++                           color,
++                           1.0f);
+     }
+   else
+     {
+@@ -3251,7 +3339,8 @@ gsk_gpu_node_processor_add_stroke_node (GskGpuRenderPass *self,
+                            mask_image,
+                            GSK_GPU_SAMPLER_DEFAULT,
+                            &mask_rect,
+-                           color);
++                           color,
++                           1.0f);
+     }
+   else
+     {
+diff --git i/gsk/gpu/shaders/gskgpucolorize.glsl w/gsk/gpu/shaders/gskgpucolorize.glsl
+index 8443ea1..0abdd93 100644
+--- i/gsk/gpu/shaders/gskgpucolorize.glsl
++++ w/gsk/gpu/shaders/gskgpucolorize.glsl
+@@ -4,6 +4,7 @@ textures = 1;
+ graphene_rect_t bounds;
+ graphene_rect_t tex_rect;
+ GdkColor color;
++float gamma_exp;
+ 
+ #endif /* GSK_PREAMBLE */
+ 
+@@ -13,6 +14,7 @@ PASS(0) vec2 _pos;
+ PASS_FLAT(1) Rect _bounds;
+ PASS_FLAT(2) vec4 _color;
+ PASS(3) vec2 _tex_coord;
++PASS_FLAT(4) float _gamma_exp;
+ 
+ 
+ #ifdef GSK_VERTEX_SHADER
+@@ -28,6 +30,7 @@ run (out vec2 pos)
+   _bounds = b;
+   _color = output_color_from_alt (in_color);
+   _tex_coord = rect_get_coord (rect_from_gsk (in_tex_rect), pos);
++  _gamma_exp = in_gamma_exp;
+ }
+ 
+ #endif
+@@ -40,7 +43,13 @@ void
+ run (out vec4 color,
+      out vec2 position)
+ {
+-  float alpha = texture (GSK_TEXTURE0, _tex_coord).a * rect_coverage (_bounds, _pos);
++  float alpha = texture (GSK_TEXTURE0, _tex_coord).a;
++  if (OUTPUT_COLOR_SPACE == GDK_COLOR_STATE_ID_SRGB &&
++      _gamma_exp != 1.0 &&
++      alpha > 0.0 &&
++      alpha < 1.0)
++    alpha = pow (alpha, _gamma_exp);
++  alpha *= rect_coverage (_bounds, _pos);
+   color = output_color_alpha (_color, alpha);
+   position = _pos;
+ }

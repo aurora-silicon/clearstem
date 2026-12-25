@@ -2,9 +2,15 @@
 set -euo pipefail
 
 # Clearstem Arch Linux / Omarchy installer (x86_64 & aarch64)
+# Pass --no-gtk4 to skip building gtk4-clearstem (FreeType + Cairo only).
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
+
+WITH_GTK4=1
+for arg in "$@"; do
+  [[ "$arg" == "--no-gtk4" ]] && WITH_GTK4=0
+done
 
 echo "==> Installing open-source Apple-like font stack (Inter, Source Serif 4, GeistMono)"
 sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
@@ -19,6 +25,13 @@ echo "==> Building & installing cairo-clearstem"
 cp -r "$ROOT/arch/cairo-clearstem" "$WORK/cairo-clearstem"
 (cd "$WORK/cairo-clearstem" && makepkg -sf --noconfirm)
 sudo pacman -U --noconfirm --ask=4 "$WORK"/cairo-clearstem/cairo-clearstem-*.pkg.tar.*
+
+if [[ "$WITH_GTK4" -eq 1 ]]; then
+  echo "==> Building & installing gtk4-clearstem (GSK GPU linear-light text)"
+  cp -r "$ROOT/arch/gtk4-clearstem" "$WORK/gtk4-clearstem"
+  (cd "$WORK/gtk4-clearstem" && makepkg -sf --noconfirm)
+  sudo pacman -U --noconfirm --ask=4 "$WORK"/gtk4-clearstem/gtk4-clearstem-*.pkg.tar.*
+fi
 
 echo "==> Installing Fontconfig profile (~/.config/fontconfig/conf.d/60-clearstem.conf)"
 mkdir -p "$HOME/.config/fontconfig/conf.d"
@@ -65,6 +78,11 @@ echo "==> Installing clearstem CLI to ~/.local/bin/clearstem"
 mkdir -p "$HOME/.local/bin"
 install -Dm755 "$ROOT/bin/clearstem" "$HOME/.local/bin/clearstem"
 "$HOME/.local/bin/clearstem" preset balanced
+
+if command -v omarchy-restart-shell >/dev/null 2>&1; then
+  echo "==> Restarting Omarchy Quickshell with native FreeType QML rendering"
+  omarchy-restart-shell || true
+fi
 
 echo ""
 echo "Clearstem installed! Restart open apps (or re-login) to pick up the new libraries."
