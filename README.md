@@ -16,7 +16,12 @@
 
 ![GTK4 GSK GPU Before and After](docs/gtk4-before-after.png)
 
-### 3. Live Presets Gallery (`stock` → `balanced` → `crisp` → `heavy`)
+### 3. Live Quickshell / Qt6 Quick Menubar (Omarchy + Hyprland)
+*Real screen capture of a live Omarchy Quickshell top bar on 4K `3840×2160 @ 1.25×` fractional scale: stock Qt6 QML distance fields vs Clearstem native FreeType (`QML_DISABLE_DISTANCEFIELD=1`, `QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough`, `freetype2-clearstem`).*
+
+![Quickshell Menubar Before and After](docs/quickshell-before-after.png)
+
+### 4. Live Presets Gallery (`stock` → `balanced` → `crisp` → `heavy`)
 *Same font (`Inter`) rendered live through GTK4 Vulkan GSK across all four runtime presets — switch anytime with `clearstem preset <name>` without rebuilding.*
 
 ![Clearstem Presets Gallery](docs/presets-gallery.png)
