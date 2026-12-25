@@ -1,0 +1,259 @@
+diff --git i/src/cairo-image-compositor.c w/src/cairo-image-compositor.c
+index 8a3b262..b4495fd 100644
+--- i/src/cairo-image-compositor.c
++++ w/src/cairo-image-compositor.c
+@@ -837,14 +837,137 @@ _cairo_image_scaled_glyph_fini (cairo_scaled_font_t *scaled_font,
+     CAIRO_MUTEX_LOCK (_cairo_glyph_cache_mutex);
+ 
+     if (global_glyph_cache) {
++	uintptr_t base_hash = (uintptr_t) scaled_glyph->hash_entry.hash;
++	uintptr_t b;
++
+ 	pixman_glyph_cache_remove (
+ 	    global_glyph_cache, scaled_font,
+-	    (void *)scaled_glyph->hash_entry.hash);
++	    (void *) base_hash);
++
++	for (b = 1; b <= 8; b++) {
++	    pixman_glyph_cache_remove (
++		global_glyph_cache, scaled_font,
++		(void *) (base_hash | (b << 28)));
++	}
+     }
+ 
+     CAIRO_MUTEX_UNLOCK (_cairo_glyph_cache_mutex);
+ }
+ 
++/* Polarity-aware linear-light macOS-style glyph alpha LUT (8 luminance buckets).
++ * Dark text on light backgrounds gets higher contrast (g_dark ~= 1.45);
++ * light text on dark/OLED backgrounds gets subtle thinning (g_light ~= 0.90)
++ * to eliminate white halation/bloom. Cached inside pixman_glyph_cache_t for
++ * zero steady-state per-frame overhead.
++ * Controlled by CAIRO_MACOS_GAMMA: unset/"1" = default, "0" = off,
++ * or "<g_dark>,<g_light>" (e.g. "1.45,0.90").
++ */
++static uint8_t cairo_macos_gamma_lut[8][256];
++static volatile int cairo_macos_gamma_state = 0; /* 0=uninit, 1=off, 2=on, 3=init */
++
++static int
++cairo_macos_gamma_init (void)
++{
++    int state = __atomic_load_n (&cairo_macos_gamma_state, __ATOMIC_ACQUIRE);
++    if (state == 1 || state == 2)
++	return state;
++
++    {
++	int expected = 0;
++	if (!__atomic_compare_exchange_n (&cairo_macos_gamma_state, &expected, 3,
++					  0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
++	    while ((state = __atomic_load_n (&cairo_macos_gamma_state,
++					     __ATOMIC_ACQUIRE)) == 3)
++		;
++	    return state;
++	}
++    }
++
++    {
++	const char *env = getenv ("CLEARSTEM_CAIRO_GAMMA"); if (!env || !*env) env = getenv ("CAIRO_MACOS_GAMMA");
++	double g_dark = 1.45;
++	double g_light = 0.90;
++
++	if (env && *env) {
++	    if (env[0] == '0' && env[1] == '\0') {
++		__atomic_store_n (&cairo_macos_gamma_state, 1, __ATOMIC_RELEASE);
++		return 1;
++	    }
++	    if (!(env[0] == '1' && env[1] == '\0')) {
++		char *end1 = NULL;
++		double d1 = strtod (env, &end1);
++		if (end1 && end1 != env && d1 >= 0.5 && d1 <= 2.5) {
++		    g_dark = d1;
++		    if (*end1 == ',' || *end1 == ':' || *end1 == ' ') {
++			char *end2 = NULL;
++			double d2 = strtod (end1 + 1, &end2);
++			if (end2 && end2 != end1 + 1 && d2 >= 0.5 && d2 <= 2.5)
++			    g_light = d2;
++		    }
++		}
++	    }
++	}
++
++	{
++	    int b, i;
++	    for (b = 0; b < 8; b++) {
++		double luma = ((double) b + 0.5) / 8.0;
++		double g = g_dark * (1.0 - luma) + g_light * luma;
++		double inv_g = 1.0 / g;
++
++		cairo_macos_gamma_lut[b][0] = 0;
++		cairo_macos_gamma_lut[b][255] = 255;
++		for (i = 1; i < 255; i++) {
++		    double v = pow ((double) i / 255.0, inv_g);
++		    int out = (int) (v * 255.0 + 0.5);
++		    if (out < 1) out = 1;
++		    if (out > 255) out = 255;
++		    cairo_macos_gamma_lut[b][i] = (uint8_t) out;
++		}
++	    }
++	}
++    }
++
++    __atomic_store_n (&cairo_macos_gamma_state, 2, __ATOMIC_RELEASE);
++    return 2;
++}
++
++static pixman_image_t *
++cairo_macos_apply_glyph_lut (cairo_image_surface_t *glyph_surface,
++			     int bucket)
++{
++    int w = glyph_surface->width;
++    int h = glyph_surface->height;
++    pixman_image_t *img;
++    uint8_t *dst_data;
++    int dst_stride;
++    const uint8_t *src_data;
++    int src_stride;
++    const uint8_t *lut = cairo_macos_gamma_lut[bucket];
++    int y, x;
++
++    if (glyph_surface->format != CAIRO_FORMAT_A8 || w <= 0 || h <= 0)
++	return NULL;
++
++    img = pixman_image_create_bits (PIXMAN_a8, w, h, NULL, 0);
++    if (unlikely (!img))
++	return NULL;
++
++    dst_data = (uint8_t *) pixman_image_get_data (img);
++    dst_stride = pixman_image_get_stride (img);
++    src_data = glyph_surface->data;
++    src_stride = glyph_surface->stride;
++
++    for (y = 0; y < h; y++) {
++	const uint8_t *srow = src_data + (size_t) y * (size_t) src_stride;
++	uint8_t *drow = dst_data + (size_t) y * (size_t) dst_stride;
++	for (x = 0; x < w; x++)
++	    drow[x] = lut[srow[x]];
++    }
++
++    return img;
++}
++
+ #define PHASE(x) ((int)(floor (4 * (x + 0.125)) - 4 * floor (x + 0.125)))
+ #define POSITION(x) ((int) floor (x + 0.125))
+ 
+@@ -865,8 +988,19 @@ composite_glyphs (void				*_dst,
+     pixman_glyph_t *pg;
+     int i;
+ 
++    int use_luma_bucket = -1;
++
+     TRACE ((stderr, "%s\n", __FUNCTION__));
+ 
++    if (op == CAIRO_OPERATOR_OVER &&
++	((cairo_image_surface_t *) _dst)->format != CAIRO_FORMAT_A8 &&
++	_src != NULL &&
++	_src->backend == &_cairo_image_source_backend &&
++	((cairo_image_source_t *) _src)->has_solid_luma &&
++	cairo_macos_gamma_init () == 2) {
++	use_luma_bucket = ((cairo_image_source_t *) _src)->solid_luma >> 5;
++    }
++
+     CAIRO_MUTEX_LOCK (_cairo_glyph_cache_mutex);
+ 
+     glyph_cache = get_glyph_cache();
+@@ -887,25 +1021,31 @@ composite_glyphs (void				*_dst,
+ 
+     pg = pglyphs;
+     for (i = 0; i < info->num_glyphs; i++) {
+-	unsigned long index = info->glyphs[i].index;
++	unsigned long base_index = info->glyphs[i].index;
++	uintptr_t cache_key;
+ 	const void *glyph;
+         unsigned long xphase, yphase;
+ 
+         xphase = PHASE(info->glyphs[i].x);
+         yphase = PHASE(info->glyphs[i].y);
+ 
+-	index = index | (xphase << 24) | (yphase << 26);
++	base_index = base_index | (xphase << 24) | (yphase << 26);
++	cache_key = (uintptr_t) base_index;
++	if (use_luma_bucket >= 0)
++	    cache_key |= ((uintptr_t) (use_luma_bucket + 1) << 28);
+ 
+-	glyph = pixman_glyph_cache_lookup (glyph_cache, info->font, (void *)(uintptr_t)index);
++	glyph = pixman_glyph_cache_lookup (glyph_cache, info->font, (void *) cache_key);
+ 	if (!glyph) {
+ 	    cairo_scaled_glyph_t *scaled_glyph;
+ 	    cairo_image_surface_t *glyph_surface;
++	    pixman_image_t *mapped_img = NULL;
++	    pixman_image_t *insert_img;
+ 
+ 	    /* This call can actually end up recursing, so we have to
+ 	     * drop the mutex around it.
+ 	     */
+ 	    CAIRO_MUTEX_UNLOCK (_cairo_glyph_cache_mutex);
+-	    status = _cairo_scaled_glyph_lookup (info->font, index,
++	    status = _cairo_scaled_glyph_lookup (info->font, base_index,
+ 						 CAIRO_SCALED_GLYPH_INFO_SURFACE,
+ 						 NULL, /* foreground color */
+ 						 &scaled_glyph);
+@@ -915,10 +1055,19 @@ composite_glyphs (void				*_dst,
+ 		goto out_thaw;
+ 
+ 	    glyph_surface = scaled_glyph->surface;
+-	    glyph = pixman_glyph_cache_insert (glyph_cache, info->font, (void *)(uintptr_t)index,
++	    insert_img = glyph_surface->pixman_image;
++	    if (use_luma_bucket >= 0) {
++		mapped_img = cairo_macos_apply_glyph_lut (glyph_surface, use_luma_bucket);
++		if (mapped_img)
++		    insert_img = mapped_img;
++	    }
++
++	    glyph = pixman_glyph_cache_insert (glyph_cache, info->font, (void *) cache_key,
+ 					       glyph_surface->base.device_transform.x0,
+ 					       glyph_surface->base.device_transform.y0,
+-					       glyph_surface->pixman_image);
++					       insert_img);
++	    if (mapped_img)
++		pixman_image_unref (mapped_img);
+ 	    if (unlikely (!glyph)) {
+ 		status = _cairo_error (CAIRO_STATUS_NO_MEMORY);
+ 		goto out_thaw;
+diff --git i/src/cairo-image-source.c w/src/cairo-image-source.c
+index b752041..8122930 100644
+--- i/src/cairo-image-source.c
++++ w/src/cairo-image-source.c
+@@ -1651,5 +1651,20 @@ _cairo_image_source_create_for_pattern (cairo_surface_t *dst,
+     source->is_opaque_solid =
+ 	pattern == NULL || _cairo_pattern_is_opaque_solid (pattern);
+ 
++    if (pattern != NULL && pattern->type == CAIRO_PATTERN_TYPE_SOLID) {
++	const cairo_solid_pattern_t *solid = (const cairo_solid_pattern_t *) pattern;
++	double luma = 0.299 * solid->color.red
++		    + 0.587 * solid->color.green
++		    + 0.114 * solid->color.blue;
++	int iluma = (int) (luma * 255.0 + 0.5);
++	if (iluma < 0) iluma = 0;
++	if (iluma > 255) iluma = 255;
++	source->solid_luma = (uint8_t) iluma;
++	source->has_solid_luma = 1;
++    } else if (pattern == NULL) {
++	source->solid_luma = 255;
++	source->has_solid_luma = 1;
++    }
++
+     return &source->base;
+ }
+diff --git i/src/cairo-image-surface-private.h w/src/cairo-image-surface-private.h
+index 2b79211..66e6dd1 100644
+--- i/src/cairo-image-surface-private.h
++++ w/src/cairo-image-surface-private.h
+@@ -87,6 +87,8 @@ typedef struct _cairo_image_source {
+ 
+     pixman_image_t *pixman_image;
+     unsigned is_opaque_solid : 1;
++    unsigned has_solid_luma : 1;
++    uint8_t solid_luma;
+ } cairo_image_source_t;
+ 
+ cairo_private extern const cairo_surface_backend_t _cairo_image_surface_backend;

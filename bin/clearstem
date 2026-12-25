@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# clearstem: compositor-agnostic text rendering tuner (https://github.com/aurora-silicon/clearstem)
+ENV_FILE="$HOME/.config/environment.d/10-clearstem.conf"
+LEGACY_ENV_FILE="$HOME/.config/environment.d/10-macos-fonts.conf"
+HYPR_LUA="$HOME/.config/hypr/hyprland.lua"
+HYPR_CONF="$HOME/.config/hypr/clearstem.conf"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  clearstem status
+  clearstem preset <balanced|crisp|heavy|stock>
+  clearstem set <ft_gamma> <ft_darken> <cairo_dark_gamma,cairo_light_gamma>
+
+Presets:
+  balanced  Default Clearstem curve: pure stem darkening (FT gamma=1.0, darken=1.0)
+            + polarity-aware Cairo blending (1.45 dark-on-light, 0.90 light-on-dark).
+            Zero double-gamma in Chromium/WebKitGTK/Electron, zero OLED dark-mode bloom.
+  crisp     Slightly punchier globally (FT gamma=1.12, darken=1.0, Cairo=1.40,0.92).
+  heavy     Heavier Retina ink (FT gamma=1.20, darken=1.2, Cairo=1.55,0.95).
+  stock     Revert runtime behavior to stock Linux FreeType + Cairo.
+EOF
+}
+
+update_env_file() {
+  local path="$1" ft_gamma="$2" ft_darken="$3" cairo_gamma="$4" ft_props="$5"
+  mkdir -p "$(dirname "$path")"
+  cat >"$path" <<EOF
+# Clearstem system-wide text rendering (https://github.com/aurora-silicon/clearstem)
+FREETYPE_PROPERTIES=$ft_props
+CLEARSTEM_DARKEN=$ft_darken
+CLEARSTEM_FT_GAMMA=$ft_gamma
+CLEARSTEM_CAIRO_GAMMA=$cairo_gamma
+FREETYPE_MACOS_DARKEN=$ft_darken
+FREETYPE_MACOS_GAMMA=$ft_gamma
+CAIRO_MACOS_GAMMA=$cairo_gamma
+EOF
+}
+
+apply_values() {
+  local ft_gamma="$1"
+  local ft_darken="$2"
+  local cairo_gamma="$3"
+  local ft_props="$4"
+
+  update_env_file "$ENV_FILE" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
+  [[ -f "$LEGACY_ENV_FILE" ]] && rm -f "$LEGACY_ENV_FILE"
+
+  # Hyprland Lua (Omarchy)
+  if [[ -f "$HYPR_LUA" ]]; then
+    python3 - "$HYPR_LUA" "$ft_props" "$ft_darken" "$ft_gamma" "$cairo_gamma" <<'PY'
+import re, sys
+path, ft_props, darken, ft_gamma, cairo_gamma = sys.argv[1:6]
+s = open(path, "r", encoding="utf-8").read()
+pairs = [
+    ("FREETYPE_PROPERTIES", ft_props),
+    ("CLEARSTEM_DARKEN", darken),
+    ("CLEARSTEM_FT_GAMMA", ft_gamma),
+    ("CLEARSTEM_CAIRO_GAMMA", cairo_gamma),
+    ("FREETYPE_MACOS_DARKEN", darken),
+    ("FREETYPE_MACOS_GAMMA", ft_gamma),
+    ("CAIRO_MACOS_GAMMA", cairo_gamma),
+]
+for k, v in pairs:
+    pat = rf'hl\.env\("{k}",[^\n]*\)'
+    rep = f'hl.env("{k}", "{v}")'
+    if re.search(pat, s):
+        s = re.sub(pat, rep, s)
+    else:
+        s = s.rstrip() + "\n" + rep + "\n"
+open(path, "w", encoding="utf-8").write(s)
+PY
+    command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+  fi
+
+  # Hyprland classic (.conf)
+  if [[ -f "$HYPR_CONF" ]]; then
+    cat >"$HYPR_CONF" <<EOF
+env = FREETYPE_PROPERTIES,$ft_props
+env = CLEARSTEM_DARKEN,$ft_darken
+env = CLEARSTEM_FT_GAMMA,$ft_gamma
+env = CLEARSTEM_CAIRO_GAMMA,$cairo_gamma
+EOF
+    command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+  fi
+
+  # Live systemd user session environment (Wayland/X11 compositor-agnostic)
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user set-environment \
+      "FREETYPE_PROPERTIES=$ft_props" \
+      "CLEARSTEM_DARKEN=$ft_darken" \
+      "CLEARSTEM_FT_GAMMA=$ft_gamma" \
+      "CLEARSTEM_CAIRO_GAMMA=$cairo_gamma" \
+      "FREETYPE_MACOS_DARKEN=$ft_darken" \
+      "FREETYPE_MACOS_GAMMA=$ft_gamma" \
+      "CAIRO_MACOS_GAMMA=$cairo_gamma" 2>/dev/null || true
+  fi
+
+  echo "Clearstem applied: ft_gamma=$ft_gamma, ft_darken=$ft_darken, cairo_gamma=$cairo_gamma"
+  echo "Restart open apps (or open a new window) for changes to take effect."
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+  status)
+    echo "Packages:"
+    if command -v pacman >/dev/null 2>&1; then
+      echo "  $(pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
+      echo "  $(pacman -Q cairo-clearstem 2>/dev/null || pacman -Q cairo-macos 2>/dev/null || pacman -Q cairo 2>/dev/null || true)"
+    fi
+    echo "Fontconfig:"
+    printf "  sans-serif -> %s\n" "$(fc-match sans-serif)"
+    printf "  serif      -> %s\n" "$(fc-match serif)"
+    printf "  monospace  -> %s\n" "$(fc-match monospace)"
+    echo "Environment ($ENV_FILE):"
+    cat "$ENV_FILE" 2>/dev/null || cat "$LEGACY_ENV_FILE" 2>/dev/null || echo "  (not configured)"
+    ;;
+  preset)
+    case "${2:-}" in
+      balanced|coretext)
+        apply_values "1.0" "1.0" "1.45,0.90" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0"
+        ;;
+      crisp)
+        apply_values "1.12" "1.0" "1.40,0.92" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0"
+        ;;
+      heavy)
+        apply_values "1.20" "1.2" "1.55,0.95" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,400,1000,275,1667,275,2333,0 autofitter:darkening-parameters=500,400,1000,275,1667,275,2333,0"
+        ;;
+      stock)
+        apply_values "1.0" "0" "0" "cff:no-stem-darkening=1 type1:no-stem-darkening=1 t1cid:no-stem-darkening=1 autofitter:no-stem-darkening=1"
+        ;;
+      *)
+        usage >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  set)
+    [[ $# -eq 4 ]] || { usage >&2; exit 1; }
+    apply_values "$2" "$3" "$4" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0"
+    ;;
+  *)
+    usage >&2
+    exit 1
+    ;;
+esac

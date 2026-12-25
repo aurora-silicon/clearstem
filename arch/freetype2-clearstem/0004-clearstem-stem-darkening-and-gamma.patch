@@ -1,0 +1,391 @@
+diff -ruN orig/freetype-2.15.0/include/freetype/config/ftoption.h patched/freetype-2.15.0/include/freetype/config/ftoption.h
+--- orig/freetype-2.15.0/include/freetype/config/ftoption.h	2026-10-02 05:15:12.000000000 -0400
++++ patched/freetype-2.15.0/include/freetype/config/ftoption.h	2026-12-25 04:43:40.686062773 -0500
+@@ -922,13 +922,13 @@
+    * Do **not** undefine these macros!
+    */
+ #define CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1   500
+-#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1   400
++#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1   325
+ 
+ #define CFF_CONFIG_OPTION_DARKENING_PARAMETER_X2  1000
+-#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y2   275
++#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y2   250
+ 
+ #define CFF_CONFIG_OPTION_DARKENING_PARAMETER_X3  1667
+-#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y3   275
++#define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y3   200
+ 
+ #define CFF_CONFIG_OPTION_DARKENING_PARAMETER_X4  2333
+ #define CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y4     0
+diff -ruN orig/freetype-2.15.0/src/autofit/afmodule.c patched/freetype-2.15.0/src/autofit/afmodule.c
+--- orig/freetype-2.15.0/src/autofit/afmodule.c	2026-03-11 12:35:37.000000000 -0400
++++ patched/freetype-2.15.0/src/autofit/afmodule.c	2026-12-25 04:43:40.714063362 -0500
+@@ -401,7 +401,7 @@
+ 
+     module->fallback_style    = AF_STYLE_FALLBACK;
+     module->default_script    = AF_SCRIPT_DEFAULT;
+-    module->no_stem_darkening = TRUE;
++    module->no_stem_darkening = FALSE;
+ 
+     module->darken_params[0]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
+     module->darken_params[1]  = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
+diff -ruN orig/freetype-2.15.0/src/base/ftobjs.c patched/freetype-2.15.0/src/base/ftobjs.c
+--- orig/freetype-2.15.0/src/base/ftobjs.c	2026-10-11 01:10:55.000000000 -0400
++++ patched/freetype-2.15.0/src/base/ftobjs.c	2026-12-25 04:44:14.139766110 -0500
+@@ -905,6 +905,66 @@
+ #endif /* GRID_FIT_METRICS */
+ 
+ 
++  /* macOS-like stem darkening for TrueType outlines bypassing the autofitter
++   * (e.g. FT_LOAD_NO_HINTING / FT_LOAD_NO_AUTOHINT).
++   * Controlled by FREETYPE_MACOS_DARKEN (default "1"; "0" disables, float scales).
++   */
++  static FT_Int
++  ft_macos_darken_scale_100( void )
++  {
++    static volatile int  cached_scale = -1;
++    int                  scale = __atomic_load_n( &cached_scale, __ATOMIC_ACQUIRE );
++
++    if ( scale >= 0 )
++      return scale;
++
++    scale = 100;
++    {
++      const char*  env = ft_getenv( "CLEARSTEM_DARKEN" ); if ( !env || !*env ) env = ft_getenv( "FREETYPE_MACOS_DARKEN" );
++
++      if ( env && *env )
++      {
++        int  whole = 0;
++        int  frac  = 0;
++        int  fdiv  = 1;
++        int  in_f  = 0;
++        const char*  p = env;
++
++        while ( *p == ' ' || *p == '\t' )
++          p++;
++
++        while ( *p )
++        {
++          if ( *p >= '0' && *p <= '9' )
++          {
++            if ( !in_f )
++              whole = whole * 10 + ( *p - '0' );
++            else if ( fdiv < 100 )
++            {
++              frac = frac * 10 + ( *p - '0' );
++              fdiv *= 10;
++            }
++          }
++          else if ( *p == '.' && !in_f )
++            in_f = 1;
++          else
++            break;
++          p++;
++        }
++
++        scale = whole * 100 + ( frac * 100 ) / fdiv;
++        if ( scale < 0 )
++          scale = 0;
++        if ( scale > 250 )
++          scale = 250;
++      }
++    }
++
++    __atomic_store_n( &cached_scale, scale, __ATOMIC_RELEASE );
++    return scale;
++  }
++
++
+   /* documentation is in freetype.h */
+ 
+   FT_EXPORT_DEF( FT_Error )
+@@ -1104,6 +1164,40 @@
+         if ( error )
+           goto Exit;
+ 
++        /* Apply gentle macOS-like stem darkening to unhinted/bytecode
++         * TrueType outlines at UI/reading sizes so TTF matches OTF/CFF weight.
++         */
++        if ( !( load_flags & ( FT_LOAD_NO_SCALE | FT_LOAD_MONOCHROME ) ) &&
++             !FT_HAS_COLOR( face )                                       &&
++             slot->outline.n_points > 0                                  &&
++             driver->root.clazz && driver->root.clazz->module_name       &&
++             ft_strcmp( driver->root.clazz->module_name, "truetype" ) == 0 )
++        {
++          FT_Int  dscale = ft_macos_darken_scale_100();
++          FT_Int  ppem   = (FT_Int)face->size->metrics.y_ppem;
++
++          if ( dscale > 0 && ppem >= 6 && ppem < 28 &&
++               FT_Outline_Get_Orientation( &slot->outline ) !=
++                 FT_ORIENTATION_NONE )
++          {
++            FT_Pos  sx = 12; /* ~0.19 px in 26.6 */
++            FT_Pos  sy = 8;  /* ~0.125 px in 26.6 */
++
++            if ( ppem > 16 )
++            {
++              FT_Int  rem = 28 - ppem;
++              sx = ( sx * rem ) / 12;
++              sy = ( sy * rem ) / 12;
++            }
++
++            sx = ( sx * dscale + 50 ) / 100;
++            sy = ( sy * dscale + 50 ) / 100;
++
++            if ( sx > 0 || sy > 0 )
++              FT_Outline_EmboldenXY( &slot->outline, sx, sy );
++          }
++        }
++
+ #ifdef GRID_FIT_METRICS
+         if ( !( load_flags & FT_LOAD_NO_HINTING ) )
+           ft_glyphslot_grid_fit_metrics(
+diff -ruN orig/freetype-2.15.0/src/cff/cffobjs.c patched/freetype-2.15.0/src/cff/cffobjs.c
+--- orig/freetype-2.15.0/src/cff/cffobjs.c	2026-10-02 09:27:55.000000000 -0400
++++ patched/freetype-2.15.0/src/cff/cffobjs.c	2026-12-25 04:43:40.757064265 -0500
+@@ -1144,7 +1144,7 @@
+     /* set default property values, cf. `ftcffdrv.h' */
+     driver->hinting_engine = FT_HINTING_ADOBE;
+ 
+-    driver->no_stem_darkening = TRUE;
++    driver->no_stem_darkening = FALSE;
+ 
+     driver->darken_params[0] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
+     driver->darken_params[1] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
+diff -ruN orig/freetype-2.15.0/src/cid/cidobjs.c patched/freetype-2.15.0/src/cid/cidobjs.c
+--- orig/freetype-2.15.0/src/cid/cidobjs.c	2026-03-11 12:35:37.000000000 -0400
++++ patched/freetype-2.15.0/src/cid/cidobjs.c	2026-12-25 04:43:40.859066408 -0500
+@@ -494,7 +494,7 @@
+     /* set default property values, cf. `ftt1drv.h' */
+     driver->hinting_engine = FT_HINTING_ADOBE;
+ 
+-    driver->no_stem_darkening = TRUE;
++    driver->no_stem_darkening = FALSE;
+ 
+     driver->darken_params[0] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
+     driver->darken_params[1] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
+diff -ruN orig/freetype-2.15.0/src/smooth/ftsmooth.c patched/freetype-2.15.0/src/smooth/ftsmooth.c
+--- orig/freetype-2.15.0/src/smooth/ftsmooth.c	2026-05-29 00:43:22.000000000 -0400
++++ patched/freetype-2.15.0/src/smooth/ftsmooth.c	2026-12-25 04:44:23.601965258 -0500
+@@ -25,6 +25,181 @@
+ #include "ftsmerrs.h"
+ 
+ 
++  /* macOS-like grayscale alpha contrast/gamma curve for FT_PIXEL_MODE_GRAY.
++   * Controlled by FREETYPE_MACOS_GAMMA (default "1.25"; "1.0" disables).
++   * Pure-C ln/exp avoids linking libm.
++   */
++  static double
++  ft_macos_ln( double  x )
++  {
++    int     k = 0;
++    double  u, u2, term, sum;
++    int     n;
++
++    while ( x < 0.5 )
++    {
++      x *= 2.0;
++      k--;
++    }
++    while ( x > 1.0 )
++    {
++      x *= 0.5;
++      k++;
++    }
++
++    u    = ( x - 1.0 ) / ( x + 1.0 );
++    u2   = u * u;
++    term = u;
++    sum  = 0.0;
++    for ( n = 1; n <= 21; n += 2 )
++    {
++      sum  += term / (double)n;
++      term *= u2;
++    }
++
++    return 2.0 * sum + (double)k * 0.69314718055994530942;
++  }
++
++
++  static double
++  ft_macos_exp( double  y )
++  {
++    int     n    = 0;
++    double  ln2  = 0.69314718055994530942;
++    double  r, term, sum, scale;
++    int     i;
++
++    while ( y < -0.5 * ln2 )
++    {
++      y += ln2;
++      n--;
++    }
++    while ( y > 0.5 * ln2 )
++    {
++      y -= ln2;
++      n++;
++    }
++
++    r    = y;
++    term = 1.0;
++    sum  = 1.0;
++    for ( i = 1; i <= 14; i++ )
++    {
++      term *= r / (double)i;
++      sum  += term;
++    }
++
++    scale = 1.0;
++    while ( n < 0 )
++    {
++      scale *= 0.5;
++      n++;
++    }
++    while ( n > 0 )
++    {
++      scale *= 2.0;
++      n--;
++    }
++
++    return sum * scale;
++  }
++
++
++  static unsigned char  ft_macos_gamma_lut[256];
++  static volatile int   ft_macos_gamma_state = 0; /* 0=uninit, 1=off, 2=on, 3=init */
++
++
++  static int
++  ft_macos_gamma_init( void )
++  {
++    int  state = __atomic_load_n( &ft_macos_gamma_state, __ATOMIC_ACQUIRE );
++    if ( state == 1 || state == 2 )
++      return state;
++
++    {
++      int  expected = 0;
++      if ( !__atomic_compare_exchange_n( &ft_macos_gamma_state, &expected, 3,
++                                         0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE ) )
++      {
++        while ( ( state = __atomic_load_n( &ft_macos_gamma_state,
++                                           __ATOMIC_ACQUIRE ) ) == 3 )
++          ;
++        return state;
++      }
++    }
++
++    {
++      double       gamma = 1.0;
++      const char*  env   = ft_getenv( "CLEARSTEM_FT_GAMMA" ); if ( !env || !*env ) env = ft_getenv( "FREETYPE_MACOS_GAMMA" );
++
++      if ( env && *env )
++      {
++        int          whole = 0;
++        int          frac  = 0;
++        int          fdiv  = 1;
++        int          in_f  = 0;
++        const char*  p     = env;
++
++        while ( *p == ' ' || *p == '\t' )
++          p++;
++        while ( *p )
++        {
++          if ( *p >= '0' && *p <= '9' )
++          {
++            if ( !in_f )
++              whole = whole * 10 + ( *p - '0' );
++            else if ( fdiv < 1000 )
++            {
++              frac = frac * 10 + ( *p - '0' );
++              fdiv *= 10;
++            }
++          }
++          else if ( *p == '.' && !in_f )
++            in_f = 1;
++          else
++            break;
++          p++;
++        }
++
++        gamma = (double)whole + (double)frac / (double)fdiv;
++        if ( gamma < 0.5 )
++          gamma = 0.5;
++        if ( gamma > 2.5 )
++          gamma = 2.5;
++      }
++
++      if ( gamma >= 0.99 && gamma <= 1.01 )
++      {
++        state = 1;
++      }
++      else
++      {
++        double  inv_gamma = 1.0 / gamma;
++        int     i;
++
++        ft_macos_gamma_lut[0]   = 0;
++        ft_macos_gamma_lut[255] = 255;
++        for ( i = 1; i < 255; i++ )
++        {
++          double  norm = (double)i / 255.0;
++          double  val  = ft_macos_exp( inv_gamma * ft_macos_ln( norm ) );
++          int     out  = (int)( val * 255.0 + 0.5 );
++
++          if ( out < 1 )
++            out = 1;
++          if ( out > 255 )
++            out = 255;
++          ft_macos_gamma_lut[i] = (unsigned char)out;
++        }
++        state = 2;
++      }
++    }
++
++    __atomic_store_n( &ft_macos_gamma_state, state, __ATOMIC_RELEASE );
++    return state;
++  }
++
++
+   /* sets render-specific mode */
+   static FT_Error
+   ft_smooth_set_mode( FT_Renderer  render,
+@@ -638,6 +813,26 @@
+ 
+         error = render->raster_render( render->raster, &params );
+       }
++
++      if ( !error &&
++           bitmap->pixel_mode == FT_PIXEL_MODE_GRAY &&
++           bitmap->buffer &&
++           bitmap->rows > 0 &&
++           bitmap->width > 0 &&
++           ft_macos_gamma_init() == 2 )
++      {
++        FT_ULong  stride = (FT_ULong)( bitmap->pitch < 0 ? -bitmap->pitch
++                                                         :  bitmap->pitch );
++        FT_UInt   y, x;
++
++        for ( y = 0; y < bitmap->rows; y++ )
++        {
++          unsigned char*  row = bitmap->buffer + (FT_ULong)y * stride;
++
++          for ( x = 0; x < bitmap->width; x++ )
++            row[x] = ft_macos_gamma_lut[row[x]];
++        }
++      }
+     }
+     else
+     {
+diff -ruN orig/freetype-2.15.0/src/type1/t1objs.c patched/freetype-2.15.0/src/type1/t1objs.c
+--- orig/freetype-2.15.0/src/type1/t1objs.c	2026-03-11 12:35:37.000000000 -0400
++++ patched/freetype-2.15.0/src/type1/t1objs.c	2026-12-25 04:43:40.792065000 -0500
+@@ -606,7 +606,7 @@
+     /* set default property values, cf. `ftt1drv.h' */
+     driver->hinting_engine = FT_HINTING_ADOBE;
+ 
+-    driver->no_stem_darkening = TRUE;
++    driver->no_stem_darkening = FALSE;
+ 
+     driver->darken_params[0] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
+     driver->darken_params[1] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
