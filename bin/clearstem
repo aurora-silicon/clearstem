@@ -11,13 +11,15 @@ usage() {
   cat <<'EOF'
 Usage:
   clearstem status
-  clearstem preset <balanced|crisp|heavy|stock>
+  clearstem preset <balanced|retina|crisp|heavy|stock>
   clearstem set <ft_gamma> <ft_darken> <cairo_dark_gamma,cairo_light_gamma>
 
 Presets:
-  balanced  Default Clearstem curve: pure stem darkening (FT gamma=1.0, darken=1.0)
+  balanced  Default Clearstem curve: auto-tapering stem darkening (FT gamma=1.0, darken=1.0)
             + polarity-aware Cairo & GTK4 GSK blending (1.45 dark-on-light, 0.90 light-on-dark).
-            Zero double-gamma in Chromium/WebKitGTK/Electron, zero OLED dark-mode bloom.
+            Adapts from 1x/1.25x to 2x Retina with zero double-gamma in browsers.
+  retina    Ultra-clean 2x integer Retina curve (220–260 PPI MacBook Pro / Studio Display):
+            light micro-text darkening (0.6) + refined 1.35/0.92 linear-light edges.
   crisp     Slightly punchier globally (FT gamma=1.12, darken=1.0, Cairo/GTK4=1.40,0.92).
   heavy     Heavier Retina ink (FT gamma=1.20, darken=1.2, Cairo/GTK4=1.55,0.95).
   stock     Revert runtime behavior to stock Linux FreeType + Cairo + GTK4.
@@ -134,6 +136,9 @@ case "$cmd" in
     case "${2:-}" in
       balanced|coretext)
         apply_values "1.0" "1.0" "1.45,0.90" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0"
+        ;;
+      retina)
+        apply_values "1.0" "0.6" "1.35,0.92" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,250,1000,175,1667,125,2333,0 autofitter:darkening-parameters=500,250,1000,175,1667,125,2333,0"
         ;;
       crisp)
         apply_values "1.12" "1.0" "1.40,0.92" "cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0"

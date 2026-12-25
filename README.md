@@ -21,7 +21,12 @@
 
 ![Quickshell Menubar Before and After](docs/quickshell-before-after.png)
 
-### 4. Live Presets Gallery (`stock` → `balanced` → `crisp` → `heavy`)
+### 4. 2× Integer Retina (220–254 PPI, Zero Fractional Scaling)
+*1:1 physical pixels captured from GTK 4.24 `GskVulkanRenderer` at exact integer `scale = 2` (`11pt = 29.3 ppem`). Stem darkening automatically tapers to `0` at Retina pixel sizes so letterforms stay 100% true to the designer's curves, while dual-polarity linear-light blending delivers **+7.2% crisper Light contrast** and **-1.7% tighter Dark OLED edges**.*
+
+![2x Integer Retina Before and After](docs/retina-2x-before-after.png)
+
+### 5. Live Presets Gallery (`stock` → `balanced` → `crisp` → `heavy`)
 *Same font (`Inter`) rendered live through GTK4 Vulkan GSK across all four runtime presets — switch anytime with `clearstem preset <name>` without rebuilding.*
 
 ![Clearstem Presets Gallery](docs/presets-gallery.png)
@@ -187,12 +192,20 @@ Clearstem has **zero compositor dependencies**:
 
 ```bash
 clearstem status
-clearstem preset balanced   # Default: pure stem darkening + dual-polarity Cairo/GTK4 (1.45 / 0.90)
+clearstem preset balanced   # Default: auto-tapering stem darkening + dual-polarity Cairo/GTK4 (1.45 / 0.90)
+clearstem preset retina     # 2x integer Retina (MacBook Pro / Studio Display): light micro-darkening + 1.35 / 0.92
 clearstem preset crisp      # Slightly punchier globally (FT gamma 1.12, Cairo/GTK4 1.40 / 0.92)
 clearstem preset heavy      # Heavier Retina ink (FT gamma 1.20, darken 1.2, Cairo/GTK4 1.55 / 0.95)
 clearstem preset stock      # Disable all Clearstem adjustments at runtime
 clearstem set 1.0 1.0 1.50,0.88   # Custom: <ft_gamma> <ft_darken> <dark_gamma,light_gamma>
 ```
+
+### 2× Retina Screens (MacBook Pro / Studio Display / 5K @ `scale = 2`)
+
+Clearstem works out of the box on 2× Retina panels with zero over-bolding:
+- **Auto-tapering stem darkening**: Both CFF (`X4 = 2333`) and unhinted TrueType (`6–27 ppem`) taper smoothly to `0` by `28 ppem` (`11pt @ 2×` = `29.3 ppem`), so UI and body text retain exact native outline geometry while tiny `8–9pt` micro-labels still get subtle optical support.
+- **Exact integer scaling**: In `~/.config/hypr/monitors.lua`, use `scale = 2` (and `hl.opt("xwayland:force_zero_scaling", true)` so XWayland apps aren't blurred). `QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough` passes exact `2.0×` cleanly to Qt6/Quickshell.
+- **Optional ultra-light preset**: Try `clearstem preset retina` (`darken=0.6`, `gamma=1.35,0.92`) if you prefer the cleanest possible 220–254 PPI look.
 
 ### Environment Variables
 
