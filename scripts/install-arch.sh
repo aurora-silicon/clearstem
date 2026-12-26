@@ -7,12 +7,14 @@ set -euo pipefail
 #   --desktop <auto|gnome|kde|hyprland|all>                   Target desktop environment (default: auto)
 #   --preset <coretext|oled|accurate|retina|stock|balanced>   Initial Clearstem preset (default: coretext)
 #   --keep-fonts                                              Skip changing UI font families
+#   --build-only <dir>                                        Write packages to dir without installing or configuring anything
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 WITH_GTK4=1
+BUILD_ONLY_DIR=
 SETUP_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -28,6 +30,14 @@ while [[ $# -gt 0 ]]; do
       SETUP_ARGS+=("$1")
       shift
       ;;
+    --build-only)
+      if [[ -z "${2:-}" || "$2" == --* ]]; then
+        echo "Usage: $0 --build-only <dir>" >&2
+        exit 1
+      fi
+      BUILD_ONLY_DIR="$2"
+      shift 2
+      ;;
     *)
       echo "Unknown option: $1" >&2
       exit 1
@@ -35,25 +45,35 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-echo "==> Installing open-source font stack (Inter, Source Serif 4, GeistMono)"
-sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
-  inter-font adobe-source-serif-fonts otf-geist-mono-nerd
+if [[ -n "$BUILD_ONLY_DIR" ]]; then
+  mkdir -p -- "$BUILD_ONLY_DIR"
+  PKGDEST="$(cd -- "$BUILD_ONLY_DIR" && pwd)"
+  export PKGDEST
+else
+  echo "==> Installing open-source font stack (Inter, Source Serif 4, GeistMono)"
+  sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
+    inter-font adobe-source-serif-fonts otf-geist-mono-nerd
+fi
 
-echo "==> Building & installing freetype2-clearstem"
-cp -r "$ROOT/arch/freetype2-clearstem" "$WORK/freetype2-clearstem"
-(cd "$WORK/freetype2-clearstem" && makepkg -sf --noconfirm)
-sudo pacman -U --noconfirm --ask=4 "$WORK"/freetype2-clearstem/freetype2-clearstem-*.pkg.tar.*
-
-echo "==> Building & installing cairo-clearstem"
-cp -r "$ROOT/arch/cairo-clearstem" "$WORK/cairo-clearstem"
-(cd "$WORK/cairo-clearstem" && makepkg -sf --noconfirm)
-sudo pacman -U --noconfirm --ask=4 "$WORK"/cairo-clearstem/cairo-clearstem-*.pkg.tar.*
-
+packages=(freetype2-clearstem cairo-clearstem)
 if [[ "$WITH_GTK4" -eq 1 ]]; then
-  echo "==> Building & installing gtk4-clearstem (GSK GPU linear-light & perceptual text)"
-  cp -r "$ROOT/arch/gtk4-clearstem" "$WORK/gtk4-clearstem"
-  (cd "$WORK/gtk4-clearstem" && makepkg -sf --noconfirm)
-  sudo pacman -U --noconfirm --ask=4 "$WORK"/gtk4-clearstem/gtk4-clearstem-*.pkg.tar.*
+  packages+=(gtk4-clearstem)
+fi
+for package in "${packages[@]}"; do
+  cp -r "$ROOT/arch/$package" "$WORK/$package"
+  if [[ -n "$BUILD_ONLY_DIR" ]]; then
+    echo "==> Building $package"
+    (cd "$WORK/$package" && makepkg --noconfirm)
+  else
+    echo "==> Building & installing $package"
+    (cd "$WORK/$package" && makepkg -sf --noconfirm)
+    sudo pacman -U --noconfirm --ask=4 "$WORK/$package/$package"-*.pkg.tar.*
+  fi
+done
+
+if [[ -n "$BUILD_ONLY_DIR" ]]; then
+  echo "Packages written to $PKGDEST"
+  exit 0
 fi
 
 bash "$ROOT/scripts/setup-desktop.sh" "${SETUP_ARGS[@]}"

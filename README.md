@@ -81,6 +81,12 @@ cd clearstem
 ./scripts/install-arch.sh
 ```
 
+To build without changing the system or desktop, use
+`./scripts/install-arch.sh --build-only ./packages` (optionally `--no-gtk4`).
+Run it as a regular user in an Arch build environment with `base-devel` and
+the dependencies listed in the selected `PKGBUILD`s already installed.
+It does not install dependencies or run desktop setup.
+
 Log out and back in (or restart apps) to pick up the new libraries.
 
 Useful flags:
