@@ -1,26 +1,32 @@
-From 6fd7d1aa377873fd72a5dd27a8a7d3a0cdf9fcfd Mon Sep 17 00:00:00 2001
+From 460489a81a38203afe154f9179b2ab237fe5f9b5 Mon Sep 17 00:00:00 2001
 From: Upstream Contributor <contributor@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 11:36:32 -0500
-Subject: [PATCH 3/3] test: Add FreeType hinted glyph bbox clipping regression
+Date: Sat, 26 Dec 2026 11:56:28 -0500
+Subject: [PATCH 3/3] test: Add FreeType hinted and LCD glyph bbox regression
  test
 
 Add ft-glyph-bbox-extents using an embedded 1064-byte synthetic TrueType font
-loaded via FT_New_Memory_Face (zero external font dependencies). Compares
-unclipped and clip-masked CAIRO_OPERATOR_OVER rendering across 64 fractional
-positions for HINT_STYLE_SLIGHT and HINT_STYLE_FULL with HINT_METRICS_OFF on
-image and Xlib targets.
+loaded via FT_New_Memory_Face (zero external font dependencies) with FT_Face
+and FT_Library lifetime bound to the cairo_font_face_t via user data.
+
+Covers:
+1. HINT_STYLE_SLIGHT and HINT_STYLE_FULL with HINT_METRICS_OFF under
+   non-rectangular clip masks across 64 fractional positions.
+2. CAIRO_ANTIALIAS_SUBPIXEL (RGB and VRGB) FIR LCD filter edge preservation
+   under overlapping CAIRO_OPERATOR_OVER runs.
+
+Tested on image and Xlib targets and verified clean under ASan/UBSan.
 ---
- test/ft-glyph-bbox-extents.c | 273 +++++++++++++++++++++++++++++++++++
+ test/ft-glyph-bbox-extents.c | 425 +++++++++++++++++++++++++++++++++++
  test/meson.build             |   1 +
- 2 files changed, 274 insertions(+)
+ 2 files changed, 426 insertions(+)
  create mode 100644 test/ft-glyph-bbox-extents.c
 
 diff --git a/test/ft-glyph-bbox-extents.c b/test/ft-glyph-bbox-extents.c
 new file mode 100644
-index 0000000..c9f97d6
+index 0000000..6831f40
 --- /dev/null
 +++ b/test/ft-glyph-bbox-extents.c
-@@ -0,0 +1,273 @@
+@@ -0,0 +1,425 @@
 +/*
 + * Permission is hereby granted, free of charge, to any person obtaining a
 + * copy of this software and associated documentation files (the "Software"),
@@ -50,7 +56,7 @@ index 0000000..c9f97d6
 +
 +/* Minimal deterministic 1064-byte TrueType font (1000 UPM, capHeight=730,
 + * xHeight=530) containing H, O, T, I, -, o, x so FreeType outline hinting
-+ * triggers reproducibly without any external font files. */
++ * and FIR LCD filtering trigger reproducibly without external font files. */
 +static const uint8_t SYNTHETIC_TEST_FONT_TTF[1064] = {
 +    0x00, 0x01, 0x00, 0x00, 0x00, 0x0a, 0x00, 0x80, 0x00, 0x03, 0x00, 0x20, 0x4f, 0x53, 0x2f, 0x32,
 +    0x65, 0xaf, 0x66, 0x0b, 0x00, 0x00, 0x00, 0xac, 0x00, 0x00, 0x00, 0x60, 0x63, 0x6d, 0x61, 0x70,
@@ -121,14 +127,66 @@ index 0000000..c9f97d6
 +    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 +};
 +
++typedef struct {
++    FT_Library lib;
++    FT_Face face;
++} ft_test_font_t;
++
++static const cairo_user_data_key_t ft_test_font_key;
++
++static void
++_destroy_ft_test_font (void *data)
++{
++    ft_test_font_t *font = data;
++
++    FT_Done_Face (font->face);
++    FT_Done_FreeType (font->lib);
++    free (font);
++}
++
++static cairo_bool_t
++images_equal (cairo_surface_t *a, cairo_surface_t *b)
++{
++    int width, height, stride_a, stride_b, y;
++    const unsigned char *data_a, *data_b;
++    size_t row_bytes;
++
++    cairo_surface_flush (a);
++    cairo_surface_flush (b);
++
++    width = cairo_image_surface_get_width (a);
++    height = cairo_image_surface_get_height (a);
++    if (width != cairo_image_surface_get_width (b) ||
++	height != cairo_image_surface_get_height (b) ||
++	cairo_image_surface_get_format (a) != cairo_image_surface_get_format (b))
++	return FALSE;
++
++    stride_a = cairo_image_surface_get_stride (a);
++    stride_b = cairo_image_surface_get_stride (b);
++    data_a = cairo_image_surface_get_data (a);
++    data_b = cairo_image_surface_get_data (b);
++    row_bytes = (size_t) width * 4;
++
++    for (y = 0; y < height; y++) {
++	if (memcmp (data_a + (size_t) y * stride_a,
++		    data_b + (size_t) y * stride_b,
++		    row_bytes) != 0)
++	    return FALSE;
++    }
++
++    return TRUE;
++}
++
 +static cairo_status_t
 +draw_glyphs (cairo_surface_t *surface,
 +	     cairo_font_face_t *face,
++	     cairo_antialias_t antialias,
++	     cairo_subpixel_order_t subpixel_order,
 +	     cairo_hint_style_t hint_style,
-+	     cairo_operator_t op,
 +	     cairo_glyph_t *glyphs,
 +	     int num_glyphs,
-+	     cairo_bool_t clip)
++	     cairo_bool_t clip,
++	     cairo_bool_t split_calls)
 +{
 +    cairo_font_options_t *options;
 +    cairo_status_t status;
@@ -137,7 +195,7 @@ index 0000000..c9f97d6
 +    cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
 +    cairo_set_source_rgba (cr, 0, 0, 0, 0);
 +    cairo_paint (cr);
-+    cairo_set_operator (cr, op);
++    cairo_set_operator (cr, CAIRO_OPERATOR_OVER);
 +    cairo_set_source_rgba (cr, 1, 1, 1, 1);
 +
 +    if (clip) {
@@ -151,7 +209,8 @@ index 0000000..c9f97d6
 +    }
 +
 +    options = cairo_font_options_create ();
-+    cairo_font_options_set_antialias (options, CAIRO_ANTIALIAS_GRAY);
++    cairo_font_options_set_antialias (options, antialias);
++    cairo_font_options_set_subpixel_order (options, subpixel_order);
 +    cairo_font_options_set_hint_style (options, hint_style);
 +    cairo_font_options_set_hint_metrics (options, CAIRO_HINT_METRICS_OFF);
 +    cairo_set_font_options (cr, options);
@@ -159,7 +218,13 @@ index 0000000..c9f97d6
 +
 +    cairo_set_font_face (cr, face);
 +    cairo_set_font_size (cr, 14.0);
-+    cairo_show_glyphs (cr, glyphs, num_glyphs);
++    if (split_calls) {
++	int k;
++	for (k = 0; k < num_glyphs; k++)
++	    cairo_show_glyphs (cr, &glyphs[k], 1);
++    } else {
++	cairo_show_glyphs (cr, glyphs, num_glyphs);
++    }
 +    status = cairo_status (cr);
 +    cairo_destroy (cr);
 +    return status;
@@ -171,9 +236,19 @@ index 0000000..c9f97d6
 +	      FT_Face ft_face,
 +	      cairo_font_face_t *face)
 +{
-+    static const cairo_hint_style_t hint_styles[] = {
-+	CAIRO_HINT_STYLE_SLIGHT,
-+	CAIRO_HINT_STYLE_FULL,
++    static const struct {
++	const char *label;
++	cairo_hint_style_t hint_style;
++    } hinted_cases[] = {
++	{ "gray-slight", CAIRO_HINT_STYLE_SLIGHT },
++	{ "gray-full",   CAIRO_HINT_STYLE_FULL },
++    };
++    static const struct {
++	const char *label;
++	cairo_subpixel_order_t order;
++    } lcd_cases[] = {
++	{ "subpixel-rgb",  CAIRO_SUBPIXEL_ORDER_RGB },
++	{ "subpixel-vrgb", CAIRO_SUBPIXEL_ORDER_VRGB },
 +    };
 +    static const char test_chars[] = "HTI-";
 +    cairo_surface_t *surface;
@@ -190,16 +265,19 @@ index 0000000..c9f97d6
 +    if (cairo_surface_status (surface)) {
 +	result = cairo_test_status_from_status (ctx, cairo_surface_status (surface));
 +	cairo_surface_destroy (surface);
++	if (target->cleanup)
++	    target->cleanup (closure);
 +	return result;
 +    }
 +
-+    for (ih = 0; ih < ARRAY_LENGTH (hint_styles) && result == CAIRO_TEST_SUCCESS; ih++) {
++    /* Part 1: Hinted outlines with HINT_METRICS_OFF under non-rectangular clip mask. */
++    for (ih = 0; ih < ARRAY_LENGTH (hinted_cases) && result == CAIRO_TEST_SUCCESS; ih++) {
 +	for (ic = 0; test_chars[ic] && result == CAIRO_TEST_SUCCESS; ic++) {
 +	    unsigned long gid = FT_Get_Char_Index (ft_face, (unsigned char) test_chars[ic]);
 +	    for (i = 0; i < 64 && result == CAIRO_TEST_SUCCESS; i++) {
 +		cairo_glyph_t glyph;
-+		cairo_surface_t *images[2];
-+		cairo_status_t status;
++		cairo_surface_t *images[2] = { NULL, NULL };
++		cairo_status_t status = CAIRO_STATUS_SUCCESS;
 +		int mode;
 +
 +		glyph.index = gid;
@@ -207,37 +285,94 @@ index 0000000..c9f97d6
 +		glyph.y = 32.0 + (i / 8) / 8.0;
 +
 +		for (mode = 0; mode < 2; mode++) {
-+		    status = draw_glyphs (surface, face, hint_styles[ih],
-+					  CAIRO_OPERATOR_OVER, &glyph, 1, mode);
++		    status = draw_glyphs (surface, face,
++					  CAIRO_ANTIALIAS_GRAY,
++					  CAIRO_SUBPIXEL_ORDER_DEFAULT,
++					  hinted_cases[ih].hint_style,
++					  &glyph, 1, mode, FALSE);
 +		    if (status)
 +			break;
 +		    images[mode] = target->get_image_surface (surface, 0, SIZE, SIZE);
-+		    status = cairo_surface_status (images[mode]);
-+		    if (status) {
-+			cairo_surface_destroy (images[mode]);
++		    if (images[mode] == NULL) {
++			status = CAIRO_STATUS_NO_MEMORY;
 +			break;
 +		    }
-+		}
-+		if (status) {
-+		    if (mode == 1)
-+			cairo_surface_destroy (images[0]);
-+		    result = cairo_test_status_from_status (ctx, status);
-+		    break;
++		    status = cairo_surface_status (images[mode]);
++		    if (status)
++			break;
 +		}
 +
-+		cairo_surface_flush (images[0]);
-+		cairo_surface_flush (images[1]);
-+		if (memcmp (cairo_image_surface_get_data (images[0]),
-+			    cairo_image_surface_get_data (images[1]),
-+			    cairo_image_surface_get_stride (images[0]) * SIZE) != 0)
-+		{
-+		    cairo_test_log (ctx, "%s: hint_style=%d glyph '%c' at (%g, %g) clipped under mask\n",
-+				    target->name, (int) hint_styles[ih],
++		if (status) {
++		    result = cairo_test_status_from_status (ctx, status);
++		} else if (!images_equal (images[0], images[1])) {
++		    cairo_test_log (ctx, "%s: %s glyph '%c' at (%g, %g) clipped under mask\n",
++				    target->name, hinted_cases[ih].label,
 +				    test_chars[ic], glyph.x, glyph.y);
 +		    result = CAIRO_TEST_FAILURE;
 +		}
-+		cairo_surface_destroy (images[0]);
-+		cairo_surface_destroy (images[1]);
++
++		if (images[0] != NULL)
++		    cairo_surface_destroy (images[0]);
++		if (images[1] != NULL)
++		    cairo_surface_destroy (images[1]);
++	    }
++	}
++    }
++
++    /* Part 2: FIR LCD filter padding under overlapping CAIRO_OPERATOR_OVER.
++     * Two glyphs ('T' and '-') share overlapping bounding boxes (forcing the
++     * masked component-alpha path in a single show_glyphs call) while their
++     * actual ink pixels are disjoint, so single-call and split-call output
++     * must match identically. */
++    {
++	unsigned long gid_t = FT_Get_Char_Index (ft_face, 'T');
++	unsigned long gid_dash = FT_Get_Char_Index (ft_face, '-');
++
++	for (ih = 0; ih < ARRAY_LENGTH (lcd_cases) && result == CAIRO_TEST_SUCCESS; ih++) {
++	    for (i = 0; i < 16 && result == CAIRO_TEST_SUCCESS; i++) {
++		cairo_glyph_t glyphs[2];
++		cairo_surface_t *images[2] = { NULL, NULL };
++		cairo_status_t status = CAIRO_STATUS_SUCCESS;
++		int mode;
++
++		glyphs[0].index = gid_t;
++		glyphs[0].x = 20.0 + (i % 4) / 4.0;
++		glyphs[0].y = 32.0 + (i / 4) / 4.0;
++		glyphs[1].index = gid_dash;
++		glyphs[1].x = glyphs[0].x - 5.0;
++		glyphs[1].y = glyphs[0].y;
++
++		for (mode = 0; mode < 2; mode++) {
++		    status = draw_glyphs (surface, face,
++					  CAIRO_ANTIALIAS_SUBPIXEL,
++					  lcd_cases[ih].order,
++					  CAIRO_HINT_STYLE_NONE,
++					  glyphs, 2, FALSE, mode == 0);
++		    if (status)
++			break;
++		    images[mode] = target->get_image_surface (surface, 0, SIZE, SIZE);
++		    if (images[mode] == NULL) {
++			status = CAIRO_STATUS_NO_MEMORY;
++			break;
++		    }
++		    status = cairo_surface_status (images[mode]);
++		    if (status)
++			break;
++		}
++
++		if (status) {
++		    result = cairo_test_status_from_status (ctx, status);
++		} else if (!images_equal (images[0], images[1])) {
++		    cairo_test_log (ctx, "%s: %s overlapping OVER at (%g, %g) clipped LCD filter edge\n",
++				    target->name, lcd_cases[ih].label,
++				    glyphs[0].x, glyphs[0].y);
++		    result = CAIRO_TEST_FAILURE;
++		}
++
++		if (images[0] != NULL)
++		    cairo_surface_destroy (images[0]);
++		if (images[1] != NULL)
++		    cairo_surface_destroy (images[1]);
 +	    }
 +	}
 +    }
@@ -251,45 +386,68 @@ index 0000000..c9f97d6
 +static cairo_test_status_t
 +preamble (cairo_test_context_t *ctx)
 +{
-+    FT_Library ft_lib = NULL;
-+    FT_Face ft_face = NULL;
++    ft_test_font_t *font;
 +    cairo_font_face_t *face;
++    cairo_status_t status;
 +    cairo_test_status_t result = CAIRO_TEST_UNTESTED;
 +    size_t i;
 +
-+    if (FT_Init_FreeType (&ft_lib) != 0)
++    font = malloc (sizeof (*font));
++    if (font == NULL)
++	return CAIRO_TEST_NO_MEMORY;
++
++    font->lib = NULL;
++    font->face = NULL;
++    if (FT_Init_FreeType (&font->lib) != 0) {
++	free (font);
 +	return CAIRO_TEST_UNTESTED;
-+    if (FT_New_Memory_Face (ft_lib, SYNTHETIC_TEST_FONT_TTF,
++    }
++    if (FT_New_Memory_Face (font->lib, SYNTHETIC_TEST_FONT_TTF,
 +			    (FT_Long) sizeof (SYNTHETIC_TEST_FONT_TTF),
-+			    0, &ft_face) != 0) {
-+	FT_Done_FreeType (ft_lib);
++			    0, &font->face) != 0) {
++	FT_Done_FreeType (font->lib);
++	free (font);
 +	return CAIRO_TEST_UNTESTED;
 +    }
 +
-+    face = cairo_ft_font_face_create_for_ft_face (ft_face, 0);
++    face = cairo_ft_font_face_create_for_ft_face (font->face, 0);
++    status = cairo_font_face_status (face);
++    if (status) {
++	cairo_font_face_destroy (face);
++	_destroy_ft_test_font (font);
++	return cairo_test_status_from_status (ctx, status);
++    }
++
++    /* Tie FT_Face and FT_Library lifetime to the cairo_font_face_t so Cairo's
++     * internal scaled-font holdover cache never dereferences a freed FT_Face. */
++    status = cairo_font_face_set_user_data (face, &ft_test_font_key,
++					    font, _destroy_ft_test_font);
++    if (status) {
++	cairo_font_face_destroy (face);
++	_destroy_ft_test_font (font);
++	return cairo_test_status_from_status (ctx, status);
++    }
 +
 +    for (i = 0; i < ctx->num_targets; i++) {
 +	const cairo_boilerplate_target_t *target = ctx->targets_to_test[i];
-+	cairo_test_status_t status;
++	cairo_test_status_t target_status;
 +
 +	if (strcmp (target->name, "image") && strcmp (target->name, "xlib"))
 +	    continue;
-+	status = check_target (ctx, target, ft_face, face);
-+	if (status == CAIRO_TEST_UNTESTED)
++	target_status = check_target (ctx, target, font->face, face);
++	if (target_status == CAIRO_TEST_UNTESTED)
 +	    continue;
-+	result = status;
++	result = target_status;
 +	if (result != CAIRO_TEST_SUCCESS)
 +	    break;
 +    }
 +
 +    cairo_font_face_destroy (face);
-+    FT_Done_Face (ft_face);
-+    FT_Done_FreeType (ft_lib);
 +    return result;
 +}
 +
 +CAIRO_TEST (ft_glyph_bbox_extents,
-+	    "FreeType hinted outlines preserve ink under masked compositing with HINT_METRICS_OFF",
++	    "FreeType hinted and LCD-filtered outlines preserve ink under masked compositing",
 +	    "ft, text, extents, clip", /* keywords */
 +	    NULL, /* requirements */
 +	    0, 0,

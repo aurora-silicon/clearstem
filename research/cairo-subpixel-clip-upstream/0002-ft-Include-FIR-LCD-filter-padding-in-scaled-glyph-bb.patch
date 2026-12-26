@@ -1,6 +1,6 @@
-From ffbca1a72f9c4c8c9627592f6652057502bff053 Mon Sep 17 00:00:00 2001
+From b58df0d552d8d04e035a895e498fb873e37f564b Mon Sep 17 00:00:00 2001
 From: Upstream Contributor <contributor@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 11:36:07 -0500
+Date: Sat, 26 Dec 2026 11:56:28 -0500
 Subject: [PATCH 2/3] ft: Include FIR LCD filter padding in scaled glyph bbox
 
 When CAIRO_ANTIALIAS_SUBPIXEL or CAIRO_ANTIALIAS_BEST is used with a FIR LCD
@@ -12,42 +12,45 @@ This padding was omitted from scaled_glyph->bbox, causing the outer LCD filter
 column/row to be clipped when glyphs enter masked compositing paths such as
 overlapping CAIRO_OPERATOR_OVER runs.
 
-Expand the target-size outline cbox by +/-CAIRO_FIXED_ONE along the filter
-axis before taking the union into scaled_glyph->bbox. Public glyph/text
-extents are unaffected.
+Expand non-empty outline scaled_glyph->bbox by +/-CAIRO_FIXED_ONE along the
+filter axis after _cairo_scaled_glyph_set_metrics(). Public glyph/text extents
+are unaffected.
 ---
- src/cairo-ft-font.c | 18 ++++++++++++++++++
- 1 file changed, 18 insertions(+)
+ src/cairo-ft-font.c | 21 +++++++++++++++++++++
+ 1 file changed, 21 insertions(+)
 
 diff --git a/src/cairo-ft-font.c b/src/cairo-ft-font.c
-index 84432cf..70ecc94 100644
+index 3ebed46..768139b 100644
 --- a/src/cairo-ft-font.c
 +++ b/src/cairo-ft-font.c
-@@ -3366,6 +3366,24 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
- 	cairo_fixed_t x2 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (outline_cbox.xMax));
- 	cairo_fixed_t y2 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (-outline_cbox.yMin));
+@@ -3378,6 +3378,27 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
+ 	    scaled_glyph->bbox.p2.y = y2;
+     }
  
-+	/* Account for FreeType FIR LCD filter padding (+/-1 device pixel along
-+	 * the filter axis) so outer filtered columns/rows are not clipped in
-+	 * masked compositing paths. */
-+	if ((scaled_font->ft_options.base.antialias == CAIRO_ANTIALIAS_SUBPIXEL ||
-+	     scaled_font->ft_options.base.antialias == CAIRO_ANTIALIAS_BEST) &&
-+	    scaled_font->ft_options.base.lcd_filter != CAIRO_LCD_FILTER_NONE &&
-+	    scaled_font->ft_options.base.lcd_filter != CAIRO_LCD_FILTER_INTRA_PIXEL)
-+	{
-+	    if (scaled_font->ft_options.base.subpixel_order == CAIRO_SUBPIXEL_ORDER_VRGB ||
-+		scaled_font->ft_options.base.subpixel_order == CAIRO_SUBPIXEL_ORDER_VBGR) {
-+		y1 -= CAIRO_FIXED_ONE;
-+		y2 += CAIRO_FIXED_ONE;
-+	    } else {
-+		x1 -= CAIRO_FIXED_ONE;
-+		x2 += CAIRO_FIXED_ONE;
-+	    }
++    /* Account for FreeType FIR LCD filter padding (+/-1 device pixel along
++     * the filter axis) so outer filtered columns/rows are not clipped in
++     * masked compositing paths. */
++    if (glyph_priv->format == CAIRO_FT_GLYPH_TYPE_OUTLINE &&
++	scaled_glyph->bbox.p1.x < scaled_glyph->bbox.p2.x &&
++	scaled_glyph->bbox.p1.y < scaled_glyph->bbox.p2.y &&
++	(scaled_font->ft_options.base.antialias == CAIRO_ANTIALIAS_SUBPIXEL ||
++	 scaled_font->ft_options.base.antialias == CAIRO_ANTIALIAS_BEST) &&
++	scaled_font->ft_options.base.lcd_filter != CAIRO_LCD_FILTER_NONE &&
++	scaled_font->ft_options.base.lcd_filter != CAIRO_LCD_FILTER_INTRA_PIXEL)
++    {
++	if (scaled_font->ft_options.base.subpixel_order == CAIRO_SUBPIXEL_ORDER_VRGB ||
++	    scaled_font->ft_options.base.subpixel_order == CAIRO_SUBPIXEL_ORDER_VBGR) {
++	    scaled_glyph->bbox.p1.y -= CAIRO_FIXED_ONE;
++	    scaled_glyph->bbox.p2.y += CAIRO_FIXED_ONE;
++	} else {
++	    scaled_glyph->bbox.p1.x -= CAIRO_FIXED_ONE;
++	    scaled_glyph->bbox.p2.x += CAIRO_FIXED_ONE;
 +	}
++    }
 +
- 	if (x1 < scaled_glyph->bbox.p1.x)
- 	    scaled_glyph->bbox.p1.x = x1;
- 	if (y1 < scaled_glyph->bbox.p1.y)
+     return status;
+ }
+ 
 -- 
 2.56.1
 
