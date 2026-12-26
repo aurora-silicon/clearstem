@@ -216,25 +216,29 @@ int main(void) {
 
   bench_freetype(font);
 
-  double c_stock_1 = bench_cairo_child("stock", 1);
-  double c_acc_1   = bench_cairo_child("accurate", 1);
-  double c_oled_1  = bench_cairo_child("oled", 1);
-  double c_stock_8 = bench_cairo_child("stock", 8);
-  double c_acc_8   = bench_cairo_child("accurate", 8);
+  double c_stock_1  = bench_cairo_child("stock", 1);
+  double c_acc_1    = bench_cairo_child("accurate", 1);
+  double c_oled_1   = bench_cairo_child("oled", 1);
+  double c_stock_8  = bench_cairo_child("stock", 8);
+  double c_acc_8    = bench_cairo_child("accurate", 8);
+  double c_stock_16 = bench_cairo_child("stock", 16);
+  double c_acc_16   = bench_cairo_child("accurate", 16);
 
-  printf("\nCairo steady-state (4,000 text runs, 16-bucket LUT = 4 KiB static):\n");
+  printf("\nCairo steady-state (4,000 text runs, 16-bucket LUT + static sRGB EOTF/OETF LUT):\n");
   printf("  1-color  stock:    %6.2f ms\n", c_stock_1);
   printf("  1-color  accurate: %6.2f ms (%+.1f%%)\n", c_acc_1, 100.0 * (c_acc_1 - c_stock_1) / c_stock_1);
   printf("  1-color  oled:     %6.2f ms (%+.1f%%)\n", c_oled_1, 100.0 * (c_oled_1 - c_stock_1) / c_stock_1);
   printf("  8-color  stock:    %6.2f ms\n", c_stock_8);
   printf("  8-color  accurate: %6.2f ms (%+.1f%%)\n", c_acc_8, 100.0 * (c_acc_8 - c_stock_8) / c_stock_8);
+  printf("  16-color stock:    %6.2f ms\n", c_stock_16);
+  printf("  16-color accurate: %6.2f ms (%+.1f%%)\n", c_acc_16, 100.0 * (c_acc_16 - c_stock_16) / c_stock_16);
 
   double g_stock = bench_gtk4_child("stock");
   if (g_stock > 0.0) {
     double g_acc  = bench_gtk4_child("accurate");
     double g_ct   = bench_gtk4_child("coretext");
     double g_oled = bench_gtk4_child("oled");
-    printf("\nGTK4 GSK GPU (150 frames, 800x400 dense text page):\n");
+    printf("\nGTK4 GSK GPU wall-clock (150 frames, 800x400 dense text page, render + readback):\n");
     printf("  stock:    %.3f ms/frame\n", g_stock);
     printf("  accurate: %.3f ms/frame (%+.1f%%)\n", g_acc,  100.0 * (g_acc  - g_stock) / g_stock);
     printf("  coretext: %.3f ms/frame (%+.1f%%)\n", g_ct,   100.0 * (g_ct   - g_stock) / g_stock);

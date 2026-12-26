@@ -138,7 +138,8 @@ static double measure_cairo_panel(const GdkRGBA *bg,
   return sum / (double)(W * H);
 }
 
-static int run_gtk_child(const char *gtk_env, const char *cairo_env,
+static int run_gtk_child(const char *backend,
+                         const char *gtk_env, const char *cairo_env,
                          RenderStats *gtk_out, RenderStats *cairo_out) {
   int fd[2];
   if (pipe(fd) != 0) return -1;
@@ -160,12 +161,12 @@ static int run_gtk_child(const char *gtk_env, const char *cairo_env,
     if (!gtk_init_check())
       _exit(10);
 
-    GskRenderer *renderer = gsk_gl_renderer_new();
+    GskRenderer *renderer = (strcmp(backend, "vulkan") == 0)
+                              ? gsk_vulkan_renderer_new()
+                              : gsk_gl_renderer_new();
     if (!gsk_renderer_realize_for_display(renderer, gdk_display_get_default(), NULL)) {
       g_object_unref(renderer);
-      renderer = gsk_vulkan_renderer_new();
-      if (!gsk_renderer_realize_for_display(renderer, gdk_display_get_default(), NULL))
-        _exit(11);
+      _exit(11);
     }
 
     GdkRGBA white = {1, 1, 1, 1};
@@ -202,29 +203,40 @@ static int run_gtk_child(const char *gtk_env, const char *cairo_env,
   return 0;
 }
 
-int main(void) {
+static int verify_backend(const char *backend, int strict,
+                          RenderStats *acc_out, RenderStats *oled_out,
+                          int *ran_out) {
   RenderStats g_unset, c_unset, g_stock, c_stock, g_acc, c_acc;
   RenderStats g_ct, c_ct, g_oled, c_oled, g_nodbl, c_nodbl;
 
-  int rc = run_gtk_child(NULL, NULL, &g_unset, &c_unset);
+  int rc = run_gtk_child(backend, NULL, NULL, &g_unset, &c_unset);
   if (rc == 10 || rc == 11) {
-    printf("SKIP: test_gtk4_gsk (no display/GPU context available, code=%d)\n", rc);
+    *ran_out = 0;
+    if (strict) {
+      fprintf(stderr, "FAIL: [%s] required GPU backend unavailable (code=%d)\n", backend, rc);
+      return 1;
+    }
+    printf("SKIP: [%s] GPU backend unavailable (code=%d)\n", backend, rc);
     return 0;
   }
   if (rc != 0) {
-    fprintf(stderr, "FAIL: gtk child unset exited %d\n", rc);
+    fprintf(stderr, "FAIL: [%s] gtk child unset exited %d\n", backend, rc);
     return 1;
   }
+  *ran_out = 1;
 
   int fails = 0;
-  if (run_gtk_child("stock", "stock", &g_stock, &c_stock) != 0) return 1;
-  if (run_gtk_child("accurate", "accurate", &g_acc, &c_acc) != 0) return 1;
-  if (run_gtk_child("coretext", "coretext", &g_ct, &c_ct) != 0) return 1;
-  if (run_gtk_child("oled", "oled", &g_oled, &c_oled) != 0) return 1;
+  if (run_gtk_child(backend, "stock", "stock", &g_stock, &c_stock) != 0) return 1;
+  if (run_gtk_child(backend, "accurate", "accurate", &g_acc, &c_acc) != 0) return 1;
+  if (run_gtk_child(backend, "coretext", "coretext", &g_ct, &c_ct) != 0) return 1;
+  if (run_gtk_child(backend, "oled", "oled", &g_oled, &c_oled) != 0) return 1;
   /* Zero double-correction test: GTK=accurate while Cairo=oled! */
-  if (run_gtk_child("accurate", "oled", &g_nodbl, &c_nodbl) != 0) return 1;
+  if (run_gtk_child(backend, "accurate", "oled", &g_nodbl, &c_nodbl) != 0) return 1;
 
-  printf("GTK4 GSK GPU vs Cairo real-text ('Inter 11') mean coverage ink:\n");
+  *acc_out = g_acc;
+  *oled_out = g_oled;
+
+  printf("GTK4 GSK [%s] vs Cairo real-text ('Inter 11') mean coverage ink:\n", backend);
   printf("  %-12s | GTK BoW  Cairo BoW | GTK WoB  Cairo WoB | GTK Blue Cairo Blue\n", "Mode");
   printf("  -------------+--------------------+--------------------+--------------------\n");
   printf("  %-12s | %7.3f  %9.3f | %7.3f  %9.3f | %8.3f %10.3f\n",
@@ -241,20 +253,20 @@ int main(void) {
   /* 1. Unset == stock (opt-in) */
   if (fabs(g_unset.bow_ink - g_stock.bow_ink) > 0.01 ||
       fabs(g_unset.wob_ink - g_stock.wob_ink) > 0.01) {
-    fprintf(stderr, "FAIL: GTK4 unset != stock\n");
+    fprintf(stderr, "FAIL: [%s] GTK4 unset != stock\n", backend);
     fails++;
   }
 
   /* 2. Physical direction: accurate has LESS black-on-white darkness (brighter linear edges)
    *    and MORE white-on-black brightness than naive sRGB stock! */
   if (!(g_acc.bow_ink < g_stock.bow_ink && g_acc.wob_ink > g_stock.wob_ink)) {
-    fprintf(stderr, "FAIL: GTK4 accurate mode wrong polarity direction\n");
+    fprintf(stderr, "FAIL: [%s] GTK4 accurate mode wrong polarity direction\n", backend);
     fails++;
   }
 
   /* 3. Perceptual direction: oled has MORE black-on-white darkness and LESS white-on-black bloom */
   if (!(g_oled.bow_ink > g_stock.bow_ink && g_oled.wob_ink < g_stock.wob_ink)) {
-    fprintf(stderr, "FAIL: GTK4 oled mode wrong polarity direction\n");
+    fprintf(stderr, "FAIL: [%s] GTK4 oled mode wrong polarity direction\n", backend);
     fails++;
   }
 
@@ -262,12 +274,12 @@ int main(void) {
    *    CLEARSTEM_CAIRO_GAMMA must NOT alter GTK4 GPU output at all! */
   if (fabs(g_nodbl.bow_ink - g_acc.bow_ink) > 0.001 ||
       fabs(g_nodbl.wob_ink - g_acc.wob_ink) > 0.001) {
-    fprintf(stderr, "FAIL: double-correction detected between Cairo and GTK4 (%f vs %f)\n",
-            g_nodbl.bow_ink, g_acc.bow_ink);
+    fprintf(stderr, "FAIL: [%s] double-correction detected between Cairo and GTK4 (%f vs %f)\n",
+            backend, g_nodbl.bow_ink, g_acc.bow_ink);
     fails++;
   }
 
-  /* 5. Cross-toolkit parity (Cairo vs GTK4 GPU within 3% relative across all modes & colors) */
+  /* 5. Cross-toolkit parity (Cairo vs GTK4 GPU within 4% relative across all modes & colors) */
   struct { const char *n; RenderStats g; RenderStats c; } pairs[] = {
     { "stock", g_stock, c_stock },
     { "accurate", g_acc, c_acc },
@@ -279,14 +291,51 @@ int main(void) {
     double d_wob  = fabs(pairs[i].g.wob_ink  - pairs[i].c.wob_ink)  / fmax(1.0, pairs[i].c.wob_ink);
     double d_blue = fabs(pairs[i].g.blue_ink - pairs[i].c.blue_ink) / fmax(1.0, pairs[i].c.blue_ink);
     if (d_bow > 0.04 || d_wob > 0.04 || d_blue > 0.04) {
-      fprintf(stderr, "FAIL: Cairo/GTK4 parity drift >4%% in %s (bow=%.2f%% wob=%.2f%% blue=%.2f%%)\n",
-              pairs[i].n, d_bow * 100.0, d_wob * 100.0, d_blue * 100.0);
+      fprintf(stderr, "FAIL: [%s] Cairo/GTK4 parity drift >4%% in %s (bow=%.2f%% wob=%.2f%% blue=%.2f%%)\n",
+              backend, pairs[i].n, d_bow * 100.0, d_wob * 100.0, d_blue * 100.0);
       fails++;
     }
   }
+  return fails;
+}
+
+int main(int argc, char **argv) {
+  int strict = 0;
+  for (int i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "--strict") == 0)
+      strict = 1;
+  }
+
+  RenderStats gl_acc = {0}, gl_oled = {0}, vk_acc = {0}, vk_oled = {0};
+  int ran_gl = 0, ran_vk = 0;
+  int fails = 0;
+
+  fails += verify_backend("opengl", strict, &gl_acc, &gl_oled, &ran_gl);
+  fails += verify_backend("vulkan", strict, &vk_acc, &vk_oled, &ran_vk);
+
+  if (ran_gl && ran_vk) {
+    /* Verify OpenGL (GLSL) and Vulkan (SPIR-V) shaders produce matching output */
+    if (fabs(gl_acc.bow_ink - vk_acc.bow_ink) > 0.05 ||
+        fabs(gl_acc.wob_ink - vk_acc.wob_ink) > 0.05 ||
+        fabs(gl_oled.bow_ink - vk_oled.bow_ink) > 0.05 ||
+        fabs(gl_oled.wob_ink - vk_oled.wob_ink) > 0.05) {
+      fprintf(stderr, "FAIL: OpenGL vs Vulkan shader parity drift!\n");
+      fails++;
+    } else {
+      printf("  [OpenGL vs Vulkan parity] GLSL & SPIR-V shaders match within <0.05 ink\n");
+    }
+  } else if (!ran_gl && !ran_vk) {
+    if (strict) {
+      fprintf(stderr, "FAIL: no GPU backend available under --strict\n");
+      return 1;
+    }
+    printf("SKIP: test_gtk4_gsk (no OpenGL or Vulkan context available)\n");
+    return 0;
+  }
 
   if (fails == 0) {
-    printf("PASS: test_gtk4_gsk (GPU shader, zero double-gamma, Cairo parity verified)\n");
+    printf("PASS: test_gtk4_gsk (backends tested: %s%s%s; zero double-gamma & Cairo parity verified)\n",
+           ran_gl ? "OpenGL" : "", (ran_gl && ran_vk) ? " + " : "", ran_vk ? "Vulkan" : "");
     return 0;
   }
   fprintf(stderr, "FAILED: test_gtk4_gsk (%d failures)\n", fails);

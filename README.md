@@ -32,9 +32,9 @@
 
 Naive sRGB alpha blending (`out = src·α + dst·(1 − α)` in gamma-encoded sRGB) is physically wrong, but *how* you fix it matters:
 
-- **Physically accurate linear-light compositing (`accurate`)** converts foreground and background through the exact IEC 61966-2-1 sRGB EOTF, blends in linear light, and re-encodes with the sRGB OETF (via Skia's exact `SkMaskGamma` closed-form equation). Notice panel 2 above: *without* stem darkening, true linear blending makes thin black-on-white strokes look visibly lighter while white-on-black strokes look fuller — the exact optical phenomenon documented by Adobe/FreeType and CoreText.
-- **CoreText-like linear-light + stem darkening (`coretext`, default)** pairs linear-light compositing (`gamma 1.8`, Skia contrast `0.25`) with FreeType auto-tapering stem darkening. Stem darkening restores balanced dark-on-light stroke weight while linear-light compositing keeps antialiasing physically smooth on both light and dark surfaces.
-- **OLED perceptual contrast + anti-bloom (`oled`, alias `balanced`)** is **perceptual contrast enhancement**, *not* physically linear blending. It shapes coverage directly with `α^(1/1.45)` on dark-on-light text (richer ink) and `α^(1/0.90)` on light-on-dark text (tightens bright halos/blooming on high-contrast OLED and QD-OLED panels), paired with stem darkening.
+- **Linear-light coverage approximation (`accurate`)** uses Skia's foreground-aware `SkMaskGamma` equation with exact IEC 61966-2-1 sRGB EOTF/OETF, estimating the background luminance as `dst = 1.0 − src` so glyph coverage masks stay cacheable without reading the destination buffer. For black-on-white and white-on-black text this matches exact linear-light compositing; for colored text, arbitrary backgrounds, or translucent surfaces it is a practical linear-light approximation rather than per-channel linear compositing. Notice panel 2 above: *without* stem darkening, linear-light coverage makes thin black-on-white strokes look visibly lighter while white-on-black strokes look fuller — the optical phenomenon documented by Adobe/FreeType and CoreText.
+- **CoreText-inspired linear-light + stem darkening (`coretext`, default)** pairs Skia-style linear-light coverage (`gamma 1.8`, contrast `0.25`) with FreeType auto-tapering stem darkening. Stem darkening restores balanced dark-on-light stroke weight while linear-light coverage keeps antialiasing smooth on both light and dark surfaces.
+- **OLED perceptual contrast + anti-bloom (`oled`, alias `balanced`)** is **perceptual contrast enhancement**, *not* linear-light compositing. It shapes coverage directly with `α^(1/1.45)` on dark-on-light text (richer ink) and `α^(1/0.90)` on light-on-dark text (tightens bright halos/blooming on high-contrast OLED and QD-OLED panels), paired with stem darkening.
 
 ### Verified 50%-Coverage Pixel Output (Black-on-White vs. White-on-Black)
 
@@ -43,7 +43,7 @@ Every mode is verified numerically by [`tests/test_coverage_parity.c`](tests/tes
 | Mode | Math Model | Stem Darkening | 50% α Black on White | 50% α White on Black | Intended Use |
 | :--- | :--- | :--- | :---: | :---: | :--- |
 | **`stock`** | Naive sRGB (`α`) | Off | `128` | `128` | Exact upstream Linux baseline |
-| **`accurate`** | Exact IEC 61966-2-1 sRGB linear-light (`contrast 0.0`) | Off | `188` | `188` | Physically exact linear blending reference |
+| **`accurate`** | Skia-style IEC 61966-2-1 linear-light approximation (`contrast 0.0`) | Off | `188` | `188` | Exact for BoW/WoB; cacheable linear-light approximation |
 | **`coretext`** | Linear-light `SkMaskGamma` (`gamma 1.8`, `contrast 0.25`) | On (auto-tapering) | `161` | `174` | Universal default (LCD, HiDPI, OLED) |
 | **`oled`** | Perceptual contrast (`1.45` dark / `0.90` light anti-bloom) | On (auto-tapering) | `97` | `118` | High-contrast OLED / QD-OLED anti-bloom |
 
@@ -54,14 +54,15 @@ Every mode is verified numerically by [`tests/test_coverage_parity.c`](tests/tes
 All three library patches are **strictly opt-in**: when no Clearstem environment variables or FreeType properties are set, FreeType, Cairo, and GTK4 behave **100% identically to upstream**.
 
 ### 1. FreeType (`patches/freetype2/0004-clearstem-stem-darkening-and-gamma.patch`)
-- **Native `truetype` driver properties API**: Implements `no-stem-darkening` (default `TRUE`, matching upstream `cff`/`autofitter`) and `darkening-parameters` in `tt_property_set` / `tt_property_get`. Honors `FT_Face_Properties` (`FT_PARAM_TAG_STEM_DARKENING`), `FT_Property_Set`, `FREETYPE_PROPERTIES`, and legacy `CLEARSTEM_DARKEN` in clean precedence order.
+- **Native `truetype` driver properties API**: Implements `no-stem-darkening` (default `TRUE`, matching upstream `cff`/`autofitter`) and `darkening-parameters` in `tt_property_set` / `tt_property_get`. Honors `FT_Face_Properties` (`FT_PARAM_TAG_STEM_DARKENING`) > `FT_Property_Set` / `FREETYPE_PROPERTIES` > legacy `CLEARSTEM_DARKEN` > OFF in strict precedence order.
+- **Standalone upstream RFC patch**: A branding-free, env-var-free patch targeting only `src/truetype/` is maintained at [`patches/upstream/freetype-truetype-stem-darkening-rfc.patch`](patches/upstream/freetype-truetype-stem-darkening-rfc.patch) (402 lines).
 - **Correct post-embolden glyph ink metrics**: Applies outline emboldening *before* `compute_glyph_metrics()` so `metrics.width`, `metrics.height`, `horiBearingX`, `horiBearingY`, and vertical bearings match the emboldened outline CBox (zero glyph clipping) while preserving `horiAdvance` and `linearHoriAdvance` (zero layout/reflow drift).
-- **Font-weight & outline-complexity aware**: Estimates stem width from variable-font `wght` axes and `OS/2 usWeightClass` (darker on Light/Thin/Regular, tapering to `0` on Heavy/Bold weights and large `ppem`), and attenuates darkening on dense multi-contour outlines (complex CJK/Indic glyphs) to prevent counter fill-in.
+- **Font-weight & outline-complexity heuristics**: Estimates relative weight from variable-font `wght` axes and `OS/2 usWeightClass` (darker on Light/Thin/Regular, tapering to `0` on Heavy/Bold weights and large `ppem`), and attenuates darkening on dense multi-contour outlines (complex CJK/Indic glyphs) to reduce counter fill-in.
 - **No global gamma by default**: `CLEARSTEM_FT_GAMMA` defaults to `1.0` (disabled) so Skia/Chromium/terminals never suffer double-gamma.
 
 ### 2. Cairo (`patches/cairo/0001-clearstem-polarity-linear-glyph-gamma.patch`)
-- **Unified math & Rec. 709 linear luminance**: Converts foreground sRGB channels through the exact IEC 61966-2-1 EOTF to compute Rec. 709 linear luminance (`0.2126·R + 0.7152·G + 0.0722·B`) instead of gamma-encoded luma.
-- **16 luminance buckets (4 KiB static LUT)**: Maps foreground luminance into 16 quantized buckets with exact black (`0.0`) and white (`1.0`) endpoints, caching coverage-adjusted Pixman masks per `(glyph, bucket)` with zero extra eviction work when Clearstem is off.
+- **Unified math & zero-`pow()` Rec. 709 lookup**: Stores only 3 raw RGB bytes per solid pattern (zero FP work on non-text draws or when Clearstem is off) and computes Rec. 709 linear luminance via static 256-entry IEC 61966-2-1 EOTF + 4097-entry OETF bucket tables lazily in `composite_glyphs()`, with locale-independent `_cairo_strtod` parsing.
+- **16 luminance buckets (4 KiB coverage LUT)**: Maps foreground luminance into 16 quantized buckets with exact black (`0.0`) and white (`1.0`) endpoints, caching coverage-adjusted Pixman masks per `(glyph, bucket)` with zero extra eviction work when Clearstem is off.
 
 ### 3. GTK4 GSK (`patches/gtk4/0001-clearstem-gsk-polarity-text-gamma.patch`)
 - **Unified parser & exact GPU math**: Shares the exact same `CLEARSTEM_MODE` / `CLEARSTEM_GTK_GAMMA` config syntax and Rec. 709 linear luminance calculation as Cairo.
@@ -140,31 +141,33 @@ fc-cache -f
 
 ## Measured Performance & Cache Trade-offs
 
-Measured via `./tests/run_all.sh --bench` ([`tests/bench_clearstem.c`](tests/bench_clearstem.c)) on Linux `x86_64` (Inter 14 ppem / 11 pt):
+Measured via `./tests/run_all.sh --strict --bench` ([`tests/bench_clearstem.c`](tests/bench_clearstem.c)) on Linux `x86_64` (Inter 14 ppem / 11 pt):
 
 | Benchmark | Stock | Clearstem (`accurate` / `coretext` / `oled`) | Notes |
 | :--- | :---: | :---: | :--- |
-| **FreeType uncached load+render** (38,000 glyphs @ 14 ppem) | `0.910 µs/glyph` | `1.816 µs/glyph` (`+0.91 µs/glyph`) | Paid only on glyph cache misses; `0 µs` on cache hits. |
-| **Cairo steady-state, 1 text color** (4,000 runs) | `21.28 ms` | `21.82 ms` (`+2.5%` `accurate`) / `21.28 ms` (`0.0%` `oled`) | Static 4 KiB LUT (16 buckets); cache hits stay hot. |
-| **Cairo steady-state, 8 colors cycling** (4,000 runs) | `21.51 ms` | `32.43 ms` (`+50.7%`) | Expected glyph-cache pressure when many distinct text luminances interleave in the same surface. |
-| **GTK4 GSK GPU text page** (150 frames, 800×400, 15 lines) | `0.183 ms/frame` | `0.224 ms` (`accurate`) / `0.176 ms` (`coretext`) / `0.201 ms` (`oled`) | Fragment shader work is negligible (~20 µs/frame) with zero extra atlas entries. |
+| **FreeType uncached load+render** (38,000 glyphs @ 14 ppem) | `0.49–0.67 µs/glyph` | `1.00–1.10 µs/glyph` (`+0.43–0.51 µs/glyph`) | Paid only on glyph cache misses; `0 µs` on cache hits. |
+| **Cairo steady-state, 1 text color** (4,000 runs) | `19.35–23.14 ms` | `19.25–20.61 ms` (`~0%`, within noise) | Static sRGB EOTF/OETF + 16-bucket LUT; zero `pow()` on draw path. |
+| **Cairo steady-state, 8 colors cycling** (4,000 runs) | `19.45–21.47 ms` | `19.35–20.11 ms` (`~0%`, within noise) | Fits inside Pixman's glyph cache once per-pattern `pow()` is eliminated. |
+| **Cairo steady-state, 16 colors cycling** (4,000 runs) | `20.11 ms` | `20.42 ms` (`+1.5%`) | Stress-tests all 16 luminance buckets simultaneously. |
+| **GTK4 GSK GPU wall-clock** (150 frames, 800×400, 15 lines) | `0.173–0.191 ms/frame` | `0.170–0.186 ms/frame` (`~0%`, within noise) | Wall-clock including render + texture readback; zero extra atlas entries. |
 
 ---
 
 ## Automated Regression Test Suite
 
-Run all automated tests (and optional benchmarks) against either installed libraries or a local build via `CLEARSTEM_LD_LIBRARY_PATH`:
+Run all automated tests (and optional strict GPU / benchmark modes) against either installed libraries or a local build via `CLEARSTEM_LD_LIBRARY_PATH`:
 
 ```bash
-./tests/run_all.sh            # Run all functional & visual-parity tests
-./tests/run_all.sh --bench    # Also run CPU/GPU/cache benchmarks
-./tests/render_modes.sh       # Regenerate docs/modes-comparison.png
+./tests/run_all.sh                  # Run all functional & visual-parity tests
+./tests/run_all.sh --strict         # Fail if either OpenGL or Vulkan GSK backend is unavailable
+./tests/run_all.sh --strict --bench # Strict dual-GPU tests + CPU/GPU/cache benchmarks
+./tests/render_modes.sh             # Regenerate docs/modes-comparison.png
 ```
 
-What the suite verifies:
-- [`tests/test_freetype.c`](tests/test_freetype.c): Opt-in upstream default (`no-stem-darkening=1`), `FT_Property_Set`/`FT_Property_Get` validation & monotonicity checks, per-face `FT_Face_Properties` (`FT_PARAM_TAG_STEM_DARKENING`), exact post-embolden CBox ink metrics & preserved `horiAdvance`, zero bitmap clipping across 8–48 ppem, zero darkening at large sizes (`48 ppem`), variable-font `wght` axis attenuation (`InterVariable`), Arabic/Indic(Gujarati)/CJK outline safety, skip guards (`FT_LOAD_NO_SCALE`, `FT_LOAD_COLOR`), and env-parser overflow fuzzing.
-- [`tests/test_coverage_parity.c`](tests/test_coverage_parity.c): Exact 50%-coverage Cairo pixel outputs for `stock`, `accurate`, `coretext`, `oled`, custom `linear:`/`perceptual:` specs, opt-in default check, and Rec. 709 linear luminance check (`#007AFF`).
-- [`tests/test_gtk4_gsk.c`](tests/test_gtk4_gsk.c): Real GTK4 GPU shader (`gskgpucolorize.glsl`) vs Cairo rendered mean-ink parity across `unset`, `stock`, `accurate`, `coretext`, `oled` on white, black, and `#007AFF` blue text, plus a **zero double-correction** check confirming `CLEARSTEM_GTK_GAMMA` is unaffected by `CLEARSTEM_CAIRO_GAMMA`.
+What the current regression suite verifies:
+- [`tests/test_freetype.c`](tests/test_freetype.c): Opt-in upstream default (`no-stem-darkening=1`), `FT_Property_Set`/`FT_Property_Get` validation & monotonicity checks, per-face `FT_Face_Properties` (`FT_PARAM_TAG_STEM_DARKENING`), strict precedence (`FT_Property_Set` & `FT_Face_Properties` override `CLEARSTEM_DARKEN=0`), exact post-embolden CBox ink metrics & preserved `horiAdvance`, zero bitmap clipping across 8–48 ppem, zero darkening at large sizes (`48 ppem`), variable-font `wght` axis attenuation (`InterVariable`), Arabic/Indic(Gujarati)/CJK outline safety, skip guards (`FT_LOAD_NO_SCALE`, `FT_LOAD_COLOR`), and env-parser overflow fuzzing.
+- [`tests/test_coverage_parity.c`](tests/test_coverage_parity.c): Exact 50%-coverage Cairo pixel outputs for `stock`, `accurate`, `coretext`, `oled`, opt-in default check, and `#007AFF` Rec. 709 color check reporting both the Skia foreground-aware approximation and an independent true per-channel linear-light reference.
+- [`tests/test_gtk4_gsk.c`](tests/test_gtk4_gsk.c): Independently tests **both OpenGL (GLSL) and Vulkan (SPIR-V)** GTK4 GPU renderers against Cairo across `unset`, `stock`, `accurate`, `coretext`, `oled` on white, black, and `#007AFF` blue text, verifies OpenGL-vs-Vulkan shader parity (`<0.05` ink), and verifies **zero double-correction** (`CLEARSTEM_GTK_GAMMA` unaffected by `CLEARSTEM_CAIRO_GAMMA`).
 
 ---
 

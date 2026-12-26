@@ -1,7 +1,7 @@
-diff --git a/src/smooth/ftsmooth.c b/src/smooth/ftsmooth.c
+diff --git i/src/smooth/ftsmooth.c w/src/smooth/ftsmooth.c
 index f5a3de6..d411378 100644
---- a/src/smooth/ftsmooth.c
-+++ b/src/smooth/ftsmooth.c
+--- i/src/smooth/ftsmooth.c
++++ w/src/smooth/ftsmooth.c
 @@ -25,6 +25,215 @@
  #include "ftsmerrs.h"
  
@@ -247,10 +247,10 @@ index f5a3de6..d411378 100644
      }
      else
      {
-diff --git a/src/truetype/ttdriver.c b/src/truetype/ttdriver.c
+diff --git i/src/truetype/ttdriver.c w/src/truetype/ttdriver.c
 index b9530b5..0a23ec3 100644
---- a/src/truetype/ttdriver.c
-+++ b/src/truetype/ttdriver.c
+--- i/src/truetype/ttdriver.c
++++ w/src/truetype/ttdriver.c
 @@ -120,6 +120,105 @@
  
        return error;
@@ -390,11 +390,11 @@ index b9530b5..0a23ec3 100644
  
      FT_TRACE2(( "tt_property_get: missing property `%s'\n",
                  property_name ));
-diff --git a/src/truetype/ttgload.c b/src/truetype/ttgload.c
-index f665361..1687905 100644
---- a/src/truetype/ttgload.c
-+++ b/src/truetype/ttgload.c
-@@ -2402,6 +2402,304 @@
+diff --git i/src/truetype/ttgload.c w/src/truetype/ttgload.c
+index f665361..2c934bb 100644
+--- i/src/truetype/ttgload.c
++++ w/src/truetype/ttgload.c
+@@ -2402,6 +2402,313 @@
     * @Return:
     *   FreeType error code.  0 means success.
     */
@@ -654,19 +654,28 @@ index f665361..1687905 100644
 +         FT_Outline_Check( &glyph->outline ) != FT_Err_Ok )
 +      return;
 +
-+    scale_100 = tt_get_env_darken_scale_100( &env_set );
-+
 +    /* Precedence: per-face FT_Face_Properties > driver FT_Property_Set /
 +     * FREETYPE_PROPERTIES > legacy CLEARSTEM_DARKEN env > OFF (upstream).
++     * When face or driver properties explicitly configure darkening, the
++     * legacy CLEARSTEM_DARKEN env variable is not consulted.
 +     */
 +    if ( face->root.internal->no_stem_darkening > 0 )
-+      enabled = FALSE;
++      return;
 +    else if ( face->root.internal->no_stem_darkening == 0 )
-+      enabled = TRUE;
++    {
++      enabled   = TRUE;
++      scale_100 = 100;
++    }
 +    else if ( driver->no_stem_darkening_set )
-+      enabled = FT_BOOL( !driver->no_stem_darkening );
++    {
++      enabled   = FT_BOOL( !driver->no_stem_darkening );
++      scale_100 = 100;
++    }
 +    else
-+      enabled = FT_BOOL( env_set && scale_100 > 0 );
++    {
++      scale_100 = tt_get_env_darken_scale_100( &env_set );
++      enabled   = FT_BOOL( env_set && scale_100 > 0 );
++    }
 +
 +    if ( !enabled || scale_100 <= 0 )
 +      return;
@@ -699,7 +708,7 @@ index f665361..1687905 100644
    FT_LOCAL_DEF( FT_Error )
    TT_Load_Glyph( TT_Size       size,
                   TT_GlyphSlot  glyph,
-@@ -2719,6 +3017,7 @@
+@@ -2719,6 +3026,7 @@
  
  #endif /* TT_USE_BYTECODE_INTERPRETER */
  
@@ -707,10 +716,10 @@ index f665361..1687905 100644
        error = compute_glyph_metrics( &loader, glyph_index );
      }
  
-diff --git a/src/truetype/ttobjs.c b/src/truetype/ttobjs.c
+diff --git i/src/truetype/ttobjs.c w/src/truetype/ttobjs.c
 index 8c76e23..6cd05b1 100644
---- a/src/truetype/ttobjs.c
-+++ b/src/truetype/ttobjs.c
+--- i/src/truetype/ttobjs.c
++++ w/src/truetype/ttobjs.c
 @@ -1378,21 +1378,29 @@
    FT_LOCAL_DEF( FT_Error )
    tt_driver_init( FT_Module  ttdriver )     /* TT_Driver */
@@ -746,10 +755,10 @@ index 8c76e23..6cd05b1 100644
  
      return FT_Err_Ok;
    }
-diff --git a/src/truetype/ttobjs.h b/src/truetype/ttobjs.h
+diff --git i/src/truetype/ttobjs.h w/src/truetype/ttobjs.h
 index 01e581e..b829f94 100644
---- a/src/truetype/ttobjs.h
-+++ b/src/truetype/ttobjs.h
+--- i/src/truetype/ttobjs.h
++++ w/src/truetype/ttobjs.h
 @@ -248,6 +248,10 @@ FT_BEGIN_HEADER
  
      FT_UInt  interpreter_version;

@@ -391,6 +391,51 @@ int main(void) {
   test_fuzz_child("CLEARSTEM_FT_GAMMA", "-5.0", latin_path);
   test_fuzz_child("CLEARSTEM_FT_GAMMA", "garbage", latin_path);
 
+  /* 9. Precedence: FT_Property_Set & FT_Face_Properties must override CLEARSTEM_DARKEN=0 */
+  {
+    pid_t pid = fork();
+    if (pid == 0) {
+      setenv("CLEARSTEM_DARKEN", "0", 1);
+      unsetenv("FREETYPE_PROPERTIES");
+      FT_Library clib = NULL;
+      FT_Face cface = NULL;
+      if (FT_Init_FreeType(&clib) != 0) _exit(10);
+      if (FT_New_Face(clib, latin_path, 0, &cface) != 0) _exit(11);
+      FT_Set_Pixel_Sizes(cface, 0, 14);
+      FT_UInt gH = FT_Get_Char_Index(cface, 'H');
+
+      /* Baseline with CLEARSTEM_DARKEN=0 and default driver (off) */
+      FT_Load_Glyph(cface, gH, FT_LOAD_NO_HINTING);
+      FT_Pos w_off = cface->glyph->metrics.width;
+
+      /* Driver FT_Property_Set overrides CLEARSTEM_DARKEN=0 */
+      FT_Bool drv_on = FALSE;
+      FT_Property_Set(clib, "truetype", "no-stem-darkening", &drv_on);
+      FT_Load_Glyph(cface, gH, FT_LOAD_NO_HINTING);
+      FT_Pos w_drv = cface->glyph->metrics.width;
+      if (w_drv <= w_off) _exit(12);
+
+      /* Reset driver OFF, then per-face FT_Face_Properties overrides both */
+      FT_Bool drv_off = TRUE;
+      FT_Property_Set(clib, "truetype", "no-stem-darkening", &drv_off);
+      FT_Bool face_on = TRUE;
+      FT_Parameter p = { FT_PARAM_TAG_STEM_DARKENING, &face_on };
+      FT_Face_Properties(cface, 1, &p);
+      FT_Load_Glyph(cface, gH, FT_LOAD_NO_HINTING);
+      FT_Pos w_face = cface->glyph->metrics.width;
+      if (w_face <= w_off) _exit(13);
+
+      FT_Done_Face(cface);
+      FT_Done_FreeType(clib);
+      _exit(0);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    CHECK(WIFEXITED(st) && WEXITSTATUS(st) == 0,
+          "FT_Property_Set / FT_Face_Properties must override CLEARSTEM_DARKEN=0 (status=%d)",
+          WIFEXITED(st) ? WEXITSTATUS(st) : -1);
+  }
+
   FT_Done_FreeType(lib);
 
   if (g_failures == 0) {

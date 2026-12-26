@@ -22,8 +22,8 @@ Canonical Presets (v2):
   oled      High-contrast OLED perceptual tuning: perceptual contrast enhancement
             (1.45 dark-on-light, 0.90 light-on-dark anti-bloom) + stem darkening.
             (Alias: balanced)
-  accurate  Strictly physically accurate IEC 61966-2-1 sRGB linear-light compositing
-            (contrast 0.0) with no stem darkening.
+  accurate  Skia-style foreground-aware IEC 61966-2-1 sRGB linear-light coverage
+            approximation (contrast 0.0, exact for BoW/WoB) with no stem darkening.
   retina    2x integer Retina curve (220–260 PPI): lighter stem darkening (0.6)
             + perceptual 1.35 / 0.92 edges.
   stock     Revert runtime behavior to stock Linux FreeType + Cairo + GTK4.

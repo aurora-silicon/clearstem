@@ -198,18 +198,25 @@ int main(void) {
     if (!ok)
       fails++;
 
-    /* Check colored text Rec. 709 luminance accuracy in accurate mode */
+    /* Check colored text Rec. 709 luminance accuracy in accurate mode, AND
+     * compare against an independent per-channel linear-light reference on white
+     * so the Skia foreground-only approximation trade-off is transparent.
+     */
     if (cases[i].env && strcmp(cases[i].env, "accurate") == 0) {
       double luma_blue = ref_luma(0.0, 122.0 / 255.0, 1.0);
       double a_blue = ref_skia_alpha(128.0 / 255.0, luma_blue, 0.0, 0.0);
       int exp_blue_r = (int)llround(255.0 * (1.0 - a_blue));
+      /* True per-channel linear-light reference for #007AFF (R=0) over white (R=1) at 50% alpha */
+      double true_lin_r = 0.5 * srgb_to_lin(0.0) + 0.5 * srgb_to_lin(1.0);
+      int true_ref_r = (int)llround(255.0 * srgb_from_lin(true_lin_r));
       if (abs(blue_r - exp_blue_r) > 6) {
         fprintf(stderr, "FAIL: blue #007AFF accurate red channel=%d, expected ~%d (Rec.709 luma=%.3f)\n",
                 blue_r, exp_blue_r, luma_blue);
         fails++;
       } else {
-        printf("  [Rec.709 color check] #007AFF on white (accurate): R=%d (exact ref=%d, luma=%.3f) OK\n",
-               blue_r, exp_blue_r, luma_blue);
+        printf("  [Rec.709 color check] #007AFF on white (accurate): R=%d "
+               "(Skia approx=%d, true per-channel linear ref=%d, luma=%.3f) OK\n",
+               blue_r, exp_blue_r, true_ref_r, luma_blue);
       }
     }
   }
