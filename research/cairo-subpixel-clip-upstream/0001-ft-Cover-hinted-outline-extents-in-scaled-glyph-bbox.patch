@@ -1,0 +1,74 @@
+From 77cb23e465eecef578288a2eebbce841ce8ff910 Mon Sep 17 00:00:00 2001
+From: Upstream Contributor <contributor@users.noreply.github.com>
+Date: Sat, 26 Dec 2026 11:35:48 -0500
+Subject: [PATCH 1/3] ft: Cover hinted outline extents in scaled glyph bbox
+
+When CAIRO_HINT_METRICS_OFF is combined with outline hinting
+(CAIRO_HINT_STYLE_SLIGHT, MEDIUM, or FULL), _cairo_ft_scaled_glyph_init_metrics()
+reloads the glyph at units_per_EM (unhinted) and derives both public metrics
+and internal scaled_glyph->bbox from that unhinted outline. Meanwhile,
+_cairo_ft_scaled_glyph_init_surface() renders the target-size hinted outline.
+
+Because outline hinting can snap stems, crossbars, and cap-heights outward
+relative to the unhinted outline, the rasterized surface can extend outside
+scaled_glyph->bbox and get clipped in masked compositing paths (non-rectangular
+clips, CAIRO_OPERATOR_SOURCE, or overlapping CAIRO_OPERATOR_OVER), even after
+commit 2dc173f046b5 (issue #990).
+
+Record FT_Outline_Get_CBox() from the target-size outline already loaded in
+_cairo_ft_scaled_glyph_init_metrics() (no extra FT_Load_Glyph call) and union
+it into scaled_glyph->bbox after _cairo_scaled_glyph_set_metrics() so public
+text/glyph extents remain linear and unchanged.
+---
+ src/cairo-ft-font.c | 28 ++++++++++++++++++++++++++++
+ 1 file changed, 28 insertions(+)
+
+diff --git a/src/cairo-ft-font.c b/src/cairo-ft-font.c
+index b9bdf81..84432cf 100644
+--- a/src/cairo-ft-font.c
++++ b/src/cairo-ft-font.c
+@@ -3286,6 +3286,18 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
+ 	 glyph_priv->format =  CAIRO_FT_GLYPH_TYPE_BITMAP;
+     }
+ 
++    /* Record the device-space outline control box at the target size before
++     * reloading at units_per_EM when hint_metrics is off. Outline hinting
++     * (HINT_STYLE_SLIGHT/MEDIUM/FULL) can shift glyph ink outside the
++     * unhinted EM-size bbox. */
++    cairo_bool_t have_outline_cbox = FALSE;
++    FT_BBox outline_cbox;
++    if (glyph_priv->format == CAIRO_FT_GLYPH_TYPE_OUTLINE) {
++	FT_Outline_Get_CBox (&face->glyph->outline, &outline_cbox);
++	have_outline_cbox = (outline_cbox.xMin < outline_cbox.xMax &&
++			     outline_cbox.yMin < outline_cbox.yMax);
++    }
++
+     /* If hinting is off, load the glyph with font size set the the em size. */
+     if (!hint_metrics) {
+ 	status = _cairo_ft_scaled_glyph_load_glyph (scaled_font,
+@@ -3348,6 +3360,22 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
+ 				     &scaled_font->base,
+ 				     &fs_metrics);
+ 
++    if (have_outline_cbox) {
++	cairo_fixed_t x1 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (outline_cbox.xMin));
++	cairo_fixed_t y1 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (-outline_cbox.yMax));
++	cairo_fixed_t x2 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (outline_cbox.xMax));
++	cairo_fixed_t y2 = _cairo_fixed_from_double (DOUBLE_FROM_26_6 (-outline_cbox.yMin));
++
++	if (x1 < scaled_glyph->bbox.p1.x)
++	    scaled_glyph->bbox.p1.x = x1;
++	if (y1 < scaled_glyph->bbox.p1.y)
++	    scaled_glyph->bbox.p1.y = y1;
++	if (x2 > scaled_glyph->bbox.p2.x)
++	    scaled_glyph->bbox.p2.x = x2;
++	if (y2 > scaled_glyph->bbox.p2.y)
++	    scaled_glyph->bbox.p2.y = y2;
++    }
++
+     return status;
+ }
+ 
+-- 
+2.56.1
+
