@@ -58,7 +58,7 @@ pub fn parse_shaped_tsv(path: &str) -> Result<Vec<CorpusFace>, Box<dyn std::erro
     Ok(out)
 }
 
-#[derive(Debug, Default, Clone)]
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct GlyphBitmap {
     pub left: i32,
     pub top: i32,
@@ -157,11 +157,22 @@ pub fn rasterize_commands(
     scratch: &mut Scratch,
     buf: &mut Vec<u8>,
 ) -> GlyphBitmap {
+    rasterize_commands_xy(commands, dx, 0.0, scratch, buf)
+}
+
+/// Rasterizes path commands with both horizontal (`dx`) and vertical (`dy`) subpixel phase shifts.
+pub fn rasterize_commands_xy(
+    commands: &[Command],
+    dx: f32,
+    dy: f32,
+    scratch: &mut Scratch,
+    buf: &mut Vec<u8>,
+) -> GlyphBitmap {
     if commands.is_empty() {
         return GlyphBitmap::default();
     }
-    let transform = if dx.abs() > 1e-6 {
-        Some(Transform::translation(dx, 0.0))
+    let transform = if dx.abs() > 1e-6 || dy.abs() > 1e-6 {
+        Some(Transform::translation(dx, dy))
     } else {
         None
     };
@@ -181,6 +192,58 @@ pub fn rasterize_commands(
         height: placement.height,
         data: buf.clone(),
     }
+}
+
+/// Counts differing pixels between two glyph bitmaps in their union coordinate space.
+/// Returns `0` if and only if both bitmaps produce identical alpha coverage at every integer pixel.
+pub fn bitmap_diff_pixels(a: &GlyphBitmap, b: &GlyphBitmap) -> usize {
+    if a == b {
+        return 0;
+    }
+    if a.width == 0 || a.height == 0 {
+        return b.data.iter().filter(|&&v| v != 0).count();
+    }
+    if b.width == 0 || b.height == 0 {
+        return a.data.iter().filter(|&&v| v != 0).count();
+    }
+    let a_x0 = a.left;
+    let a_x1 = a.left + a.width as i32;
+    let a_y1 = a.top;
+    let a_y0 = a.top - a.height as i32;
+
+    let b_x0 = b.left;
+    let b_x1 = b.left + b.width as i32;
+    let b_y1 = b.top;
+    let b_y0 = b.top - b.height as i32;
+
+    let x0 = a_x0.min(b_x0);
+    let x1 = a_x1.max(b_x1);
+    let y0 = a_y0.min(b_y0);
+    let y1 = a_y1.max(b_y1);
+
+    let mut diffs = 0usize;
+    for y in y0..y1 {
+        for x in x0..x1 {
+            let va = if x >= a_x0 && x < a_x1 && y >= a_y0 && y < a_y1 {
+                let row = (a_y1 - 1 - y) as usize;
+                let col = (x - a_x0) as usize;
+                a.data[row * a.width as usize + col]
+            } else {
+                0
+            };
+            let vb = if x >= b_x0 && x < b_x1 && y >= b_y0 && y < b_y1 {
+                let row = (b_y1 - 1 - y) as usize;
+                let col = (x - b_x0) as usize;
+                b.data[row * b.width as usize + col]
+            } else {
+                0
+            };
+            if va != vb {
+                diffs += 1;
+            }
+        }
+    }
+    diffs
 }
 
 /// Fast rasterization directly into reusable buffer (for timing benchmark).

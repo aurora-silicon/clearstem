@@ -1,0 +1,70 @@
+id,label,category,script,driver,weight,n_glyphs,skrifa_hinted_smooth_us,skrifa_hintless_us,skrifa_clearstem_safeguarded_alloc_us,skrifa_clearstem_safeguarded_scratch_us,scratch_vs_alloc_speedup_x,darkening_overhead_reduction_pct,alloc_vs_scratch_diff_pixels,bit_exact_glyph_checks
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,400,10,1.431,0.857,2.375,1.638,1.450,48.6,0,280
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,300,10,1.732,1.047,2.513,1.865,1.347,44.2,0,280
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,400,10,1.539,0.863,2.312,1.612,1.434,48.3,0,280
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,500,10,1.726,1.065,2.516,1.823,1.380,47.7,0,280
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,700,10,1.715,1.033,2.485,1.775,1.400,48.9,0,280
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,200,10,2.172,1.080,2.668,1.942,1.373,45.7,0,280
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,300,10,2.176,1.090,2.685,1.965,1.367,45.2,0,280
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,400,10,2.033,0.914,2.472,1.756,1.407,45.9,0,280
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,500,10,2.190,1.121,2.770,2.183,1.269,35.6,0,280
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,600,10,2.299,1.140,2.682,1.992,1.346,44.7,0,280
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,700,10,2.275,1.143,2.695,2.006,1.343,44.4,0,280
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,800,10,2.228,1.143,2.658,1.985,1.339,44.4,0,280
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,300,10,2.193,1.105,2.627,1.989,1.321,41.9,0,280
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,400,10,2.087,1.218,2.502,1.778,1.407,56.4,0,280
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,600,10,2.244,1.147,2.709,2.258,1.200,28.9,0,280
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,700,10,3.333,1.823,3.065,2.108,1.454,77.1,0,280
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,400,10,10.058,1.102,3.548,2.421,1.465,46.1,0,280
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,700,10,9.457,0.976,3.081,2.167,1.421,43.4,0,280
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,300,10,1.738,1.692,3.175,2.459,1.292,48.3,0,280
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,400,10,1.723,1.666,3.180,2.447,1.299,48.4,0,280
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,700,10,1.696,1.642,3.163,2.457,1.287,46.4,0,280
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,400,10,3.340,3.503,5.453,4.433,1.230,52.3,0,280
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,300,10,1.200,1.199,2.183,1.707,1.279,48.3,0,280
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,400,10,1.167,1.191,2.179,1.699,1.282,48.5,0,280
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,700,10,1.164,1.190,2.180,1.741,1.252,44.4,0,280
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,100,10,8.692,0.787,2.120,1.469,1.443,48.8,0,280
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,300,10,8.701,0.799,2.060,1.505,1.369,44.0,0,280
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,400,10,8.773,0.790,2.051,1.415,1.450,50.5,0,280
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,500,10,8.782,0.796,2.028,1.423,1.425,49.1,0,280
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,700,10,8.863,0.795,2.042,1.425,1.434,49.5,0,280
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,900,10,8.933,0.794,2.021,1.416,1.427,49.3,0,280
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,300,10,13.466,1.045,2.865,2.035,1.408,45.6,0,280
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,400,10,13.272,1.030,2.823,2.007,1.407,45.5,0,280
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,700,10,13.530,1.034,2.789,1.998,1.396,45.1,0,280
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,400,10,9.349,0.787,2.000,1.409,1.419,48.7,0,280
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,400,10,9.383,0.785,1.999,1.408,1.420,48.7,0,280
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,400,10,1.262,1.230,2.291,1.802,1.272,46.1,0,280
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,400,10,1.537,1.492,3.025,2.358,1.283,43.5,0,280
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,400,10,1.895,1.813,3.648,2.869,1.272,42.5,0,280
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,400,10,7.837,0.636,1.559,1.075,1.451,52.5,0,260
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,400,10,1.833,0.856,2.142,1.564,1.369,44.9,0,260
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,400,10,12.231,0.887,2.415,1.686,1.432,47.7,0,260
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,400,10,7.827,0.771,1.925,1.361,1.414,48.9,0,280
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,400,10,10.439,0.981,2.594,1.842,1.408,46.6,0,280
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,400,12,6.833,0.560,1.674,1.135,1.475,48.4,0,340
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,700,12,6.629,0.592,1.627,1.142,1.424,46.9,0,340
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,400,12,5.467,0.605,1.757,1.229,1.429,45.8,0,340
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,400,12,7.131,0.442,1.260,0.841,1.498,51.3,0,340
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,400,7,6.410,0.576,1.371,0.948,1.445,53.1,0,180
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,700,7,6.084,0.593,1.404,0.977,1.437,52.7,0,180
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,400,7,6.947,0.982,2.865,2.075,1.381,42.0,0,180
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,400,10,10.812,0.796,2.165,1.500,1.443,48.6,0,300
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,700,10,10.838,0.777,2.069,1.442,1.435,48.6,0,300
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,400,10,11.577,0.883,2.466,1.700,1.451,48.4,0,300
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,400,9,10.184,0.834,2.243,1.576,1.423,47.3,0,240
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,400,9,9.990,0.913,2.502,1.786,1.401,45.1,0,260
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,400,7,14.290,1.280,3.394,2.454,1.383,44.5,0,180
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,400,10,9.117,0.740,1.964,1.394,1.408,46.5,0,300
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,400,10,14.403,1.056,3.012,2.082,1.447,47.6,0,300
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,400,9,8.596,0.773,1.966,1.387,1.417,48.5,0,240
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,400,9,9.973,1.129,2.932,2.182,1.344,41.6,0,240
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,300,10,2.639,2.246,5.463,3.753,1.455,53.1,0,260
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,400,10,2.717,2.317,5.263,3.670,1.434,54.1,0,260
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,700,10,2.698,2.292,4.467,3.186,1.402,58.9,0,260
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,900,10,3.028,2.290,3.748,2.862,1.309,60.8,0,260
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,400,10,2.748,2.322,5.065,3.556,1.424,55.0,0,260
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,400,10,2.752,2.329,5.112,3.560,1.436,55.8,0,260
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,400,10,2.847,2.404,5.215,3.636,1.434,56.2,0,260
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,400,10,4.363,3.710,8.490,6.017,1.411,51.7,0,260

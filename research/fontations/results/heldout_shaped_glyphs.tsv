@@ -1,0 +1,26 @@
+id	path	face_index	wght_override	category	script	label	driver	has_bytecode	weight	sample_gids	counter_gids
+heldout_lib_serif_reg	/usr/share/fonts/liberation/LiberationSerif-Regular.ttf	0	0	serif	latin	Liberation Serif Regular	TrueType	1	400	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_lib_serif_bold	/usr/share/fonts/liberation/LiberationSerif-Bold.ttf	0	0	serif-bold	latin	Liberation Serif Bold	TrueType	1	700	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_p052_roman	/usr/share/fonts/gsfonts/P052-Roman.otf	0	0	serif-cff	latin	P052 (URW Palladio) Roman (CFF)	CFF	0	400	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_bookman_demi	/usr/share/fonts/gsfonts/URWBookman-Demi.otf	0	0	display-heavy	latin	URW Bookman Demi (CFF)	CFF	0	600	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_lib_sans_reg	/usr/share/fonts/liberation/LiberationSans-Regular.ttf	0	0	sans	latin	Liberation Sans Regular	TrueType	1	400	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_lib_sans_bold	/usr/share/fonts/liberation/LiberationSans-Bold.ttf	0	0	sans-bold	latin	Liberation Sans Bold	TrueType	1	700	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_urw_gothic_book	/usr/share/fonts/gsfonts/URWGothic-Book.otf	0	0	sans-cff	latin	URW Gothic Book (CFF)	CFF	0	400	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_jetbrains_mono_reg	/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Regular.ttf	0	0	mono	latin	JetBrainsMono NF Regular	TrueType	1	400	44,73,69,82,83,75,87,81,54,49	73,83,69,75,28,38,72,84
+heldout_lib_mono_reg	/usr/share/fonts/liberation/LiberationMono-Regular.ttf	0	0	mono	latin	Liberation Mono Regular	TrueType	1	400	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_nimbus_mono_reg	/usr/share/fonts/gsfonts/NimbusMonoPS-Regular.otf	0	0	mono-cff	latin	Nimbus Mono PS Regular (CFF)	CFF	0	400	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_nimbus_narrow_reg	/usr/share/fonts/gsfonts/NimbusSansNarrow-Regular.otf	0	0	condensed	latin	Nimbus Sans Narrow Regular (CFF)	CFF	0	400	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_nimbus_narrow_bold	/usr/share/fonts/gsfonts/NimbusSansNarrow-Bold.otf	0	0	condensed-bold	latin	Nimbus Sans Narrow Bold (CFF)	CFF	0	700	41,70,66,79,80,72,84,78,51,46	70,80,66,72,25,35,69,81
+heldout_src_serif_disp_blk	/usr/share/fonts/adobe-source-serif/SourceSerif4Display-Black.otf	0	0	display-heavy	latin	Source Serif 4 Display Black (CFF)	CFF	0	900	9,32,28,41,42,34,46,40,19,14	32,42,28,34,436,3,31,43
+heldout_noto_serif_disp_bold	/usr/share/fonts/noto/NotoSerifDisplay-Bold.ttf	0	0	display-heavy	latin	Noto Serif Display Bold	TrueType	1	700	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_noto_mono_black	/usr/share/fonts/noto/NotoSansMono-Black.ttf	0	0	display-heavy	latin	Noto Sans Mono Black	TrueType	1	900	43,72,68,81,82,74,86,80,53,48	72,82,68,74,27,37,71,83
+heldout_src_serif_var_it_400	/usr/share/fonts/adobe-source-serif/SourceSerif4Variable-Italic.otf	0	400	variable	latin	Source Serif 4 Var Italic (CFF2 wght=400)	CFF	0	400	9,32,28,41,42,34,46,40,19,14	32,42,28,34,443,3,31,43
+heldout_adwaita_var_it_700	/usr/share/fonts/Adwaita/AdwaitaSans-Italic.ttf	0	700	variable	latin	Adwaita Sans Var Italic (TTF wght=700)	TrueType	0	700	161,583,507,742,759,627,840,735,384,292	583,759,507,627,1320,65,566,812
+heldout_lib_serif_it_cyr	/usr/share/fonts/liberation/LiberationSerif-Italic.ttf	0	0	non-latin-cyrillic	cyrillic	Liberation Serif Italic (Cyrillic)	TrueType	1	400	974,998,993,1006,1007,996,1010,1005,977,973	998,1007,993,995,1013,997
+heldout_lib_sans_it_grk	/usr/share/fonts/liberation/LiberationSans-Italic.ttf	0	0	non-latin-greek	greek	Liberation Sans Italic (Greek)	TrueType	1	400	842,871,867,879,881,869,885,878,852,847	881,867,874,870,888,883
+heldout_noto_serif_heb_bold	/usr/share/fonts/noto/NotoSerifHebrew-Bold.ttf	0	0	non-latin-hebrew	hebrew	Noto Serif Hebrew Bold	TrueType	1	700	14,23,29,40,38,48,61	51,29,40,46
+heldout_noto_nastaliq_urdu	/usr/share/fonts/noto/NotoNastaliqUrdu-Regular.ttf	0	0	non-latin-arabic	arabic	Noto Nastaliq Urdu Regular	TrueType	1	400	776,504,767,38,5,18,349,422,3,551,762,315	762,301,776,307,492,552,452
+heldout_noto_serif_deva_bold	/usr/share/fonts/noto/NotoSerifDevanagari-Bold.ttf	0	0	non-latin-devanagari	devanagari	Noto Serif Devanagari Bold	TrueType	1	700	557,90,248,75,33,465,31,57,84,72	57,59,78,80,82,86
+heldout_noto_serif_thai_bold	/usr/share/fonts/noto/NotoSerifThai-Bold.ttf	0	0	non-latin-thai	thai	Noto Serif Thai Bold	TrueType	1	700	6,59,48,65,28,49,45,39,40,31	4,19,26,30,31,57
+heldout_noto_serif_cjk_bold	/usr/share/fonts/noto-cjk/NotoSerifCJK-Bold.ttc	0	0	non-latin-cjk	cjk	Noto Serif CJK JP Bold (CFF)	CFF	0	700	22931,13174,43317,18069,45383,24112,37833,20020,15348,20256	13174,43317,20195,11898,27746,20256
+heldout_unbroken_pixel	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/pixel-aligned-fonts/.fonts/UnbrokenFont/Unbroken-Regular.ttf	0	0	pixel-aligned	latin	Unbroken Regular (Pixel-Aligned)	TrueType	1	400	72,101,97,110,111,103,115,109,82,77	101,111,97,103,56,66,100,112
