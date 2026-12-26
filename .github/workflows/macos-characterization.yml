@@ -197,6 +197,14 @@ jobs:
             --out-dir "$OUT_DIR" \
             2>&1 | tee "$RUNNER_TEMP/macos_results/run_macos_sweep.log"
 
+          for req in dilation_sweep.csv stem_hv_sweep.csv context_comparison.csv subpixel_sweep.csv; do
+            if [[ ! -s "$OUT_DIR/$req" ]]; then
+              echo "ERROR: Required output $OUT_DIR/$req is missing or empty!" >&2
+              exit 1
+            fi
+          done
+          ls -lh "$OUT_DIR"
+
       - name: Compile and run macos_raster_bench.m on representative fonts
         run: |
           set -euo pipefail
@@ -253,13 +261,13 @@ jobs:
             defaults -currentHost write -globalDomain AppleFontSmoothing -int 2
             killall -HUP cfprefsd 2>/dev/null || true
 
-            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/InterVariable.ttf" "$OUT_DIR/positioning_inter_var.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/InterVariable.ttf" "$OUT_DIR/positioning_inter_var.csv" --wght 400
             "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/IBMPlexSans-Regular-1.3.6.ttf" "$OUT_DIR/positioning_ibm_plex_reg_136.csv"
-            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/IBMPlexSans-Variable-GoogleFonts.ttf" "$OUT_DIR/positioning_ibm_plex_var.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/IBMPlexSans-Variable-GoogleFonts.ttf" "$OUT_DIR/positioning_ibm_plex_var.csv" --wght 400
             "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/SourceSerif4-Regular.otf" "$OUT_DIR/positioning_source_serif4_reg.csv"
             "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/NotoSans-Regular.ttf" "$OUT_DIR/positioning_noto_sans_reg.csv"
             if [[ -f "/System/Library/Fonts/SFNS.ttf" ]]; then
-              "$RUNNER_TEMP/macos_positioning_bench" "/System/Library/Fonts/SFNS.ttf" "$OUT_DIR/positioning_sf_pro.csv"
+              "$RUNNER_TEMP/macos_positioning_bench" "/System/Library/Fonts/SFNS.ttf" "$OUT_DIR/positioning_sf_pro.csv" --wght 400
             fi
 
             defaults -currentHost delete -globalDomain AppleFontSmoothing 2>/dev/null || true

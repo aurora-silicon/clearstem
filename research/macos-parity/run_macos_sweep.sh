@@ -193,6 +193,7 @@ else
 fi
 
 restore_prefs() {
+    local rc=$?
     if [[ "$ORIG_SMOOTHING_SET" -eq 1 ]]; then
         if [[ "$ORIG_SMOOTHING_VAL" =~ ^-?[0-9]+$ ]]; then
             defaults -currentHost write -globalDomain AppleFontSmoothing -int "$ORIG_SMOOTHING_VAL" 2>/dev/null || true
@@ -204,6 +205,7 @@ restore_prefs() {
         defaults -currentHost delete -globalDomain AppleFontSmoothing 2>/dev/null || true
         echo "==> Restored AppleFontSmoothing to unset"
     fi
+    return "$rc"
 }
 trap restore_prefs EXIT INT TERM HUP
 
@@ -217,16 +219,18 @@ for level in 0 1 2 3; do
     # Give cfprefsd a brief moment to flush preference cache before spawning child
     killall -HUP cfprefsd 2>/dev/null || true
 
-    APPEND_FLAG=()
     if [[ "$level" -gt 0 ]]; then
-        APPEND_FLAG=(--append)
+        "$BIN" \
+            --out-dir "$OUT_DIR" \
+            --level "$level" \
+            --append \
+            "${FONT_ARGS[@]}"
+    else
+        "$BIN" \
+            --out-dir "$OUT_DIR" \
+            --level "$level" \
+            "${FONT_ARGS[@]}"
     fi
-
-    "$BIN" \
-        --out-dir "$OUT_DIR" \
-        --level "$level" \
-        "${APPEND_FLAG[@]}" \
-        "${FONT_ARGS[@]}"
 done
 
 # ---------------------------------------------------------------------------

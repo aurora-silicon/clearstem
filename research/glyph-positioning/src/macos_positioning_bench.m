@@ -58,16 +58,39 @@ static NSString *sha256_file(NSString *path) {
     return hex;
 }
 
-static CTFontRef create_font_from_file(NSString *path, CGFloat size_px) {
+static CTFontRef create_font_from_file(NSString *path, CGFloat size_px, int wght) {
     NSURL *url = [NSURL fileURLWithPath:path];
     CFArrayRef descs = CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)url);
     if (!descs || CFArrayGetCount(descs) == 0) {
         if (descs) CFRelease(descs);
         return NULL;
     }
-    CTFontDescriptorRef desc = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descs, 0);
-    CTFontRef font = CTFontCreateWithFontDescriptor(desc, size_px, NULL);
+    CFIndex cnt = CFArrayGetCount(descs);
+    CFIndex idx = 0;
+    BOOL isCollection = ([[path pathExtension] caseInsensitiveCompare:@"ttc"] == NSOrderedSame ||
+                         [[path pathExtension] caseInsensitiveCompare:@"otc"] == NSOrderedSame);
+    if (cnt > 1 && !isCollection) {
+        for (CFIndex i = 0; i < cnt; i++) {
+            CTFontDescriptorRef cand = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descs, i);
+            CFStringRef style = (CFStringRef)CTFontDescriptorCopyAttribute(cand, kCTFontStyleNameAttribute);
+            if (style) {
+                BOOL isReg = (CFStringCompare(style, CFSTR("Regular"), 0) == kCFCompareEqualTo);
+                CFRelease(style);
+                if (isReg) { idx = i; break; }
+            }
+        }
+    }
+    CTFontDescriptorRef base = (CTFontDescriptorRef)CFRetain(CFArrayGetValueAtIndex(descs, idx));
     CFRelease(descs);
+    CTFontDescriptorRef desc = base;
+    if (wght > 0) {
+        NSDictionary *varDict = @{ @(0x77676874): @((double)wght) };
+        NSDictionary *attrs = @{ (__bridge NSString *)kCTFontVariationAttribute: varDict };
+        desc = CTFontDescriptorCreateCopyWithAttributes(base, (__bridge CFDictionaryRef)attrs);
+        CFRelease(base);
+    }
+    CTFontRef font = CTFontCreateWithFontDescriptor(desc, size_px, NULL);
+    CFRelease(desc);
     return font;
 }
 
@@ -145,11 +168,19 @@ static void render_cg_glyph(CTFontRef font, CGGlyph glyph, double scale, double 
 int main(int argc, const char **argv) {
     @autoreleasepool {
         if (argc < 2) {
-            fprintf(stderr, "Usage: %s <font.ttf|otf> [out.csv]\n", argv[0]);
+            fprintf(stderr, "Usage: %s <font.ttf|otf> [out.csv] [--wght W]\n", argv[0]);
             return 1;
         }
         NSString *fontPath = [NSString stringWithUTF8String:argv[1]];
-        const char *outPath = (argc > 2) ? argv[2] : "results_macos_positioning.csv";
+        const char *outPath = "results_macos_positioning.csv";
+        int wght = 0;
+        for (int i = 2; i < argc; i++) {
+            if (strcmp(argv[i], "--wght") == 0 && i + 1 < argc) {
+                wght = atoi(argv[++i]);
+            } else if (i == 2) {
+                outPath = argv[i];
+            }
+        }
 
         NSString *osVer = [[NSProcessInfo processInfo] operatingSystemVersionString];
         NSString *sha = sha256_file(fontPath);
@@ -159,7 +190,7 @@ int main(int argc, const char **argv) {
         int smoothLevel = smoothPref ? [(__bridge NSNumber *)smoothPref intValue] : -1;
         if (smoothPref) CFRelease(smoothPref);
 
-        CTFontRef font14 = create_font_from_file(fontPath, 14.0);
+        CTFontRef font14 = create_font_from_file(fontPath, 14.0, wght);
         if (!font14) {
             fprintf(stderr, "ERROR: failed to load font %s\n", argv[1]);
             return 1;
@@ -184,7 +215,7 @@ int main(int argc, const char **argv) {
         const double scales[] = { 1.0, 1.25, 4.0/3.0, 1.5, 1.75, 2.0 };
         for (int si = 0; si < 6; si++) {
             double sc = scales[si];
-            CTFontRef fsc = create_font_from_file(fontPath, 14.0 * sc);
+            CTFontRef fsc = create_font_from_file(fontPath, 14.0 * sc, wght);
             double w_logical = ct_string_advance(fsc, LATIN_PARAGRAPH) / sc;
             int lines = ct_wrapped_lines(fsc, LATIN_PARAGRAPH, 420.0 * sc);
             fprintf(fp, "coretext,coretext_default,paragraph_logical_w,14.0,%.4f,%.3f,%.3f,%d,wrap420\n",
