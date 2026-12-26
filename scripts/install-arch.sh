@@ -3,10 +3,10 @@ set -euo pipefail
 
 # Clearstem Arch Linux installer (GNOME, KDE Plasma, Hyprland, Sway, Niri, Omarchy; x86_64 & aarch64)
 # Options:
-#   --no-gtk4                                Skip building gtk4-clearstem (FreeType + Cairo only)
-#   --desktop <auto|gnome|kde|hyprland|all>  Target desktop environment (default: auto)
-#   --preset <balanced|retina|crisp|heavy>   Initial Clearstem preset (default: balanced)
-#   --keep-fonts                             Skip changing UI font families
+#   --no-gtk4                                                 Skip building gtk4-clearstem (FreeType + Cairo only)
+#   --desktop <auto|gnome|kde|hyprland|all>                   Target desktop environment (default: auto)
+#   --preset <coretext|oled|accurate|retina|stock|balanced>   Initial Clearstem preset (default: coretext)
+#   --keep-fonts                                              Skip changing UI font families
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORK="$(mktemp -d)"
@@ -50,7 +50,7 @@ cp -r "$ROOT/arch/cairo-clearstem" "$WORK/cairo-clearstem"
 sudo pacman -U --noconfirm --ask=4 "$WORK"/cairo-clearstem/cairo-clearstem-*.pkg.tar.*
 
 if [[ "$WITH_GTK4" -eq 1 ]]; then
-  echo "==> Building & installing gtk4-clearstem (GSK GPU linear-light text)"
+  echo "==> Building & installing gtk4-clearstem (GSK GPU linear-light & perceptual text)"
   cp -r "$ROOT/arch/gtk4-clearstem" "$WORK/gtk4-clearstem"
   (cd "$WORK/gtk4-clearstem" && makepkg -sf --noconfirm)
   sudo pacman -U --noconfirm --ask=4 "$WORK"/gtk4-clearstem/gtk4-clearstem-*.pkg.tar.*
@@ -58,4 +58,4 @@ fi
 
 bash "$ROOT/scripts/setup-desktop.sh" "${SETUP_ARGS[@]}"
 
-echo "Run 'clearstem status' or 'clearstem preset <balanced|retina|crisp|heavy|stock>' anytime."
+echo "Run 'clearstem status' or 'clearstem preset <coretext|oled|accurate|retina|stock>' anytime."

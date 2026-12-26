@@ -1,8 +1,8 @@
 # Maintainer: Aurora Silicon <https://github.com/aurora-silicon/clearstem>
 pkgname=freetype2-clearstem
 pkgver=2.15.0
-pkgrel=1
-pkgdesc="Font rasterization library with Clearstem universal stem darkening and tunable grayscale gamma"
+pkgrel=2
+pkgdesc="Font rasterization library with Clearstem native TrueType stem-darkening properties"
 url="https://github.com/aurora-silicon/clearstem"
 arch=(x86_64 aarch64)
 license=('FTL OR GPL-2.0-or-later')
@@ -50,7 +50,7 @@ prepare() {
   patch -Np1 -i ../0001-Enable-table-validation-modules.patch
   patch -Np1 -i ../0002-Enable-subpixel-rendering.patch
   patch -Np1 -i ../0003-Enable-long-PCF-family-names.patch
-  patch -Np2 -i ../0004-clearstem-stem-darkening-and-gamma.patch
+  patch -Np1 -i ../0004-clearstem-stem-darkening-and-gamma.patch
 }
 
 build() {

@@ -7,7 +7,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DESKTOP="auto"
-PRESET="balanced"
+PRESET="coretext"
 KEEP_FONTS=0
 
 usage() {
@@ -15,10 +15,10 @@ usage() {
 Usage: ./scripts/setup-desktop.sh [options]
 
 Options:
-  --desktop <auto|gnome|kde|hyprland|all>  Target desktop environment (default: auto)
-  --preset <balanced|retina|crisp|heavy>   Initial Clearstem preset (default: balanced)
-  --keep-fonts                             Skip changing UI font families (apply AA/hinting/env only)
-  -h, --help                               Show this help
+  --desktop <auto|gnome|kde|hyprland|all>                   Target desktop environment (default: auto)
+  --preset <coretext|oled|accurate|retina|stock|balanced>   Initial Clearstem preset (default: coretext)
+  --keep-fonts                                              Skip changing UI font families (apply AA/hinting/env only)
+  -h, --help                                                Show this help
 EOF
 }
 
@@ -29,7 +29,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --preset)
-      PRESET="${2:-balanced}"
+      PRESET="${2:-coretext}"
       shift 2
       ;;
     --keep-fonts)
