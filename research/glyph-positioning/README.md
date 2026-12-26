@@ -2,7 +2,9 @@
 
 Empirical investigation of OpenType kerning fidelity, cumulative paragraph advance drift, display-scaling layout consistency (`100%–200%`), glyph-origin subpixel quantization, and RGB subpixel AA separation across Linux text-rendering stacks (**HarfBuzz → Pango → Cairo/GTK4**, **Qt 6.12.1**, **Chromium 159 / Skia / Fontations**) plus a companion **macOS CoreText / CoreGraphics** harness.
 
-> For exact file/line citations across FreeType, Cairo, GTK4, Qt6, Chromium/Skia, and the API-vs-patch gap matrix, see [`pipeline-rounding-audit.md`](pipeline-rounding-audit.md).
+> **Status:** Investigation frozen (no further Linux experiments planned pending macOS CoreText hardware validation via [`src/macos_positioning_bench.m`](src/macos_positioning_bench.m)). For exact file/line citations across FreeType, Cairo, GTK4, Qt6, Chromium/Skia, and the API-vs-patch gap matrix, see [`pipeline-rounding-audit.md`](pipeline-rounding-audit.md).
+>
+> **Upstream Cairo `master` update:** The Cairo `1.18.6` unhinted `CAIRO_ROUND_GLYPH_POS_ON` clipping bug documented below was subsequently fixed on upstream Cairo `master` via `cairo#990` (`2dc173f046b5`), while follow-up verification against `master` (`2b02ee86bd15`, `1.18.7`) uncovered **two separate, still-unfixed `cairo-ft` bbox-clipping defects** (`CAIRO_HINT_METRICS_OFF` + outline hinting, and FIR LCD filter padding). Those upstream patches and native `cairo-test-suite` regression test are packaged independently in [`../cairo-subpixel-clip-upstream/`](../cairo-subpixel-clip-upstream/README.md).
 
 ---
 
@@ -10,7 +12,7 @@ Empirical investigation of OpenType kerning fidelity, cumulative paragraph advan
 
 1. **Premature metric rounding and native TrueType bytecode hinting — not missing RGB subpixel AA — are the dominant causes of broken kerning and scaling reflows on Linux.**
    - Across **5,062 OpenType kerning pairs** (`69`-face corpus), `ft_native_rounded` incurs **`0.320 px` median (`0.890 px` p95) error** (`35.1%` of the kerning adjustment itself!). Even *without* rounding (`ft_native_unrounded`), native hinting still distorts pairs by **`0.273 px` median (`0.758 px` p95)**.
-   - Unrounded `hintless` and **`Clearstem`** both cut pairwise kerning error by **64×** to **`0.005 px` median (`0.014 px` p95)** and hold 520-char paragraph internal drift to **`0.39 px` median** (vs **`28.02 px` median / `224.4 px` p95** for `ft_native_rounded`) with **`0/240` line-count mismatches** across `100%–200%` scaling.
+   - Unrounded `hintless` and **`Clearstem`** both cut pairwise kerning error by **64×** to **`0.005 px` median (`0.014 px` p95)** and hold 520-char paragraph internal drift to **`0.39 px` median** (vs **`28.02 px` median / `224.4 px` p95** for `ft_native_rounded`) with **`0/240` line-count mismatches** across `100%–200%` scaling. *(Attribution note: these kerning and reflow gains come from unrounded metrics already supported by existing configuration APIs; Clearstem's distinct contribution is reducing phase-dependent grayscale contrast instability by `-48.8%` with zero chromatic fringing.)*
 2. **Existing configuration APIs already fix layout metrics in modern GTK4, Qt6, and Chromium — *provided* legacy hinting/rounding flags aren't re-enabled.**
    - **GTK4 4.24.1 (`AUTOMATIC` default)** achieves **`0.0000 px`** pairwise kerning error and **`≤ 0.0027%`** logical width drift across `100%–200%`, whereas switching to `GTK_FONT_RENDERING_MANUAL` (default `gtk-hint-font-metrics=TRUE`) reintroduces **`0.3075 px` mean (`0.8232 px` max)** kerning error and a **`67.5 logical px`** width swing across `100%–200%`.
    - **Qt 6.12.1** (`PreferDefaultHinting` / `PreferNoHinting`) achieves **`0.0081 px`** kerning error and **`100%` DPR scaling invariance** (`0.0786%` vs design), whereas `PreferFullHinting` degrades kerning **`88×`** (`0.7161 px` mean, `1.8945 px` max) and collapses to 1-phase floor snapping (`0.9375 px` max centroid error).
@@ -90,7 +92,9 @@ Empirical investigation of OpenType kerning fidelity, cumulative paragraph advan
 | **Inter Variable** (`InterVariable.ttf`) | `sum=37.235`, `bbox=[9..17]` | **`sum=34.486` (`-7.38%`), `bbox=[10..17]`** (`x_com` jumps `+0.34 px`) | **`sum=67.439` (`-3.96%`), `bbox=[10..21]`** (col `9` sliced off) |
 | **Noto Sans Regular** (`NotoSans-Regular.ttf`) | `sum=35.588`, `bbox=[9..17]` | **`sum=33.816` (`-4.01%`), `bbox=[10..17]`** (col `9` sliced off) | **`sum=65.267` (`-2.12%`), `bbox=[10..21]`** (col `9` sliced off) |
 
-Full 16-phase dataset in [`results/cairo_extent_clip_bug.csv`](results/cairo_extent_clip_bug.csv). Because this reproduces cleanly on stock upstream Cairo `1.18.6` under ordinary overlapping `CAIRO_OPERATOR_OVER` runs as well as `CAIRO_OPERATOR_SOURCE`, it can be filed and fixed upstream in Cairo completely independently of Clearstem.
+Full 16-phase dataset in [`results/cairo_extent_clip_bug.csv`](results/cairo_extent_clip_bug.csv).
+
+> **Follow-up on upstream Cairo `master` (`2b02ee86bd15`, `1.18.7`):** Upstream commit `2dc173f046b5` (`cairo#990`) already fixed the unhinted `CAIRO_ROUND_GLYPH_POS_ON` defect shown above on `master`. Re-testing on `master` isolated two distinct, still-unfixed `cairo-ft` bbox-clipping defects (`CAIRO_HINT_METRICS_OFF` with outline hinting `SLIGHT`/`MEDIUM`/`FULL`, and `CAIRO_ANTIALIAS_SUBPIXEL` FIR LCD filter padding — `3,863` failures → `0`). See [`../cairo-subpixel-clip-upstream/README.md`](../cairo-subpixel-clip-upstream/README.md) and [`../cairo-subpixel-clip-upstream/ISSUE_DRAFT.md`](../cairo-subpixel-clip-upstream/ISSUE_DRAFT.md) for the standalone 3-patch upstream submission package.
 
 ---
 
