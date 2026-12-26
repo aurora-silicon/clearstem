@@ -89,7 +89,17 @@ Useful flags:
 - `--keep-fonts` — keep your current UI/mono font families (apply rendering & AA only)
 - `--no-gtk4` — skip building `gtk4-clearstem` (FreeType + Cairo only)
 
-### GNOME & KDE Plasma on Other Distros (Fedora, Debian/Ubuntu, NixOS)
+### Fedora (GNOME, KDE Plasma, Hyprland, Sway, Niri, generic Wayland; `x86_64` & `aarch64`)
+
+```bash
+git clone https://github.com/aurora-silicon/clearstem.git
+cd clearstem
+./scripts/install-fedora.sh
+```
+
+Supports the same flags as `install-arch.sh` (`--preset`, `--desktop`, `--keep-fonts`, `--no-gtk4`), plus `--build-only` to build the patched RPMs into `./clearstem-rpms/` without installing. *(Note: the GTK4 patch targets GTK 4.24.x — Fedora 45+; on older Fedora releases pass `--no-gtk4` for FreeType + Cairo.)*
+
+### GNOME & KDE Plasma on Other Distros (Debian/Ubuntu, NixOS)
 
 1. Apply the standalone `-p1` patches in `patches/freetype2/`, `patches/cairo/`, and `patches/gtk4/` to FreeType 2.15.x, Cairo 1.18.x, and GTK 4.24.x.
 2. Install fonts (`Inter`, `Source Serif 4`, `GeistMono Nerd Font` — or pass `--keep-fonts`).
