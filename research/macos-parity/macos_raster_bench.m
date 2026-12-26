@@ -261,7 +261,21 @@ static CTFontDescriptorRef make_descriptor(const char *path, int face_index, int
     CFURLRef url = (__bridge CFURLRef)[NSURL fileURLWithPath:nsPath];
     CFArrayRef descs = CTFontManagerCreateFontDescriptorsFromURL(url);
     if (!descs || CFArrayGetCount(descs) == 0) return NULL;
-    CFIndex idx = (face_index >= 0 && face_index < CFArrayGetCount(descs)) ? face_index : 0;
+    CFIndex cnt = CFArrayGetCount(descs);
+    CFIndex idx = (face_index >= 0 && face_index < cnt) ? face_index : 0;
+    BOOL isCollection = ([[nsPath pathExtension] caseInsensitiveCompare:@"ttc"] == NSOrderedSame ||
+                         [[nsPath pathExtension] caseInsensitiveCompare:@"otc"] == NSOrderedSame);
+    if (face_index == 0 && cnt > 1 && !isCollection) {
+        for (CFIndex i = 0; i < cnt; i++) {
+            CTFontDescriptorRef cand = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descs, i);
+            CFStringRef style = (CFStringRef)CTFontDescriptorCopyAttribute(cand, kCTFontStyleNameAttribute);
+            if (style) {
+                BOOL isReg = (CFStringCompare(style, CFSTR("Regular"), 0) == kCFCompareEqualTo);
+                CFRelease(style);
+                if (isReg) { idx = i; break; }
+            }
+        }
+    }
     CTFontDescriptorRef base = (CTFontDescriptorRef)CFRetain(CFArrayGetValueAtIndex(descs, idx));
     CFRelease(descs);
 

@@ -1,0 +1,37 @@
+=== Running macos_positioning_bench with AppleFontSmoothing=2 ===
+# macOS: Version 15.8.3 (Build 24H241) | Font: InterVariable | SHA-256: 4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3125px rms=0.1915px swing= 6.75% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0317px rms=0.0166px swing=12.49% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3159px rms=0.1984px swing= 1.88% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0321px rms=0.0204px swing= 6.09% distinct_hashes=16
+# macOS: Version 15.8.3 (Build 24H241) | Font: IBMPlexSans | SHA-256: b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6 | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3320px rms=0.1887px swing=22.21% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0434px rms=0.0261px swing=27.02% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3601px rms=0.1980px swing=12.11% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0608px rms=0.0362px swing=12.56% distinct_hashes=16
+# macOS: Version 15.8.3 (Build 24H241) | Font: IBMPlexSans-Regular | SHA-256: 3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3 | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3320px rms=0.1887px swing=22.21% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0434px rms=0.0261px swing=27.02% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3601px rms=0.1982px swing=12.07% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0608px rms=0.0362px swing=12.56% distinct_hashes=16
+# macOS: Version 15.8.3 (Build 24H241) | Font: SourceSerif4-Regular | SHA-256: edf160d0d584deee8a3bb2c3371b2a7624ca63580fbe02c57c1f4c91e84d8787 | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3125px rms=0.1881px swing= 5.25% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0400px rms=0.0253px swing= 7.83% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3125px rms=0.1851px swing= 3.82% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0321px rms=0.0212px swing= 4.06% distinct_hashes=16
+# macOS: Version 15.8.3 (Build 24H241) | Font: NotoSans-Regular | SHA-256: 478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823 | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3125px rms=0.1611px swing= 3.91% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0658px rms=0.0383px swing= 8.11% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3125px rms=0.1643px swing= 4.67% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0490px rms=0.0294px swing= 5.85% distinct_hashes=16
+# macOS: Version 15.8.3 (Build 24H241) | Font: .SFNS-Regular | SHA-256: 1c81ead87ca36eee7d51dbe816c3202ba8052fc88228a46de930339c4ec1df22 | AppleFontSmoothing: 2
+CoreGraphics cg_subpix_off_nosmooth       | max_ce=0.9375px rms=0.5502px swing= 0.00% distinct_hashes=1
+CoreGraphics cg_subpix_quant_nosmooth     | max_ce=0.3125px rms=0.1871px swing= 9.22% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_nosmooth   | max_ce=0.0293px rms=0.0140px swing=13.21% distinct_hashes=16
+CoreGraphics cg_subpix_quant_smooth       | max_ce=0.3125px rms=0.1939px swing= 2.95% distinct_hashes=3
+CoreGraphics cg_subpix_noquant_smooth     | max_ce=0.0337px rms=0.0179px swing= 9.33% distinct_hashes=16

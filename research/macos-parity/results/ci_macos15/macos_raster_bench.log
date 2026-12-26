@@ -1,0 +1,80 @@
+=== Running macos_raster_bench with AppleFontSmoothing=2 (standard macOS medium) ===
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/InterVariable.ttf sha256=4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=400):
+    smooth vs nosmooth:     alpha_only=575 px, bow_srgb=575 px (L1=46.678)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_inter_var_400.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/IBMPlexSans-Variable-GoogleFonts.ttf sha256=3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=400):
+    smooth vs nosmooth:     alpha_only=527 px, bow_srgb=527 px (L1=46.220)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_ibm_plex_var_400.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/IBMPlexSans-Regular-1.3.6.ttf sha256=b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=0):
+    smooth vs nosmooth:     alpha_only=525 px, bow_srgb=525 px (L1=46.435)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_ibm_plex_reg_136.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/SourceSerif4-Regular.otf sha256=edf160d0d584deee8a3bb2c3371b2a7624ca63580fbe02c57c1f4c91e84d8787
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=0):
+    smooth vs nosmooth:     alpha_only=543 px, bow_srgb=543 px (L1=47.780)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_source_serif4_reg.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/NotoSerif-Regular.ttf sha256=19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=0):
+    smooth vs nosmooth:     alpha_only=591 px, bow_srgb=591 px (L1=51.757)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_noto_serif_reg.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/JetBrainsMonoNerdFont-Regular.ttf sha256=1c680e8cde9fcf8b88a5605ce8d1fb94dd3fb15841f7ca7bf4c55664855e5611
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=0):
+    smooth vs nosmooth:     alpha_only=521 px, bow_srgb=521 px (L1=42.180)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_jetbrains_mono.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/NotoSansArabic-Regular.ttf sha256=bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (12 shaped glyphs, script=arabic, wght=0):
+    smooth vs nosmooth:     alpha_only=309 px, bow_srgb=309 px (L1=26.490)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_noto_arabic.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/NotoSansCJK-Regular.ttc sha256=b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=cjk, wght=0):
+    smooth vs nosmooth:     alpha_only=1253 px, bow_srgb=1253 px (L1=126.600)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_noto_cjk_jp.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/System/Library/Fonts/SFNS.ttf sha256=1c81ead87ca36eee7d51dbe816c3202ba8052fc88228a46de930339c4ec1df22
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=400):
+    smooth vs nosmooth:     alpha_only=552 px, bow_srgb=552 px (L1=43.988)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_sf_pro_400.csv
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/System/Library/Fonts/Menlo.ttc sha256=dc256e0b39c2a6fec947129d421fef41b8b429f58f9b6e5d1b148c87f775c1f6
+  prefs: AppleFontSmoothing=2, CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=0):
+    smooth vs nosmooth:     alpha_only=522 px, bow_srgb=522 px (L1=42.573)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_menlo_reg.csv
+
+=== Running macos_raster_bench with AppleFontSmoothing unset (default CI VM state) ===
+macOS CoreText verification (Version 15.8.3 (Build 24H241), arch=arm64):
+  font=/Users/runner/work/_temp/corpus_fonts/InterVariable.ttf sha256=4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf
+  prefs: AppleFontSmoothing=(unset), CGFontRenderingFontSmoothingDisabled=(unset)
+  @ 14 ppem (10 shaped glyphs, script=latin, wght=400):
+    smooth vs nosmooth:     alpha_only=575 px, bow_srgb=575 px (L1=46.678)
+    alpha_only vs lin_rgb (nosmooth): diff>1=0 px, max_diff=0, L1=0.000
+Wrote hardened macOS CoreText reference CSV to /Users/runner/work/_temp/macos_results/raster_bench/raster_inter_var_400_default_unset.csv

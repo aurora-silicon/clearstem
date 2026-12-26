@@ -292,6 +292,13 @@ static uint64_t hash_bitmap_fnv1a(const CoverageBmp *b) {
 
 /* ---------------- Font loading & variation helpers ---------------- */
 
+static bool path_is_collection(const char *path) {
+    size_t len = strlen(path);
+    if (len < 4) return false;
+    const char *ext = path + len - 4;
+    return (strcasecmp(ext, ".ttc") == 0 || strcasecmp(ext, ".otc") == 0);
+}
+
 static CTFontDescriptorRef load_base_descriptor(const char *path, int face_index) {
     CFURLRef url = CFURLCreateFromFileSystemRepresentation(
         kCFAllocatorDefault, (const UInt8 *)path, (CFIndex)strlen(path), false);
@@ -304,6 +311,23 @@ static CTFontDescriptorRef load_base_descriptor(const char *path, int face_index
     }
     CFIndex cnt = CFArrayGetCount(descs);
     CFIndex idx = (face_index >= 0 && face_index < cnt) ? (CFIndex)face_index : 0;
+    /* For single-face variable fonts (.ttf/.otf), CTFontManager returns every named
+     * instance (often starting at Thin / UltraCompressedUltralight). Prefer "Regular"
+     * so non-wght axes (e.g. wdth/opsz on SFNS.ttf) start at their standard values. */
+    if (face_index == 0 && cnt > 1 && !path_is_collection(path)) {
+        for (CFIndex i = 0; i < cnt; i++) {
+            CTFontDescriptorRef cand = (CTFontDescriptorRef)CFArrayGetValueAtIndex(descs, i);
+            CFStringRef style = (CFStringRef)CTFontDescriptorCopyAttribute(cand, kCTFontStyleNameAttribute);
+            if (style) {
+                bool is_reg = (CFStringCompare(style, CFSTR("Regular"), 0) == kCFCompareEqualTo);
+                CFRelease(style);
+                if (is_reg) {
+                    idx = i;
+                    break;
+                }
+            }
+        }
+    }
     CTFontDescriptorRef base = (CTFontDescriptorRef)CFRetain(CFArrayGetValueAtIndex(descs, idx));
     CFRelease(descs);
     return base;

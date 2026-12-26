@@ -1,0 +1,23 @@
+# macOS CoreGraphics Dilation Sweep Host Manifest
+date_utc=2026-12-26T18:10:24Z
+os_product=15.8.3
+os_build=24H241
+arch=arm64
+orig_apple_font_smoothing=unset
+
+# Font SHA-256 checksums
+4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf  /Users/runner/work/_temp/corpus_fonts/InterVariable.ttf
+3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3  /Users/runner/work/_temp/corpus_fonts/IBMPlexSans-Variable-GoogleFonts.ttf
+478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823  /Users/runner/work/_temp/corpus_fonts/NotoSans-Regular.ttf
+1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913  /Users/runner/work/_temp/corpus_fonts/NotoSans-Bold.ttf
+19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88  /Users/runner/work/_temp/corpus_fonts/NotoSerif-Regular.ttf
+1c680e8cde9fcf8b88a5605ce8d1fb94dd3fb15841f7ca7bf4c55664855e5611  /Users/runner/work/_temp/corpus_fonts/JetBrainsMonoNerdFont-Regular.ttf
+b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a  /Users/runner/work/_temp/corpus_fonts/NotoSansCJK-Regular.ttc
+bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48  /Users/runner/work/_temp/corpus_fonts/NotoSansArabic-Regular.ttf
+1c81ead87ca36eee7d51dbe816c3202ba8052fc88228a46de930339c4ec1df22  /System/Library/Fonts/SFNS.ttf
+a43317500f5c8086ebbe479b32e86f53ce7c075c14283aa9894cc23be5bfd8e2  /System/Library/Fonts/HelveticaNeue.ttc
+a43317500f5c8086ebbe479b32e86f53ce7c075c14283aa9894cc23be5bfd8e2  /System/Library/Fonts/HelveticaNeue.ttc
+4f54eb299fccea7f103edeb0d92437359bfd4441811d53222b82b335369f6218  /System/Library/Fonts/Supplemental/Georgia.ttf
+e201349e7328b087e8bb9816b29fb86de0c7c415a699e98e7b5f9f3c599ff47b  /System/Library/Fonts/SFNSMono.ttf
+eca1d26a1bc493490f5a2450fd1b931e4a1822cc37288110163ae6e9938d4130  /System/Library/Fonts/Hiragino Sans GB.ttc
+b8bac1a1be7443ec3ed0ebc3ac24c7c64722e07bccdeb115487f071456bcb517  /System/Library/Fonts/SFArabic.ttf
