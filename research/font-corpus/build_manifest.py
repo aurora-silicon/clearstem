@@ -13,9 +13,37 @@ Output TSV columns:
   id, path, face_index, wght_override, category, script, label
 """
 import argparse
+import hashlib
 import os
+import struct
 import subprocess
 import sys
+
+
+def file_provenance(path: str):
+    """Return (sha256_hex, head_font_revision_str) for cryptographic binary pinning."""
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        data = f.read()
+    h.update(data)
+    rev_str = "n/a"
+    try:
+        # Handle both single SFNT and TTC collections (use first face head if TTC)
+        off0 = 0
+        if data[:4] == b"ttcf":
+            off0 = struct.unpack(">I", data[12:16])[0]
+        _, nt = struct.unpack(">IH", data[off0 : off0 + 6])
+        for i in range(nt):
+            rec = off0 + 12 + i * 16
+            tag = data[rec : rec + 4]
+            if tag == b"head":
+                _, toff, _ = struct.unpack(">III", data[rec + 4 : rec + 16])
+                _, rev = struct.unpack(">II", data[toff : toff + 8])
+                rev_str = f"{rev / 65536.0:.4f}"
+                break
+    except Exception:
+        pass
+    return h.hexdigest(), rev_str
 
 
 def fc_find(pattern: str):
@@ -184,12 +212,17 @@ def main():
         add(fid, path, fidx, 0, cat, script, label)
 
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+    prov_cache = {}
     with open(args.out, "w") as f:
-        f.write("id\tpath\tface_index\twght_override\tcategory\tscript\tlabel\n")
+        f.write("id\tpath\tface_index\twght_override\tcategory\tscript\tlabel\tsha256\tfont_revision\n")
         for row in entries:
-            f.write("\t".join(str(x) for x in row) + "\n")
+            p = row[1]
+            if p not in prov_cache:
+                prov_cache[p] = file_provenance(p)
+            sha, rev = prov_cache[p]
+            f.write("\t".join([str(x) for x in row] + [sha, rev]) + "\n")
 
-    print(f"Wrote {len(entries)} curated font faces/instances to {args.out}")
+    print(f"Wrote {len(entries)} curated font faces/instances (with SHA-256 provenance) to {args.out}")
 
 
 if __name__ == "__main__":

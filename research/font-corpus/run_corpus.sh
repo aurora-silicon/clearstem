@@ -9,9 +9,9 @@ mkdir -p "$BUILD_DIR" "$RESULTS_DIR"
 echo "==> 1. Building font corpus manifest from local system fonts"
 python3 "$DIR/build_manifest.py" --out "$RESULTS_DIR/manifest.tsv"
 
-echo "==> 2. Compiling corpus_bench.c"
+echo "==> 2. Compiling corpus_bench.c (FreeType + HarfBuzz)"
 gcc -O2 -Wall -Wextra "$DIR/corpus_bench.c" -o "$BUILD_DIR/corpus_bench" \
-    $(pkg-config --cflags --libs freetype2) -lm
+    $(pkg-config --cflags --libs freetype2 harfbuzz) -lm
 
 echo "==> 3. Running 6-metric FreeType corpus sweep"
 if [[ -n "${CLEARSTEM_LD_LIBRARY_PATH:-}" ]]; then
