@@ -1,0 +1,32 @@
+[package]
+name = "clearstem"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+license = "MIT OR Apache-2.0"
+description = "CoreText-inspired stem darkening & linear-light / perceptual text coverage compositing for Parley, Skrifa, Swash, Vello, and wgpu"
+repository = "https://github.com/aurora-silicon/clearstem"
+keywords = ["typography", "fonts", "parley", "skrifa", "text-rendering"]
+categories = ["graphics", "gui", "rendering", "text-processing"]
+
+[features]
+default = ["std"]
+std = []
+skrifa = ["dep:skrifa"]
+parley = ["dep:parley"]
+swash = ["dep:swash"]
+
+[dependencies]
+parley = { version = "0.14.0", optional = true }
+skrifa = { version = "0.50.0", optional = true }
+swash = { version = "0.2.11", optional = true }
+
+[dev-dependencies]
+parley = "0.14.0"
+png = "0.18.1"
+skrifa = "0.50.0"
+swash = "0.2.11"
+
+[[example]]
+name = "parley_modes"
+required-features = ["parley", "skrifa", "swash"]

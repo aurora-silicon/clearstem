@@ -179,7 +179,21 @@ What the current regression suite verifies:
 | **GTK3 / Pango / Cairo / GNOME Shell** | FreeType stem darkening + `cairo-clearstem` 16-bucket cached Pixman masks. |
 | **Chrome, Chromium, Electron, WebKitGTK** | FreeType stem darkening (`CLEARSTEM_FT_GAMMA=1.0`) + Skia's own `SkMaskGamma` (**zero double-gamma**). |
 | **KDE Plasma / Qt6 Quick / Quickshell** | FreeType stem darkening + `QML_DISABLE_DISTANCEFIELD=1` + `PassThrough` fractional scaling. |
+| **Rust / Linebender (`parley`, `skrifa`, `swash`, `vello`)** | Pure-Rust companion crate [`rust/clearstem/`](rust/clearstem/README.md) (`#![forbid(unsafe_code)]`) with Parley 0.14 helpers, `skrifa::OutlinePen` emboldening, `swash` integration, true per-channel linear blending, and WGSL snippets. |
 | **GPU Terminals** (Kitty, Foot, Ghostty, Alacritty) | FreeType stem darkening + Fontconfig (`hintnone`, `rgba=none`); each terminal keeps its own GPU blending with **zero double-gamma** (statically bundled FreeType builds excluded). |
+
+---
+
+## Pure-Rust Crate for Parley / Linebender (`rust/clearstem/`)
+
+For pure-Rust UI/text stacks using [`parley`](https://github.com/linebender/parley), `skrifa`, `swash`, or `vello`/`wgpu` (no FreeType/Cairo/GTK dependency), [`rust/clearstem/`](rust/clearstem/README.md) ports the exact Clearstem v2.1 stem-darkening curve and coverage compositing math in safe Rust:
+
+- **Parley 0.14 integration (`parley` feature)**: `darkening_for_run` / `darkening_for_glyph_run` reads font size, variable-font `wght` coordinates, and `OS/2 usWeightClass` directly from a Parley run.
+- **`skrifa` outline adapter (`skrifa` feature)**: `EmboldenPen<P: OutlinePen>` applies signed-area outward normal offset with clamped miters before passing contours to Vello/Kurbo/tiny-skia.
+- **`swash` & CPU/GPU compositing (`swash` feature, `wgsl::WGSL_SNIPPET`)**: `swash_ext::apply_darkening`, `CoverageLut` (exact C parity), **`blend_srgb_true_linear`** (exact per-channel IEC 61966-2-1 linear blending when the real destination pixel is available), and copy-paste WGSL functions.
+
+![Parley + Swash + Clearstem 4-Mode Comparison](docs/parley-modes.png)
+*Rendered via `cd rust/clearstem && cargo run --example parley_modes --all-features -- /tmp/parley-modes.png`.*
 
 ---
 
