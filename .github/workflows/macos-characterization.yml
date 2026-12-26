@@ -1,0 +1,273 @@
+name: macOS CoreGraphics/CoreText Characterization
+
+on:
+  push:
+    branches:
+      - research/macos-ci-validation
+  workflow_dispatch:
+
+jobs:
+  macos-characterization:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Record full system provenance
+        run: |
+          OUT_DIR="$RUNNER_TEMP/macos_results"
+          mkdir -p "$OUT_DIR"
+          {
+            echo "=== Date (UTC) ==="
+            date -u +%Y-%m-%dT%H:%M:%SZ
+            echo ""
+            echo "=== sw_vers ==="
+            sw_vers
+            echo ""
+            echo "=== uname -a ==="
+            uname -a
+            echo ""
+            echo "=== CPU ==="
+            sysctl -n machdep.cpu.brand_string || true
+            sysctl -n hw.model || true
+            sysctl -n hw.ncpu || true
+            echo ""
+            echo "=== Xcode / Clang ==="
+            xcodebuild -version || true
+            clang --version
+            echo ""
+            echo "=== Font Smoothing Defaults (Initial) ==="
+            echo -n "defaults read -g AppleFontSmoothing: "
+            defaults read -g AppleFontSmoothing 2>&1 || true
+            echo -n "defaults -currentHost read -globalDomain AppleFontSmoothing: "
+            defaults -currentHost read -globalDomain AppleFontSmoothing 2>&1 || true
+            echo -n "defaults read -g CGFontRenderingFontSmoothingDisabled: "
+            defaults read -g CGFontRenderingFontSmoothingDisabled 2>&1 || true
+            echo ""
+            echo "=== GitHub Runner Environment ==="
+            echo "ImageOS=${ImageOS:-unset}"
+            echo "ImageVersion=${ImageVersion:-unset}"
+            echo "RUNNER_OS=${RUNNER_OS:-unset}"
+            echo "RUNNER_ARCH=${RUNNER_ARCH:-unset}"
+            echo "GITHUB_SHA=${GITHUB_SHA:-unset}"
+            echo "GITHUB_REF=${GITHUB_REF:-unset}"
+            echo "GITHUB_RUN_ID=${GITHUB_RUN_ID:-unset}"
+            echo ""
+            echo "=== Display / GPU Profile ==="
+            system_profiler SPDisplaysDataType 2>&1 || true
+          } | tee "$OUT_DIR/provenance.txt"
+
+      - name: Fetch open-source corpus fonts and verify SHA-256 against manifest
+        run: |
+          set -euo pipefail
+          FONT_DIR="$RUNNER_TEMP/corpus_fonts"
+          DL_DIR="$RUNNER_TEMP/font_dl"
+          OUT_DIR="$RUNNER_TEMP/macos_results"
+          mkdir -p "$FONT_DIR" "$DL_DIR" "$OUT_DIR"
+
+          echo "==> Fetching Inter v4.1 (InterVariable.ttf)..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip" \
+            -o "$DL_DIR/Inter-4.1.zip"
+          unzip -q -o "$DL_DIR/Inter-4.1.zip" -d "$DL_DIR/inter"
+          cp "$(find "$DL_DIR/inter" -type f -name 'InterVariable.ttf' | head -n 1)" \
+            "$FONT_DIR/InterVariable.ttf"
+
+          echo "==> Fetching IBM Plex Sans Variable (Google Fonts)..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsans/IBMPlexSans%5Bwdth%2Cwght%5D.ttf" \
+            -o "$FONT_DIR/IBMPlexSans-Variable-GoogleFonts.ttf"
+
+          echo "==> Fetching IBM Plex Sans Regular 1.3.6..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://github.com/IBM/plex/releases/download/%40ibm%2Fplex-sans%401.3.6/ibm-plex-sans.zip" \
+            -o "$DL_DIR/ibm-plex-sans-1.3.6.zip"
+          unzip -q -o "$DL_DIR/ibm-plex-sans-1.3.6.zip" -d "$DL_DIR/plex136"
+          cp "$(find "$DL_DIR/plex136" -type f -path '*/complete/ttf/IBMPlexSans-Regular.ttf' | head -n 1)" \
+            "$FONT_DIR/IBMPlexSans-Regular-1.3.6.ttf"
+
+          echo "==> Fetching Noto Sans / Serif / Arabic (hinted TTFs)..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSans/hinted/ttf/NotoSans-Regular.ttf" \
+            -o "$FONT_DIR/NotoSans-Regular.ttf"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSans/hinted/ttf/NotoSans-Bold.ttf" \
+            -o "$FONT_DIR/NotoSans-Bold.ttf"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSerif/hinted/ttf/NotoSerif-Regular.ttf" \
+            -o "$FONT_DIR/NotoSerif-Regular.ttf"
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/notofonts/notofonts.github.io/main/fonts/NotoSansArabic/hinted/ttf/NotoSansArabic-Regular.ttf" \
+            -o "$FONT_DIR/NotoSansArabic-Regular.ttf"
+
+          echo "==> Fetching Noto Sans CJK Regular (Sans2.004 OTC)..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/Sans/OTC/NotoSansCJK-Regular.ttc" \
+            -o "$FONT_DIR/NotoSansCJK-Regular.ttc"
+
+          echo "==> Fetching Source Serif 4 Regular 4.005R (OTF/CFF)..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://raw.githubusercontent.com/adobe-fonts/source-serif/4.005R/OTF/SourceSerif4-Regular.otf" \
+            -o "$FONT_DIR/SourceSerif4-Regular.otf"
+
+          echo "==> Fetching JetBrainsMono Nerd Font v3.5.1..."
+          curl -fsSL --retry 3 --retry-delay 2 \
+            "https://github.com/ryanoasis/nerd-fonts/releases/download/v3.5.1/JetBrainsMono.tar.xz" \
+            -o "$DL_DIR/JetBrainsMono.tar.xz"
+          mkdir -p "$DL_DIR/jbmono"
+          tar -xf "$DL_DIR/JetBrainsMono.tar.xz" -C "$DL_DIR/jbmono"
+          cp "$(find "$DL_DIR/jbmono" -type f -name 'JetBrainsMonoNerdFont-Regular.ttf' | head -n 1)" \
+            "$FONT_DIR/JetBrainsMonoNerdFont-Regular.ttf"
+
+          echo "==> Computing SHA-256 checksums and comparing against research/font-corpus/results/manifest.tsv..."
+          python3 - "$FONT_DIR" "research/font-corpus/results/manifest.tsv" "$OUT_DIR/font_sha256.tsv" <<'PY'
+          import csv, hashlib, os, sys
+
+          font_dir, manifest_path, out_tsv = sys.argv[1], sys.argv[2], sys.argv[3]
+
+          manifest_by_basename = {}
+          manifest_by_sha = {}
+          with open(manifest_path, newline="", encoding="utf-8") as f:
+              for row in csv.DictReader(f, delimiter="\t"):
+                  base = os.path.basename(row["path"])
+                  manifest_by_basename.setdefault(base, []).append(row)
+                  manifest_by_sha.setdefault(row["sha256"], []).append(row)
+
+          def sha256_file(p):
+              h = hashlib.sha256()
+              with open(p, "rb") as f:
+                  for chunk in iter(lambda: f.read(65536), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+
+          paths = []
+          for fn in sorted(os.listdir(font_dir)):
+              full = os.path.join(font_dir, fn)
+              if os.path.isfile(full):
+                  paths.append(("corpus", full))
+
+          sys_candidates = [
+              "/System/Library/Fonts/SFNS.ttf",
+              "/System/Library/Fonts/HelveticaNeue.ttc",
+              "/System/Library/Fonts/Supplemental/Georgia.ttf",
+              "/System/Library/Fonts/Times.ttc",
+              "/System/Library/Fonts/SFNSMono.ttf",
+              "/System/Library/Fonts/Menlo.ttc",
+              "/System/Library/Fonts/Hiragino Sans GB.ttc",
+              "/System/Library/Fonts/PingFang.ttc",
+              "/System/Library/Fonts/SFArabic.ttf",
+              "/System/Library/Fonts/GeezaPro.ttc",
+          ]
+          for sp in sys_candidates:
+              if os.path.isfile(sp):
+                  paths.append(("macos_system", sp))
+
+          with open(out_tsv, "w", newline="", encoding="utf-8") as out:
+              w = csv.writer(out, delimiter="\t")
+              w.writerow(["source", "filename", "path", "bytes", "sha256", "manifest_status", "manifest_expected_sha256", "manifest_ids"])
+              for src, p in paths:
+                  fn = os.path.basename(p)
+                  digest = sha256_file(p)
+                  sz = os.path.getsize(p)
+                  if digest in manifest_by_sha:
+                      status = "EXACT_MATCH"
+                      exp = digest
+                      ids = ",".join(sorted({r["id"] for r in manifest_by_sha[digest]}))
+                  elif fn in manifest_by_basename:
+                      status = "VERSION_MISMATCH"
+                      exp = manifest_by_basename[fn][0]["sha256"]
+                      ids = ",".join(sorted({r["id"] for r in manifest_by_basename[fn]}))
+                  else:
+                      status = "NOT_IN_MANIFEST"
+                      exp = "-"
+                      ids = "-"
+                  w.writerow([src, fn, p, sz, digest, status, exp, ids])
+                  print(f"{src:12s} {fn:40s} {status:16s} {digest[:16]}... ({ids})")
+          PY
+
+      - name: Run macOS CoreGraphics optical dilation sweep (AppleFontSmoothing 0..3)
+        run: |
+          set -euo pipefail
+          OUT_DIR="$RUNNER_TEMP/macos_results/dilation_sweep"
+          mkdir -p "$OUT_DIR"
+          bash research/macos-parity/run_macos_sweep.sh \
+            --font-dir "$RUNNER_TEMP/corpus_fonts" \
+            --include-system-fonts \
+            --out-dir "$OUT_DIR" \
+            2>&1 | tee "$RUNNER_TEMP/macos_results/run_macos_sweep.log"
+
+      - name: Compile and run macos_raster_bench.m on representative fonts
+        run: |
+          set -euo pipefail
+          FONT_DIR="$RUNNER_TEMP/corpus_fonts"
+          OUT_DIR="$RUNNER_TEMP/macos_results/raster_bench"
+          mkdir -p "$OUT_DIR"
+
+          clang -O2 -Wall -Wextra -fobjc-arc \
+            research/macos-parity/macos_raster_bench.m \
+            -framework CoreText -framework CoreGraphics -framework Foundation \
+            -lm -o "$RUNNER_TEMP/macos_raster_bench"
+
+          {
+            echo "=== Running macos_raster_bench with AppleFontSmoothing=2 (standard macOS medium) ==="
+            defaults -currentHost write -globalDomain AppleFontSmoothing -int 2
+            killall -HUP cfprefsd 2>/dev/null || true
+
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/InterVariable.ttf" "$OUT_DIR/raster_inter_var_400.csv" --wght 400 --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/IBMPlexSans-Variable-GoogleFonts.ttf" "$OUT_DIR/raster_ibm_plex_var_400.csv" --wght 400 --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/IBMPlexSans-Regular-1.3.6.ttf" "$OUT_DIR/raster_ibm_plex_reg_136.csv" --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/SourceSerif4-Regular.otf" "$OUT_DIR/raster_source_serif4_reg.csv" --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/NotoSerif-Regular.ttf" "$OUT_DIR/raster_noto_serif_reg.csv" --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/JetBrainsMonoNerdFont-Regular.ttf" "$OUT_DIR/raster_jetbrains_mono.csv" --script latin
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/NotoSansArabic-Regular.ttf" "$OUT_DIR/raster_noto_arabic.csv" --script arabic
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/NotoSansCJK-Regular.ttc" "$OUT_DIR/raster_noto_cjk_jp.csv" --script cjk
+            if [[ -f "/System/Library/Fonts/SFNS.ttf" ]]; then
+              "$RUNNER_TEMP/macos_raster_bench" "/System/Library/Fonts/SFNS.ttf" "$OUT_DIR/raster_sf_pro_400.csv" --wght 400 --script latin
+            fi
+            if [[ -f "/System/Library/Fonts/Menlo.ttc" ]]; then
+              "$RUNNER_TEMP/macos_raster_bench" "/System/Library/Fonts/Menlo.ttc" "$OUT_DIR/raster_menlo_reg.csv" --script latin
+            fi
+
+            echo ""
+            echo "=== Running macos_raster_bench with AppleFontSmoothing unset (default CI VM state) ==="
+            defaults -currentHost delete -globalDomain AppleFontSmoothing 2>/dev/null || true
+            killall -HUP cfprefsd 2>/dev/null || true
+            "$RUNNER_TEMP/macos_raster_bench" "$FONT_DIR/InterVariable.ttf" "$OUT_DIR/raster_inter_var_400_default_unset.csv" --wght 400 --script latin
+          } 2>&1 | tee "$RUNNER_TEMP/macos_results/macos_raster_bench.log"
+
+      - name: Compile and run macos_positioning_bench.m (CoreText kerning, drift, subpixel buckets)
+        run: |
+          set -euo pipefail
+          FONT_DIR="$RUNNER_TEMP/corpus_fonts"
+          OUT_DIR="$RUNNER_TEMP/macos_results/positioning"
+          mkdir -p "$OUT_DIR"
+
+          clang -O2 -Wall -Wextra -fobjc-arc \
+            -framework CoreText -framework CoreGraphics -framework Foundation -framework CoreFoundation \
+            research/glyph-positioning/src/macos_positioning_bench.m \
+            -o "$RUNNER_TEMP/macos_positioning_bench"
+
+          {
+            echo "=== Running macos_positioning_bench with AppleFontSmoothing=2 ==="
+            defaults -currentHost write -globalDomain AppleFontSmoothing -int 2
+            killall -HUP cfprefsd 2>/dev/null || true
+
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/InterVariable.ttf" "$OUT_DIR/positioning_inter_var.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/IBMPlexSans-Regular-1.3.6.ttf" "$OUT_DIR/positioning_ibm_plex_reg_136.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/IBMPlexSans-Variable-GoogleFonts.ttf" "$OUT_DIR/positioning_ibm_plex_var.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/SourceSerif4-Regular.otf" "$OUT_DIR/positioning_source_serif4_reg.csv"
+            "$RUNNER_TEMP/macos_positioning_bench" "$FONT_DIR/NotoSans-Regular.ttf" "$OUT_DIR/positioning_noto_sans_reg.csv"
+            if [[ -f "/System/Library/Fonts/SFNS.ttf" ]]; then
+              "$RUNNER_TEMP/macos_positioning_bench" "/System/Library/Fonts/SFNS.ttf" "$OUT_DIR/positioning_sf_pro.csv"
+            fi
+
+            defaults -currentHost delete -globalDomain AppleFontSmoothing 2>/dev/null || true
+          } 2>&1 | tee "$RUNNER_TEMP/macos_results/macos_positioning_bench.log"
+
+      - name: Upload macOS characterization results artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-characterization-results
+          path: ${{ runner.temp }}/macos_results
+          retention-days: 30
