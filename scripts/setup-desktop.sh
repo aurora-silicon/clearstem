@@ -130,9 +130,14 @@ detect_desktops() {
 }
 
 configure_fontconfig() {
-  echo "==> Installing Fontconfig profile (~/.config/fontconfig/conf.d/60-clearstem.conf)"
   mkdir -p "$HOME/.config/fontconfig/conf.d"
-  cp "$ROOT/fontconfig/60-clearstem.conf" "$HOME/.config/fontconfig/conf.d/60-clearstem.conf"
+  if [[ "$KEEP_FONTS" -eq 1 ]]; then
+    echo "==> Installing rendering-only Fontconfig profile (--keep-fonts; preserving aliases & fallback order)"
+    cp "$ROOT/fontconfig/60-clearstem-rendering-only.conf" "$HOME/.config/fontconfig/conf.d/60-clearstem.conf"
+  else
+    echo "==> Installing Fontconfig profile (~/.config/fontconfig/conf.d/60-clearstem.conf)"
+    cp "$ROOT/fontconfig/60-clearstem.conf" "$HOME/.config/fontconfig/conf.d/60-clearstem.conf"
+  fi
 
   # If KDE System Settings previously wrote hinting/subpixel RGB rules into
   # ~/.config/fontconfig/fonts.conf (which Fontconfig loads AFTER conf.d),

@@ -13,6 +13,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 WITH_GTK4=1
+KEEP_FONTS=0
 SETUP_ARGS=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -25,6 +26,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     --keep-fonts)
+      KEEP_FONTS=1
       SETUP_ARGS+=("$1")
       shift
       ;;
@@ -35,9 +37,14 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-echo "==> Installing open-source font stack (Inter, Source Serif 4, GeistMono)"
-sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
-  inter-font adobe-source-serif-fonts otf-geist-mono-nerd
+if [[ "$KEEP_FONTS" -eq 1 ]]; then
+  echo "==> Installing build dependencies (--keep-fonts: skipping Clearstem font packages)"
+  sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz
+else
+  echo "==> Installing open-source font stack (Inter, Source Serif 4, GeistMono)"
+  sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
+    inter-font adobe-source-serif-fonts otf-geist-mono-nerd
+fi
 
 echo "==> Building & installing freetype2-clearstem"
 cp -r "$ROOT/arch/freetype2-clearstem" "$WORK/freetype2-clearstem"
