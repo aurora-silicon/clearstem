@@ -45,7 +45,7 @@ Four concrete issues were identified during line-by-line review of the initial p
 ### Patch 3 (`test/ft-glyph-bbox-extents.c`, `test/meson.build`)
 - **Memory ownership:** Heap-allocated `ft_test_font_t` (`{FT_Library, FT_Face}`) bound via `cairo_font_face_set_user_data()` (`_destroy_ft_test_font`). On every error path prior to `set_user_data()` succeeding, resources are explicitly freed.
 - **Determinism:** Uses embedded 1,064-byte synthetic TrueType font loaded via `FT_New_Memory_Face()`; zero dependency on host system fonts or Fontconfig configuration.
-- **Build cleanliness:** Compiles with zero warnings under Cairo's default GCC 16.2.1 warning flags (`-Wmissing-declarations`, `-Wpointer-arith`, `-Wsign-compare`, `-Wswitch-enum`, etc.).
+- **Build cleanliness:** Both `src/cairo-ft-font.c` and `test/ft-glyph-bbox-extents.c` compile cleanly under strict `-Werror` with both GCC 16.2.1 and Clang 23.1.5, pass all 3 fast Meson checks (`check-headers.sh`, `check-preprocessor-syntax.sh`, `check-doc-syntax.sh`), follow `CODING_STYLE` (top-of-function declarations, ≤80-col wrapped diagnostics and 12-byte/line font array), and include `Copyright © 2026 Diljit Singh` per `HACKING`.
 
 ---
 
@@ -57,6 +57,8 @@ Four concrete issues were identified during line-by-line review of the initial p
 | Patch 1 only + `ft-glyph-bbox-extents` | **FAIL** (expected) | Part 1 (`gray-slight` & `gray-full`, 512 cases) passes; Part 2 fails on `image: subpixel-rgb overlapping OVER at (20, 32) clipped LCD filter edge` |
 | Patch 1 + Patch 2 + `ft-glyph-bbox-extents` (`CAIRO_TEST_TARGET=image`) | **PASS** | `ft-glyph-bbox-extents`, `glyph-subpixel-extents`, `ft-font-create-for-ft-face`: `3 Passed, 0 Failed` |
 | Patch 1 + Patch 2 (`xvfb-run`, `CAIRO_TEST_TARGET=xlib`) | **PASS** | `ft-glyph-bbox-extents`, `glyph-subpixel-extents`: `2 Passed, 0 Failed` |
+| Strict `-Werror` compile (GCC 16.2.1 & Clang 23.1.5) | **PASS** | `src/cairo-ft-font.c` and `test/ft-glyph-bbox-extents.c` compile with `0` warnings under both compilers; Clang `cairo-test-suite` (`image`): `2 Passed, 0 Failed` |
+| Fast Meson checks (`meson test --no-suite=slow`) | **PASS** | `3/3 OK` (`check-headers.sh`, `check-preprocessor-syntax.sh`, `check-doc-syntax.sh`) |
 | **ASan + LSan + UBSan** (`-Db_sanitize=address,undefined`, `detect_leaks=1`) | **PASS** | `3 Passed, 0 Failed` — zero leaks, zero UAF, zero UB |
 | 27 upstream FT/text/glyph tests (`CAIRO_TEST_TARGET=image`) | **0 crashes / 0 new failures** | Exact same pass/fail set as unmodified `master` plus new `ft-glyph-bbox-extents: PASS` |
 | Standalone verifier (`test_ft_glyph_extent_clip.c`: Synthetic + Noto Sans) | **0 failures** | `TOTAL FAILURES: 0 (PASS)`, public linearity `adv_err=0.00e+00 h_err=0.00e+00` |

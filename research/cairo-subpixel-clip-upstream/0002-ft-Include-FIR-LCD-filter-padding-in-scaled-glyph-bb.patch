@@ -1,6 +1,6 @@
-From b58df0d552d8d04e035a895e498fb873e37f564b Mon Sep 17 00:00:00 2001
-From: Upstream Contributor <contributor@users.noreply.github.com>
-Date: Sat, 26 Dec 2026 11:56:28 -0500
+From a82dfd4d66d90fafd260bb47d7a6296603c3796f Mon Sep 17 00:00:00 2001
+From: Diljit Singh <hey@djdev.me>
+Date: Sat, 26 Dec 2026 12:31:02 -0500
 Subject: [PATCH 2/3] ft: Include FIR LCD filter padding in scaled glyph bbox
 
 When CAIRO_ANTIALIAS_SUBPIXEL or CAIRO_ANTIALIAS_BEST is used with a FIR LCD
@@ -20,7 +20,7 @@ are unaffected.
  1 file changed, 21 insertions(+)
 
 diff --git a/src/cairo-ft-font.c b/src/cairo-ft-font.c
-index 3ebed46..768139b 100644
+index a26cabd..82880b4 100644
 --- a/src/cairo-ft-font.c
 +++ b/src/cairo-ft-font.c
 @@ -3378,6 +3378,27 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
