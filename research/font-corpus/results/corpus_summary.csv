@@ -1,0 +1,277 @@
+id,label,category,script,driver,has_bytecode,weight,mode,mean_norm_ink,norm_ink_cv_pct,max_step_pct,worst_step_ppem,cliff_count_10pct,counters_preserved_10_pct,counters_preserved_12_pct,counters_preserved_14_pct,counter_area_ratio_12,adv_drift_max_pct,cbox_clip_count,subpixel_energy_cv_pct,subpixel_energy_swing_pct,us_per_glyph
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,native,0.129402,6.226,20.824,22,2,100.0,66.7,87.5,0.7353,8.925,0,3.841,8.941,1.055
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,autohint,0.146053,7.104,15.471,8,2,100.0,100.0,100.0,1.0882,8.925,0,1.927,5.002,2.088
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,hintless,0.129916,0.374,0.426,9,0,100.0,100.0,100.0,1.0000,0.132,0,4.010,9.259,0.593
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,clearstem,0.152704,11.278,6.704,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.324,3.417,1.233
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,native,0.094519,1.199,5.037,11,0,100.0,100.0,66.7,1.0000,8.696,0,5.969,13.375,1.408
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,autohint,0.120062,5.329,16.420,8,1,100.0,100.0,100.0,1.6667,8.696,0,4.763,11.410,2.289
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,hintless,0.095392,0.498,1.067,9,0,100.0,100.0,100.0,1.0000,0.138,0,6.403,14.073,0.850
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,clearstem,0.121699,14.105,7.080,9,0,100.0,100.0,100.0,1.9167,0.138,0,4.713,11.362,1.494
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,native,0.128451,1.250,5.516,11,0,100.0,66.7,87.5,0.7353,8.925,0,3.872,9.004,1.142
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,autohint,0.146119,7.303,16.142,8,2,100.0,100.0,100.0,1.0882,8.925,0,1.899,4.890,2.068
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,hintless,0.129963,0.323,0.867,9,0,100.0,100.0,100.0,1.0000,0.132,0,3.997,9.214,0.594
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,clearstem,0.153046,11.635,6.434,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.279,3.329,1.209
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,native,0.165777,1.373,5.691,11,0,100.0,100.0,87.5,0.9494,8.925,0,1.207,3.085,1.415
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,autohint,0.177504,6.743,18.357,8,2,100.0,100.0,100.0,0.9873,8.925,0,1.557,3.723,2.317
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,hintless,0.167758,0.258,0.345,9,0,100.0,100.0,100.0,1.0000,0.131,0,1.248,3.215,0.875
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,clearstem,0.188009,9.342,4.658,9,0,100.0,100.0,100.0,0.7975,0.131,0,1.845,4.337,1.516
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,native,0.213024,1.433,6.257,11,0,100.0,100.0,100.0,0.9375,8.696,0,1.690,4.260,1.422
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,autohint,0.222576,5.763,18.297,8,1,100.0,100.0,100.0,0.9375,8.696,0,1.570,3.868,2.327
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,hintless,0.215599,0.173,0.361,8,0,100.0,100.0,100.0,1.0000,0.137,0,1.679,4.177,0.872
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,clearstem,0.231520,7.434,4.242,8,0,100.0,100.0,100.0,0.7708,0.137,0,0.641,1.582,1.507
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,native,0.084460,4.657,22.367,13,2,100.0,100.0,100.0,1.0000,19.367,0,9.531,22.511,1.957
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,autohint,0.098708,4.843,10.661,8,1,100.0,100.0,100.0,1.0000,8.036,0,7.071,15.613,2.468
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,hintless,0.082526,0.268,0.653,8,0,100.0,100.0,100.0,1.0000,0.124,0,6.824,14.936,0.882
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,clearstem,0.114300,17.264,7.956,8,0,100.0,100.0,100.0,1.0000,0.124,0,6.774,15.339,1.635
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,native,0.121792,5.101,13.940,9,4,100.0,100.0,100.0,1.5484,21.575,0,9.278,20.832,1.963
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,autohint,0.132679,5.357,10.783,8,1,100.0,100.0,100.0,1.3548,9.227,0,4.741,10.696,2.480
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,hintless,0.119599,0.221,0.567,11,0,100.0,100.0,100.0,1.0000,0.124,0,6.425,14.052,0.902
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,clearstem,0.147925,13.022,7.427,9,0,100.0,100.0,100.0,1.2581,0.124,0,3.292,8.193,1.627
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,native,0.157351,4.787,13.625,8,1,100.0,100.0,100.0,1.1089,21.291,0,4.409,9.415,1.745
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,autohint,0.164628,5.940,11.347,8,1,100.0,100.0,100.0,1.0000,7.708,0,2.100,4.830,2.259
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,hintless,0.155016,0.220,0.723,10,0,100.0,100.0,100.0,1.0000,0.127,0,2.902,6.718,0.658
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,clearstem,0.179755,10.930,6.484,8,0,100.0,100.0,100.0,0.9208,0.127,0,1.361,3.387,1.371
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,native,0.185261,4.165,10.072,8,1,85.7,100.0,100.0,1.2759,18.157,0,1.886,4.557,1.983
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,autohint,0.189515,5.573,11.013,8,1,100.0,100.0,100.0,1.0000,7.400,0,1.642,4.033,2.475
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,hintless,0.181643,0.169,0.617,10,0,100.0,100.0,100.0,1.0000,0.120,0,1.307,3.173,0.908
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,clearstem,0.203493,9.551,5.039,9,0,100.0,100.0,100.0,0.8736,0.120,0,2.147,5.034,1.646
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,native,0.212032,3.811,10.164,10,1,87.5,100.0,100.0,0.9867,15.846,0,3.382,8.361,1.982
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,autohint,0.214355,5.247,11.465,8,1,100.0,100.0,100.0,1.0133,9.227,0,2.422,5.958,2.456
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,hintless,0.207323,0.090,0.284,10,0,100.0,100.0,100.0,1.0000,0.136,0,2.152,5.504,0.907
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,clearstem,0.226775,8.583,5.037,8,0,100.0,100.0,100.0,0.7067,0.136,0,2.046,4.898,1.659
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,native,0.237670,3.859,10.485,8,1,87.5,100.0,100.0,0.9167,18.587,0,3.228,8.127,1.983
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,autohint,0.238908,5.045,11.092,8,1,100.0,100.0,100.0,0.8333,7.132,0,2.129,5.151,2.473
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,hintless,0.232079,0.105,0.318,9,0,100.0,100.0,100.0,1.0000,0.127,0,2.199,5.284,0.895
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,clearstem,0.249374,7.661,4.144,8,0,100.0,100.0,100.0,0.7333,0.127,0,0.912,2.305,1.646
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,native,0.268422,4.028,10.689,10,2,87.5,87.5,100.0,1.2444,22.112,0,1.112,2.875,1.969
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,autohint,0.267716,4.750,11.640,8,1,87.5,100.0,100.0,0.9111,7.295,0,0.873,2.261,2.469
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,hintless,0.261074,0.085,0.209,14,0,100.0,100.0,100.0,1.0000,0.116,0,0.934,2.396,0.899
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,clearstem,0.276584,6.802,2.757,8,0,100.0,100.0,100.0,0.9778,0.116,0,1.086,2.817,1.641
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,native,0.121792,5.101,13.940,9,4,100.0,100.0,100.0,1.5484,21.575,0,9.278,20.832,1.951
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,autohint,0.132679,5.357,10.783,8,1,100.0,100.0,100.0,1.3548,9.227,0,4.741,10.696,2.465
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,hintless,0.119599,0.221,0.567,11,0,100.0,100.0,100.0,1.0000,0.124,0,6.425,14.052,0.886
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,clearstem,0.147925,13.022,7.427,9,0,100.0,100.0,100.0,1.2581,0.124,0,3.292,8.193,1.640
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,native,0.157351,4.787,13.625,8,1,100.0,100.0,100.0,1.1089,21.291,0,4.409,9.415,1.717
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,autohint,0.164628,5.940,11.347,8,1,100.0,100.0,100.0,1.0000,7.708,0,2.100,4.830,2.226
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,hintless,0.155016,0.220,0.723,10,0,100.0,100.0,100.0,1.0000,0.127,0,2.902,6.718,0.632
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,clearstem,0.179755,10.930,6.484,8,0,100.0,100.0,100.0,0.9208,0.127,0,1.361,3.387,1.337
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,native,0.212032,3.811,10.164,10,1,87.5,100.0,100.0,0.9867,15.846,0,3.382,8.361,1.967
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,autohint,0.214355,5.247,11.465,8,1,100.0,100.0,100.0,1.0133,9.227,0,2.422,5.958,2.463
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,hintless,0.207323,0.090,0.284,10,0,100.0,100.0,100.0,1.0000,0.136,0,2.152,5.504,0.903
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,clearstem,0.226775,8.583,5.037,8,0,100.0,100.0,100.0,0.7067,0.136,0,2.046,4.898,1.657
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,native,0.237670,3.859,10.485,8,1,87.5,100.0,100.0,0.9167,18.587,0,3.228,8.127,2.009
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,autohint,0.238908,5.045,11.092,8,1,100.0,100.0,100.0,0.8333,7.132,0,2.129,5.151,2.495
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,hintless,0.232079,0.105,0.318,9,0,100.0,100.0,100.0,1.0000,0.127,0,2.199,5.284,0.907
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,clearstem,0.249374,7.661,4.144,8,0,100.0,100.0,100.0,0.7333,0.127,0,0.912,2.305,1.656
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,native,0.139783,4.858,11.046,8,2,100.0,66.7,100.0,0.8219,6.061,0,4.611,11.213,7.608
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,autohint,0.151534,7.407,10.690,12,2,100.0,100.0,100.0,0.8630,6.061,0,2.319,5.922,4.179
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,hintless,0.135404,0.095,0.229,8,0,100.0,100.0,100.0,1.0000,0.094,0,4.571,11.142,1.904
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,clearstem,0.158666,11.484,6.718,8,0,100.0,100.0,100.0,0.8904,0.094,0,1.415,3.587,3.051
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,native,0.184227,4.661,11.185,8,2,100.0,100.0,100.0,1.1846,6.061,0,1.350,3.393,7.414
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,autohint,0.187706,5.840,10.781,9,1,100.0,100.0,100.0,0.7538,6.061,0,1.452,3.663,3.948
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,hintless,0.178855,0.075,0.332,11,0,100.0,100.0,100.0,1.0000,0.094,0,1.385,3.467,1.873
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,clearstem,0.194954,9.105,5.267,8,0,100.0,100.0,100.0,0.8769,0.094,0,1.336,3.212,2.921
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,native,0.084057,2.443,6.177,11,0,100.0,100.0,100.0,1.0000,8.725,0,5.970,14.461,1.922
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,autohint,0.113657,4.062,12.816,9,3,100.0,100.0,100.0,1.0000,8.725,0,4.443,10.518,3.758
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,hintless,0.083167,0.330,0.628,11,0,100.0,100.0,100.0,1.0000,0.160,0,6.274,15.010,1.873
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,clearstem,0.106649,17.388,5.827,8,0,100.0,100.0,100.0,1.0000,0.160,0,4.946,11.859,2.151
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,native,0.132032,2.589,6.938,11,0,100.0,100.0,100.0,0.8113,8.925,0,2.756,6.538,1.942
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,autohint,0.150320,7.344,15.026,8,2,100.0,100.0,100.0,0.8868,8.925,0,1.311,3.328,3.669
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,hintless,0.130804,0.238,0.314,11,0,100.0,100.0,100.0,1.0000,0.152,0,2.789,6.553,1.873
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,clearstem,0.148028,12.312,5.182,8,0,100.0,100.0,100.0,0.8868,0.152,0,1.210,3.029,2.136
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,native,0.200989,3.219,7.418,11,0,100.0,85.7,100.0,0.8511,9.890,0,1.409,3.366,1.898
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,autohint,0.216984,5.022,15.725,8,2,100.0,100.0,100.0,0.9362,9.890,0,1.256,2.983,3.578
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,hintless,0.202034,0.307,0.471,10,0,100.0,100.0,100.0,1.0000,0.138,0,1.396,3.350,1.848
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,clearstem,0.216015,7.205,3.076,8,0,100.0,100.0,100.0,0.9787,0.138,0,1.241,3.007,2.117
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,native,0.134381,3.709,7.672,11,0,100.0,100.0,100.0,0.9804,8.925,0,2.371,5.668,4.192
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,autohint,0.152086,8.372,12.286,8,1,100.0,100.0,100.0,0.9216,8.925,0,1.439,3.701,6.140
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,hintless,0.133600,1.352,1.727,8,0,100.0,100.0,100.0,1.0000,0.152,0,2.219,5.168,4.136
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,clearstem,0.151407,13.995,6.260,8,0,100.0,100.0,100.0,0.9216,0.152,0,1.476,3.769,4.386
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,native,0.116385,2.835,6.524,10,0,100.0,100.0,66.7,1.5556,6.061,0,7.024,15.984,1.411
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,autohint,0.135768,7.032,15.810,8,1,100.0,100.0,100.0,2.1111,6.061,0,4.442,10.456,2.516
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,hintless,0.114654,0.318,0.851,11,0,100.0,100.0,100.0,1.0000,0.094,0,7.168,16.419,1.363
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,clearstem,0.133727,12.659,5.178,8,0,100.0,100.0,100.0,1.9444,0.094,0,4.218,10.051,1.530
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,native,0.143482,2.884,7.394,10,0,83.3,100.0,100.0,1.1625,6.061,0,4.227,9.971,1.393
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,autohint,0.155393,7.695,15.599,8,1,100.0,100.0,100.0,1.0875,6.061,0,2.031,5.219,2.496
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,hintless,0.141340,0.305,0.748,11,0,100.0,100.0,100.0,1.0000,0.094,0,4.129,9.779,1.344
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,clearstem,0.156993,10.883,4.276,8,0,100.0,100.0,100.0,0.9875,0.094,0,1.598,4.130,1.502
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,native,0.205244,2.734,7.881,10,0,100.0,100.0,100.0,0.9643,6.061,0,2.505,6.309,1.381
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,autohint,0.209136,5.748,12.783,9,2,87.5,100.0,100.0,0.8036,6.061,0,2.493,6.401,2.532
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,hintless,0.201988,0.274,0.889,8,0,100.0,100.0,100.0,1.0000,0.094,0,2.559,6.426,1.327
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,clearstem,0.212726,6.966,2.757,15,0,87.5,100.0,100.0,0.7857,0.094,0,2.324,5.887,1.700
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,native,0.050250,4.070,9.379,24,0,100.0,100.0,100.0,1.0000,9.170,0,5.650,13.498,5.742
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,autohint,0.083228,4.625,16.074,8,1,100.0,100.0,100.0,1.0000,9.170,0,5.282,12.399,1.870
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,hintless,0.048870,0.458,1.719,8,0,100.0,100.0,100.0,1.0000,0.133,0,6.057,14.383,0.554
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,clearstem,0.080434,22.927,8.023,13,0,100.0,100.0,100.0,1.0000,0.133,0,6.160,14.335,1.088
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,native,0.101070,4.275,11.007,8,1,100.0,100.0,50.0,1.0000,8.696,0,5.036,11.467,5.984
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,autohint,0.124722,6.013,15.044,8,2,100.0,100.0,100.0,2.0000,8.696,0,4.056,9.533,1.919
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,hintless,0.098477,0.426,0.867,9,0,100.0,100.0,100.0,1.0000,0.115,0,5.545,12.524,0.557
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,clearstem,0.125352,13.913,7.136,9,0,100.0,100.0,100.0,1.8333,0.115,0,4.213,9.775,1.075
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,native,0.149406,4.458,11.107,8,1,100.0,100.0,100.0,1.2951,6.952,0,3.271,7.910,5.964
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,autohint,0.163794,8.456,11.103,8,1,100.0,100.0,100.0,1.1148,6.952,0,1.418,3.576,1.836
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,hintless,0.145852,0.316,0.326,17,0,100.0,100.0,100.0,1.0000,0.144,0,3.190,7.629,0.555
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,clearstem,0.169464,10.599,6.455,8,0,100.0,100.0,100.0,0.9836,0.144,0,1.170,2.950,1.074
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,native,0.174404,4.190,11.548,8,1,100.0,100.0,100.0,1.1047,6.471,0,1.199,2.948,6.039
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,autohint,0.184428,7.642,11.039,8,2,100.0,100.0,100.0,0.9186,6.471,0,1.599,4.022,1.821
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,hintless,0.170695,0.305,0.312,13,0,100.0,100.0,100.0,1.0000,0.119,0,1.194,2.975,0.548
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,clearstem,0.191560,9.348,4.797,9,0,100.0,100.0,100.0,0.8605,0.119,0,2.195,5.298,1.068
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,native,0.231814,3.729,12.659,9,2,100.0,100.0,100.0,0.8704,8.657,0,2.411,5.618,5.976
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,autohint,0.234946,5.196,11.347,9,2,100.0,100.0,100.0,0.7222,8.657,0,2.245,5.092,1.951
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,hintless,0.227819,0.224,0.216,8,0,100.0,100.0,100.0,1.0000,0.120,0,2.423,5.644,0.564
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,clearstem,0.244330,7.214,4.445,8,0,87.5,100.0,100.0,0.7778,0.120,0,1.313,3.383,1.111
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,native,0.284339,3.945,12.327,9,2,85.7,87.5,100.0,1.0000,6.687,0,1.087,2.701,6.063
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,autohint,0.283217,4.102,11.860,9,3,85.7,87.5,100.0,0.9706,6.687,0,1.089,2.695,1.865
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,hintless,0.277705,0.187,0.186,11,0,100.0,100.0,100.0,1.0000,0.121,0,1.106,2.731,0.556
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,clearstem,0.291180,5.858,2.367,14,0,71.4,87.5,100.0,0.8235,0.121,0,1.441,3.576,1.078
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,native,0.113516,3.712,10.338,8,1,100.0,100.0,0.0,1.0000,7.914,0,4.832,11.425,9.218
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,autohint,0.138637,6.051,14.637,8,1,100.0,100.0,100.0,1.0000,7.914,0,2.829,6.969,2.617
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,hintless,0.110067,0.232,0.421,8,0,100.0,100.0,100.0,1.0000,0.119,0,4.942,11.718,0.717
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,clearstem,0.139246,13.732,7.462,9,0,100.0,100.0,100.0,1.0000,0.119,0,2.580,6.216,1.531
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,native,0.158914,3.767,11.546,8,1,0.0,100.0,75.0,1.4074,10.865,0,1.335,3.394,8.987
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,autohint,0.175452,7.350,11.474,8,1,100.0,100.0,100.0,1.6296,10.865,0,1.278,3.044,2.585
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,hintless,0.153403,0.280,0.557,8,0,100.0,100.0,100.0,1.0000,0.157,0,1.456,3.779,0.725
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,clearstem,0.178674,10.948,7.148,8,0,100.0,100.0,100.0,1.6296,0.157,0,1.521,3.739,1.492
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,native,0.226825,3.911,10.776,8,1,100.0,100.0,100.0,1.1000,7.143,0,1.595,4.021,8.968
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,autohint,0.235756,6.001,11.102,8,1,100.0,100.0,100.0,0.9000,7.143,0,1.382,3.480,2.549
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,hintless,0.220023,0.210,0.285,14,0,100.0,100.0,100.0,1.0000,0.112,0,1.760,4.411,0.724
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,clearstem,0.238139,8.207,4.980,8,0,100.0,100.0,100.0,0.7667,0.112,0,0.822,2.114,1.482
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,native,0.133752,5.249,11.048,8,1,100.0,80.0,100.0,1.1176,6.061,0,4.809,11.365,6.258
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,autohint,0.145828,7.118,16.040,8,2,100.0,100.0,100.0,1.1176,6.061,0,2.229,5.493,1.823
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,hintless,0.129209,0.324,0.605,8,0,100.0,100.0,100.0,1.0000,0.094,0,4.844,11.410,0.553
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,clearstem,0.152150,11.556,6.661,8,0,66.7,100.0,100.0,1.1176,0.094,0,1.248,3.209,1.056
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,native,0.133749,5.248,11.024,8,1,100.0,80.0,100.0,1.1176,6.061,0,4.833,11.266,6.286
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,autohint,0.145839,7.128,16.113,8,2,100.0,100.0,100.0,1.1176,6.061,0,2.211,5.512,1.834
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,hintless,0.129206,0.323,0.620,8,0,100.0,100.0,100.0,1.0000,0.094,0,4.869,11.312,0.550
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,clearstem,0.152159,11.572,6.580,8,0,66.7,100.0,100.0,1.1176,0.094,0,1.269,3.250,1.045
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,native,0.151497,2.873,7.407,10,0,100.0,100.0,100.0,1.1818,9.092,0,2.413,5.827,1.514
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,autohint,0.166380,6.972,15.512,8,1,100.0,100.0,100.0,1.0000,9.092,0,1.378,3.435,2.820
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,hintless,0.150755,0.225,0.732,8,0,100.0,100.0,100.0,1.0000,0.108,0,2.401,5.785,1.479
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,clearstem,0.167030,10.920,4.547,8,0,100.0,100.0,100.0,0.9205,0.108,0,0.977,2.459,1.651
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,native,0.118251,3.337,6.077,14,0,100.0,100.0,100.0,1.0000,9.910,0,2.891,7.245,1.861
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,autohint,0.138835,6.988,14.482,11,2,100.0,100.0,100.0,1.0000,9.910,0,1.592,3.954,3.838
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,hintless,0.116032,0.238,0.558,8,0,100.0,100.0,100.0,1.0000,0.137,0,2.974,7.340,1.801
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,clearstem,0.136169,13.087,5.033,8,0,100.0,100.0,100.0,1.0000,0.137,0,2.005,4.971,2.015
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,native,0.152727,2.857,7.758,8,0,100.0,100.0,75.0,1.0000,9.092,0,1.651,4.290,2.201
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,autohint,0.172370,5.140,15.641,9,2,100.0,100.0,100.0,1.1224,9.092,0,1.555,4.014,4.574
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,hintless,0.151347,0.177,0.803,8,0,100.0,100.0,100.0,1.0000,0.116,0,1.734,4.550,2.136
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,clearstem,0.168822,11.804,4.948,8,0,100.0,100.0,100.0,0.9388,0.116,0,1.808,4.597,2.363
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,native,0.134638,4.650,10.986,8,1,100.0,100.0,100.0,1.4595,8.893,0,3.702,8.706,5.215
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,autohint,0.147415,8.481,10.988,8,1,100.0,100.0,100.0,1.3514,8.893,0,1.555,3.904,1.576
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,hintless,0.131130,0.236,0.553,13,0,100.0,100.0,100.0,1.0000,0.152,0,3.844,9.037,0.468
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,clearstem,0.152241,10.587,6.274,8,0,100.0,100.0,100.0,1.2432,0.152,0,1.167,2.958,0.811
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,native,0.143850,4.533,12.817,8,1,100.0,100.0,100.0,1.3269,21.291,0,4.649,9.869,1.578
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,autohint,0.151182,6.072,11.031,8,1,100.0,100.0,100.0,1.1538,8.264,0,2.346,5.528,1.970
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,hintless,0.141533,0.264,0.377,10,0,100.0,100.0,100.0,1.0000,0.116,0,3.294,7.691,0.603
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,clearstem,0.164242,11.046,7.011,8,0,100.0,100.0,100.0,1.0385,0.116,0,1.333,3.372,1.198
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,native,0.149120,3.793,11.613,8,1,100.0,100.0,100.0,1.7647,7.612,0,1.496,3.776,7.982
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,autohint,0.165532,7.379,11.818,8,1,100.0,100.0,100.0,1.6471,7.612,0,1.747,4.281,2.149
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,hintless,0.144332,0.210,0.341,8,0,100.0,100.0,100.0,1.0000,0.119,0,1.708,4.297,0.606
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,clearstem,0.167653,10.828,6.886,8,0,100.0,100.0,100.0,1.5882,0.119,0,1.933,4.734,1.202
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,native,0.136288,4.416,11.036,8,1,100.0,100.0,100.0,1.1408,6.496,0,3.104,7.576,5.323
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,autohint,0.149668,8.660,11.196,8,1,100.0,100.0,100.0,1.0000,6.496,0,1.254,3.196,1.762
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,hintless,0.133194,0.272,0.357,13,0,100.0,100.0,100.0,1.0000,0.098,0,3.026,7.383,0.559
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,clearstem,0.155241,10.830,6.492,8,0,100.0,100.0,100.0,0.9155,0.098,0,1.154,2.970,1.089
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,native,0.143257,3.918,11.256,8,1,100.0,100.0,66.7,1.5909,7.799,0,1.679,4.156,6.945
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,autohint,0.157999,7.673,11.842,8,1,100.0,100.0,100.0,1.5455,7.799,0,1.683,4.083,2.383
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,hintless,0.138861,0.223,0.361,10,0,100.0,100.0,100.0,1.0000,0.152,0,1.828,4.508,0.687
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,clearstem,0.162036,11.052,6.848,8,0,100.0,100.0,100.0,0.9545,0.152,0,1.965,4.865,1.469
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,native,0.127998,1.244,5.088,8,0,100.0,100.0,100.0,1.0000,15.967,0,2.780,6.540,8.605
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,autohint,0.142019,6.431,3.236,12,0,100.0,100.0,100.0,0.9286,15.967,0,1.286,3.080,3.001
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,hintless,0.128476,0.374,0.296,11,0,100.0,100.0,100.0,1.0000,0.268,0,2.770,6.493,0.858
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,clearstem,0.149709,10.820,6.783,8,0,100.0,100.0,100.0,0.9286,0.268,0,0.840,2.007,2.071
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,native,0.222980,0.465,1.029,21,0,80.0,100.0,100.0,1.0000,12.708,0,1.634,4.054,8.717
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,autohint,0.230594,3.183,2.256,13,0,20.0,100.0,100.0,0.8333,12.708,0,1.515,3.810,2.757
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,hintless,0.227222,0.311,0.266,12,0,100.0,100.0,100.0,1.0000,0.160,0,1.607,3.978,0.843
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,clearstem,0.243606,7.140,4.407,8,0,20.0,75.0,100.0,0.5000,0.160,0,1.030,2.391,1.822
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,native,0.094353,1.214,7.128,8,0,100.0,100.0,100.0,0.8333,15.967,0,4.123,9.583,7.146
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,autohint,0.110185,4.683,2.840,24,0,100.0,100.0,100.0,0.6667,15.967,0,2.858,6.199,3.035
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,hintless,0.092978,0.496,0.743,10,0,100.0,100.0,100.0,1.0000,0.268,0,4.225,9.804,0.758
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,clearstem,0.111749,12.850,8.017,8,0,100.0,100.0,100.0,0.8333,0.268,0,2.867,6.209,1.984
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,native,0.146614,1.309,4.212,9,0,100.0,100.0,100.0,1.0455,13.495,0,3.384,8.013,8.743
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,autohint,0.160932,6.224,6.106,8,0,100.0,100.0,100.0,0.9091,13.495,0,1.379,3.389,2.259
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,hintless,0.146755,0.381,0.309,16,0,100.0,100.0,100.0,1.0000,0.223,0,3.369,7.905,0.656
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,clearstem,0.170672,10.720,6.784,8,0,100.0,100.0,100.0,0.8636,0.223,0,1.203,2.980,1.336
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,native,0.117375,2.094,6.629,11,0,100.0,100.0,100.0,1.0000,10.874,0,2.294,5.339,4.697
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,autohint,0.127819,6.745,8.783,8,0,100.0,100.0,100.0,0.8158,10.874,0,1.155,2.739,1.506
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,hintless,0.117456,0.280,0.385,12,0,100.0,100.0,100.0,1.0000,0.150,0,2.394,5.555,0.448
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,clearstem,0.137068,11.054,6.754,8,0,100.0,100.0,100.0,0.8421,0.150,0,1.320,3.324,0.887
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,native,0.187129,2.219,8.403,8,0,100.0,100.0,100.0,0.7826,10.327,0,1.738,4.244,4.702
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,autohint,0.190369,3.751,8.266,8,0,100.0,100.0,100.0,0.7826,10.327,0,1.554,3.778,1.560
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,hintless,0.188519,0.206,0.306,10,0,100.0,100.0,100.0,1.0000,0.132,0,1.815,4.465,0.464
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,clearstem,0.202760,7.595,4.898,8,0,100.0,100.0,100.0,0.9565,0.132,0,0.724,1.857,0.922
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,native,0.097662,0.952,2.937,8,0,100.0,100.0,100.0,1.0000,12.995,0,2.596,6.365,5.032
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,autohint,0.114149,3.285,3.410,18,0,100.0,100.0,100.0,1.0000,12.995,0,2.882,6.827,2.975
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,hintless,0.098179,0.246,0.196,17,0,100.0,100.0,100.0,1.0000,0.194,0,2.669,6.507,0.747
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,clearstem,0.116574,12.102,7.331,8,0,100.0,100.0,100.0,1.0000,0.194,0,3.077,7.371,1.960
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,native,0.144250,3.183,9.549,8,0,100.0,100.0,100.0,1.0000,8.226,0,3.441,8.545,7.314
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,autohint,0.161113,6.725,9.988,9,0,100.0,100.0,100.0,0.8333,8.226,0,1.753,4.404,1.821
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,hintless,0.142041,0.222,0.706,13,0,100.0,100.0,100.0,1.0000,0.137,0,4.085,10.105,0.492
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,clearstem,0.165570,10.974,6.389,8,0,100.0,100.0,100.0,0.5000,0.137,0,1.346,3.375,0.994
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,native,0.229453,3.312,9.514,10,0,100.0,100.0,80.0,1.5263,7.362,0,1.955,4.739,7.326
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,autohint,0.233828,4.988,10.581,9,1,100.0,100.0,100.0,1.1053,7.362,0,1.658,4.163,1.774
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,hintless,0.225499,0.152,0.361,13,0,100.0,100.0,100.0,1.0000,0.114,0,2.048,4.987,0.487
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,clearstem,0.242149,7.495,4.574,8,0,100.0,100.0,100.0,0.7368,0.114,0,1.256,3.148,0.963
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,native,0.120678,8.157,14.319,26,1,100.0,0.0,100.0,0.0000,8.441,0,5.512,12.558,7.824
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,autohint,0.150756,5.102,9.815,9,0,100.0,100.0,100.0,1.0000,8.441,0,2.137,5.328,2.240
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,hintless,0.127438,0.211,0.448,9,0,100.0,100.0,100.0,1.0000,0.148,0,4.972,11.482,0.579
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,clearstem,0.149950,11.583,7.010,8,0,100.0,100.0,100.0,0.3333,0.148,0,1.796,4.539,1.314
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,native,0.155936,3.251,8.161,10,0,100.0,100.0,100.0,0.8333,7.121,0,3.439,8.376,7.236
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,autohint,0.175413,7.079,9.746,9,0,100.0,100.0,100.0,0.8333,7.121,0,1.683,4.219,2.355
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,hintless,0.153868,0.299,0.679,10,0,100.0,100.0,100.0,1.0000,0.115,0,3.899,9.404,0.639
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,clearstem,0.178955,10.806,6.361,8,0,100.0,100.0,100.0,0.8333,0.115,0,1.237,3.097,1.441
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,native,0.116692,2.912,9.957,9,0,100.0,100.0,100.0,1.0000,10.112,0,5.057,11.613,7.544
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,autohint,0.130613,7.637,9.929,9,0,100.0,100.0,100.0,1.0000,10.112,0,2.369,5.821,2.682
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,hintless,0.114504,0.377,0.626,10,0,100.0,100.0,100.0,1.0000,0.132,0,5.119,11.704,0.653
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,clearstem,0.134414,11.327,7.233,8,0,100.0,100.0,100.0,1.0000,0.132,0,1.509,3.964,1.628
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,native,0.175421,2.327,10.387,8,1,100.0,100.0,100.0,1.0000,6.250,0,3.460,8.304,7.215
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,autohint,0.192351,6.173,5.879,10,0,100.0,100.0,100.0,1.0000,6.250,0,1.430,3.587,2.167
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,hintless,0.175235,0.155,0.598,9,0,100.0,100.0,100.0,1.0000,0.108,0,3.418,8.205,0.610
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,clearstem,0.203627,10.819,6.727,8,0,100.0,100.0,100.0,1.0000,0.108,0,1.082,2.645,1.302
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,native,0.119811,3.816,11.258,8,1,100.0,100.0,100.0,1.0000,8.592,0,5.612,13.479,5.143
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,autohint,0.130323,7.962,11.280,8,1,100.0,100.0,100.0,1.0000,8.592,0,1.962,5.045,1.730
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,hintless,0.116605,0.296,0.488,8,0,100.0,100.0,100.0,1.0000,0.105,0,5.492,13.198,0.490
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,clearstem,0.136566,11.282,7.256,8,0,100.0,100.0,100.0,1.0000,0.105,0,1.340,3.371,1.002
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,native,0.117065,3.832,11.100,13,2,100.0,100.0,100.0,1.0000,9.092,0,6.215,14.386,9.082
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,autohint,0.133910,7.708,10.824,8,2,100.0,100.0,100.0,2.0000,9.092,0,2.954,7.462,2.688
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,hintless,0.113854,0.413,0.762,9,0,100.0,100.0,100.0,1.0000,0.129,0,6.249,14.410,0.738
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,clearstem,0.137503,12.998,7.244,8,0,100.0,100.0,100.0,1.0000,0.129,0,2.044,5.070,1.576
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,native,0.137277,3.144,11.406,8,1,100.0,100.0,100.0,1.0000,6.600,0,4.035,9.512,5.568
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,autohint,0.150675,7.832,11.283,9,2,100.0,100.0,100.0,0.8333,6.600,0,1.617,4.051,1.852
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,hintless,0.134085,0.356,0.630,9,0,100.0,100.0,100.0,1.0000,0.109,0,3.965,9.326,0.562
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,clearstem,0.156993,11.266,6.826,8,0,100.0,100.0,100.0,0.9167,0.109,0,0.951,2.435,1.064
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,native,0.154553,3.746,10.926,8,1,100.0,100.0,100.0,1.1538,8.925,0,2.355,5.812,6.198
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,autohint,0.169905,7.925,11.092,8,1,100.0,100.0,100.0,1.0769,8.925,0,0.829,2.080,2.504
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,hintless,0.151602,0.697,0.505,8,0,100.0,100.0,100.0,1.0000,0.128,0,2.376,5.938,0.747
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,clearstem,0.176367,10.561,6.764,8,0,100.0,100.0,100.0,0.9231,0.128,0,0.651,1.642,1.553
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,native,0.226828,1.347,0.661,18,0,100.0,100.0,100.0,2.7917,0.001,0,2.443,6.271,3.235
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,autohint,0.298856,3.950,3.956,11,0,100.0,100.0,100.0,2.3333,0.001,0,2.546,6.172,7.933
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,hintless,0.219625,0.210,0.612,8,0,100.0,100.0,100.0,1.0000,0.001,0,2.424,6.185,3.111
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,clearstem,0.277386,18.026,6.399,8,0,100.0,100.0,100.0,1.2500,0.001,0,2.453,6.063,3.731
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,native,0.327306,1.516,1.348,18,0,0.0,100.0,100.0,1.3222,0.001,0,1.882,4.716,3.269
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,autohint,0.366273,7.333,3.539,30,0,100.0,100.0,100.0,0.9889,0.001,0,1.219,3.098,7.931
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,hintless,0.316402,0.163,0.437,11,0,100.0,100.0,100.0,1.0000,0.001,0,1.813,4.627,3.156
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,clearstem,0.367595,13.260,5.899,8,0,100.0,100.0,100.0,1.0444,0.001,0,0.926,2.395,3.747
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,native,0.481063,1.568,1.608,12,0,100.0,100.0,100.0,1.3407,0.001,0,0.820,2.086,3.255
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,autohint,0.481923,5.315,4.733,18,0,100.0,100.0,100.0,0.7704,0.001,0,0.890,2.218,7.947
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,hintless,0.464746,0.072,0.097,11,0,100.0,100.0,100.0,1.0000,0.001,0,0.761,1.943,3.129
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,clearstem,0.502836,9.394,4.256,8,0,100.0,83.3,83.3,0.7481,0.001,0,0.743,1.937,3.740
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,native,0.556843,1.191,1.661,15,0,100.0,100.0,100.0,1.2840,0.001,0,0.895,2.321,3.523
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,autohint,0.549106,4.226,4.681,13,0,100.0,100.0,83.3,0.9259,0.001,0,0.870,2.265,8.196
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,hintless,0.538808,0.063,0.237,9,0,100.0,100.0,100.0,1.0000,0.001,0,0.840,2.195,3.385
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,clearstem,0.571138,7.558,3.053,8,0,80.0,100.0,83.3,0.8025,0.001,0,0.552,1.432,3.977
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,native,0.325805,1.458,1.797,18,0,0.0,100.0,100.0,1.3222,0.001,0,2.018,4.834,3.286
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,autohint,0.365486,7.368,3.362,30,0,100.0,100.0,100.0,0.9889,0.001,0,1.177,3.027,8.012
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,hintless,0.315395,0.177,0.563,9,0,100.0,100.0,100.0,1.0000,0.001,0,1.938,4.764,3.197
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,clearstem,0.366581,13.330,5.862,8,0,100.0,100.0,100.0,1.0444,0.001,0,0.991,2.544,3.788
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,native,0.327705,1.468,1.387,18,0,0.0,100.0,100.0,1.3222,0.001,0,2.014,4.964,3.305
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,autohint,0.366832,7.306,3.347,30,0,100.0,100.0,100.0,0.9889,0.001,0,1.262,3.217,8.048
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,hintless,0.316846,0.185,0.483,9,0,100.0,100.0,100.0,1.0000,0.001,0,1.871,4.744,3.200
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,clearstem,0.368084,13.246,5.877,8,0,100.0,100.0,100.0,1.0444,0.001,0,0.935,2.415,3.810
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,native,0.327188,1.451,1.486,18,0,0.0,100.0,100.0,1.1364,0.001,0,2.003,4.839,3.380
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,autohint,0.367090,7.355,3.339,30,0,100.0,100.0,100.0,0.9773,0.001,0,1.113,2.868,8.207
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,hintless,0.316535,0.176,0.579,11,0,100.0,100.0,100.0,1.0000,0.001,0,1.957,4.801,3.265
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,clearstem,0.367982,13.367,5.779,8,0,100.0,100.0,100.0,0.9886,0.001,0,0.997,2.593,3.858
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,native,0.236895,1.452,1.665,8,0,100.0,100.0,100.0,1.0000,0.001,0,4.149,10.004,4.624
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,autohint,0.307827,3.202,2.434,21,0,100.0,100.0,100.0,1.0000,0.001,0,2.903,6.818,14.636
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,hintless,0.227761,0.255,0.485,9,0,100.0,100.0,100.0,1.0000,0.001,0,3.826,9.159,4.485
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,clearstem,0.287610,16.334,6.355,8,0,100.0,100.0,100.0,1.0000,0.001,0,1.902,4.948,5.168

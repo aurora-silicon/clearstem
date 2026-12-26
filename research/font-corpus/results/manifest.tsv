@@ -1,0 +1,70 @@
+id	path	face_index	wght_override	category	script	label
+ibm_plex_sans_reg	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Regular-1.3.6.ttf	0	0	latin-sans	latin	IBM Plex Sans Regular (1.3.6)
+ibm_plex_var_300	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	300	variable-wght	latin	IBM Plex Sans Var (wght=300)
+ibm_plex_var_400	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	400	variable-wght	latin	IBM Plex Sans Var (wght=400)
+ibm_plex_var_500	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	500	variable-wght	latin	IBM Plex Sans Var (wght=500)
+ibm_plex_var_700	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	700	variable-wght	latin	IBM Plex Sans Var (wght=700)
+inter_var_200	/usr/share/fonts/inter/InterVariable.ttf	0	200	variable-wght	latin	Inter Variable TTF (wght=200)
+inter_var_300	/usr/share/fonts/inter/InterVariable.ttf	0	300	variable-wght	latin	Inter Variable TTF (wght=300)
+inter_var_400	/usr/share/fonts/inter/InterVariable.ttf	0	400	variable-wght	latin	Inter Variable TTF (wght=400)
+inter_var_500	/usr/share/fonts/inter/InterVariable.ttf	0	500	variable-wght	latin	Inter Variable TTF (wght=500)
+inter_var_600	/usr/share/fonts/inter/InterVariable.ttf	0	600	variable-wght	latin	Inter Variable TTF (wght=600)
+inter_var_700	/usr/share/fonts/inter/InterVariable.ttf	0	700	variable-wght	latin	Inter Variable TTF (wght=700)
+inter_var_800	/usr/share/fonts/inter/InterVariable.ttf	0	800	variable-wght	latin	Inter Variable TTF (wght=800)
+adwaita_var_300	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	300	variable-wght	latin	Adwaita Sans Var (wght=300)
+adwaita_var_400	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	400	variable-wght	latin	Adwaita Sans Var (wght=400)
+adwaita_var_600	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	600	variable-wght	latin	Adwaita Sans Var (wght=600)
+adwaita_var_700	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	700	variable-wght	latin	Adwaita Sans Var (wght=700)
+adwaita_mono_reg	/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf	0	0	latin-mono	latin	Adwaita Mono Regular
+adwaita_mono_bold	/usr/share/fonts/Adwaita/AdwaitaMono-Bold.ttf	0	0	latin-mono	latin	Adwaita Mono Bold
+source_serif_light	/usr/share/fonts/adobe-source-serif/SourceSerif4-Light.otf	0	0	latin-serif-cff	latin	Source Serif 4 Light (CFF)
+source_serif_reg	/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf	0	0	latin-serif-cff	latin	Source Serif 4 Regular (CFF)
+source_serif_bold	/usr/share/fonts/adobe-source-serif/SourceSerif4-Bold.otf	0	0	latin-serif-cff	latin	Source Serif 4 Bold (CFF)
+source_serif_var_400	/usr/share/fonts/adobe-source-serif/SourceSerif4Variable-Roman.otf	0	400	variable-wght	latin	Source Serif 4 Var (CFF wght=400)
+geist_mono_light	/usr/share/fonts/OTF/GeistMonoNerdFont-Light.otf	0	0	latin-mono-cff	latin	GeistMono NF Light (CFF)
+geist_mono_reg	/usr/share/fonts/OTF/GeistMonoNerdFont-Regular.otf	0	0	latin-mono-cff	latin	GeistMono NF Regular (CFF)
+geist_mono_bold	/usr/share/fonts/OTF/GeistMonoNerdFont-Bold.otf	0	0	latin-mono-cff	latin	GeistMono NF Bold (CFF)
+noto_sans_thin	/usr/share/fonts/noto/NotoSans-Thin.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Thin Thin,Regular
+noto_sans_light	/usr/share/fonts/noto/NotoSans-Light.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Light Light,Regular
+noto_sans_reg	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	latin-sans	latin	Noto Sans Regular
+noto_sans_med	/usr/share/fonts/noto/NotoSans-Medium.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Medium Medium,Regular
+noto_sans_bold	/usr/share/fonts/noto/NotoSans-Bold.ttf	0	0	weight-ladder	latin	Noto Sans Bold
+noto_sans_black	/usr/share/fonts/noto/NotoSans-Black.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Black Black,Regular
+noto_serif_light	/usr/share/fonts/noto/NotoSerif-Light.ttf	0	0	latin-serif	latin	Noto Serif,Noto Serif Light Light,Regular
+noto_serif_reg	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	latin-serif	latin	Noto Serif Regular
+noto_serif_bold	/usr/share/fonts/noto/NotoSerif-Bold.ttf	0	0	latin-serif	latin	Noto Serif Bold
+ia_writer_duo	/usr/share/fonts/ttf-ia-writer/iAWriterDuoS-Regular.ttf	0	0	latin-mono	latin	iA Writer Duo S Regular
+ia_writer_quattro	/usr/share/fonts/ttf-ia-writer/iAWriterQuattroS-Regular.ttf	0	0	latin-sans	latin	iA Writer Quattro S Regular
+nimbus_sans_reg	/usr/share/fonts/gsfonts/NimbusSans-Regular.otf	0	0	latin-sans-cff	latin	Nimbus Sans Regular
+nimbus_roman_reg	/usr/share/fonts/gsfonts/NimbusRoman-Regular.otf	0	0	latin-serif-cff	latin	Nimbus Roman Regular
+c059_reg	/usr/share/fonts/gsfonts/C059-Roman.otf	0	0	latin-serif-cff	latin	C059 Roman
+noto_sans_cyr	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	script-cyrillic	cyrillic	Noto Sans Regular
+inter_var_cyr	/usr/share/fonts/inter/InterVariable.ttf	0	0	script-cyrillic	cyrillic	Inter Variable Regular
+noto_serif_cyr	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	script-cyrillic	cyrillic	Noto Serif Regular
+noto_sans_grk	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	script-greek	greek	Noto Sans Regular
+noto_serif_grk	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	script-greek	greek	Noto Serif Regular
+noto_sans_arabic_reg	/usr/share/fonts/noto/NotoSansArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Sans Arabic Regular
+noto_sans_arabic_bold	/usr/share/fonts/noto/NotoSansArabic-Bold.ttf	0	0	script-arabic	arabic	Noto Sans Arabic Bold
+noto_naskh_arabic_reg	/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Naskh Arabic Regular
+noto_kufi_arabic_reg	/usr/share/fonts/noto/NotoKufiArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Kufi Arabic Regular
+noto_sans_hebrew_reg	/usr/share/fonts/noto/NotoSansHebrew-Regular.ttf	0	0	script-hebrew	hebrew	Noto Sans Hebrew Regular
+noto_sans_hebrew_bold	/usr/share/fonts/noto/NotoSansHebrew-Bold.ttf	0	0	script-hebrew	hebrew	Noto Sans Hebrew Bold
+noto_rashi_hebrew_reg	/usr/share/fonts/noto/NotoRashiHebrew-Regular.ttf	0	0	script-hebrew	hebrew	Noto Rashi Hebrew Regular
+noto_devanagari_reg	/usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf	0	0	script-indic	devanagari	Noto Sans Devanagari Regular
+noto_devanagari_bold	/usr/share/fonts/noto/NotoSansDevanagari-Bold.ttf	0	0	script-indic	devanagari	Noto Sans Devanagari Bold
+noto_serif_devanagari_reg	/usr/share/fonts/noto/NotoSerifDevanagari-Regular.ttf	0	0	script-indic	devanagari	Noto Serif Devanagari Regular
+noto_bengali_reg	/usr/share/fonts/noto/NotoSansBengali-Regular.ttf	0	0	script-indic	bengali	Noto Sans Bengali Regular
+noto_gujarati_reg	/usr/share/fonts/noto/NotoSansGujarati-Regular.ttf	0	0	script-indic	gujarati	Noto Sans Gujarati Regular
+noto_tamil_reg	/usr/share/fonts/noto/NotoSansTamil-Regular.ttf	0	0	script-indic	tamil	Noto Sans Tamil Regular
+noto_thai_reg	/usr/share/fonts/noto/NotoSansThai-Regular.ttf	0	0	script-thai	thai	Noto Sans Thai Regular
+noto_serif_thai_reg	/usr/share/fonts/noto/NotoSerifThai-Regular.ttf	0	0	script-thai	thai	Noto Serif Thai Regular
+noto_armenian_reg	/usr/share/fonts/noto/NotoSansArmenian-Regular.ttf	0	0	script-armenian	armenian	Noto Sans Armenian Regular
+noto_georgian_reg	/usr/share/fonts/noto/NotoSansGeorgian-Regular.ttf	0	0	script-georgian	georgian	Noto Sans Georgian Regular
+noto_cjk_jp_light	/usr/share/fonts/noto-cjk/NotoSansCJK-Light.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular
+noto_cjk_jp_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP Regular
+noto_cjk_jp_bold	/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP Bold
+noto_cjk_jp_black	/usr/share/fonts/noto-cjk/NotoSansCJK-Black.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular
+noto_cjk_sc_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	2	0	script-cjk	cjk	Noto Sans CJK SC Regular
+noto_cjk_kr_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	1	0	script-cjk	cjk	Noto Sans CJK KR Regular
+noto_cjk_tc_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	3	0	script-cjk	cjk	Noto Sans CJK TC Regular
+noto_serif_cjk_jp_reg	/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc	0	0	script-cjk	cjk	Noto Serif CJK JP Regular
