@@ -20,7 +20,7 @@ At `142 PPI` (`125%`), a standard `10 pt` UI glyph is only **`16.67` physical pi
 
 ## 2. Active Darkening & Gamma Path Audit (Zero Double-Compensation)
 
-Measured directly against freshly built `freetype2-clearstem 2.15.0` (all four patches from `arch/freetype2-clearstem/`) and Qt `6.12.1` Quick (`QQuickRenderControl` offscreen QRhi Vulkan/llvmpipe). Raw data: [`results/active_path_audit.csv`](results/active_path_audit.csv).
+Measured directly against freshly built `freetype2-clearstem 2.15.0` (all four patches from `arch/freetype2-clearstem/`) and Qt `6.12.1` Quick (`QQuickRenderControl` offscreen `QRhi::OpenGLES2` backend). Raw data: [`results/active_path_audit.csv`](results/active_path_audit.csv).
 
 ### 2.1 FreeType Driver Mutual Exclusion (`autofitter` vs `truetype`)
 
@@ -84,13 +84,17 @@ Across 66 closed-counter glyph checks (`e`, `a`, `o`, `g`, `s`, `8`, `0`, `B`, `
 - `hintslight_af_default`: **`63/66` (`95.5%`)** open, `14.59` avg open px (lowest `min_interior_cov = 0.046`)
 - `hintslight_af_light`: `62/66` (`93.9%`) open, **`15.21` avg open px** (closest to stock counter openness!)
 
-**Takeaway:** Because FreeType's `hintslight` is **strictly Y-only hinting**, horizontal layout advances and kerning stay bit-exact (`0.000000 px` error vs unhinted) on every font including Arabic shaping — while horizontal stem sharpness jumps by **`+7.0%`** over `hintnone + native TrueType` (`0.6319` vs `0.5905`), counters stay cleaner, and `hintslight_af_light` (`500,250,1000,175,1667,125,2333,0`) avoids the `+14.5%` weight bloat `hintnone_tt_default` adds to `Adwaita Sans` and `JetBrainsMono`.
+**Attribution & Takeaway:**
+- **Most of the horizontal stroke-sharpness improvement comes from slight hinting itself:** `stock_hintnone` (`0.5851`) → `stock_hintslight` (`0.6217`, **`+6.3%`**). Autofitter stem darkening provides a smaller additional sharpness increase (`0.6217 → 0.6297` light / `0.6319` default) while primarily adjusting optical weight and dark-mode luminance balance. *(Note: `horiz_sharpness` is an objective edge-gradient sharpness proxy, not a direct measure of subjective readability.)*
+- Because FreeType's `hintslight` is **strictly Y-only hinting**, horizontal layout advances and kerning remain bit-exact (`0.000000 px` error vs unhinted) on every font including Arabic shaping, counters stay cleaner (`15.21` vs `14.48` avg open px), and `hintslight_af_light` (`500,250,1000,175,1667,125,2333,0`) avoids the `+14.5%` weight bloat `hintnone_tt_default` adds to `Adwaita Sans` and `JetBrainsMono`.
 
 ---
 
 ## 4. Qt 6.12.1 Quick Three-Renderer Investigation (Noctalia / Quickshell)
 
-Tested all three Qt Quick `Text.renderType` modes independently with `QML_DISABLE_DISTANCEFIELD` **unset** (so `Text.QtRendering` exercises genuine GPU SDF rendering, rather than falling back to `NativeRendering`). Raw data: [`results/qt6_quick_modes.csv`](results/qt6_quick_modes.csv).
+Tested all three Qt Quick `Text.renderType` modes independently with `QML_DISABLE_DISTANCEFIELD` **unset** (so `Text.QtRendering` exercises genuine GPU SDF rendering, rather than falling back to `NativeRendering`), using `QQuickRenderControl` into an offscreen `QRhi::OpenGLES2` texture. Raw data: [`results/qt6_quick_modes.csv`](results/qt6_quick_modes.csv).
+
+> **Methodological scope:** `probe_qt6_low_dpi.cpp` renders physical-pixel-sized text (`15, 17, 20 px`, matching `9–12 pt` at `125%`) directly into a `1×` offscreen `QRhi::OpenGLES2` texture. This isolates Qt Quick's three text rasterizers (`NativeRendering`, `DistanceField`, `CurveRendering`) at the target physical ppem, and does **not** exercise Niri's live Wayland `wp_fractional_scale_v1` negotiation or compositor resampling pipeline end-to-end. Live Niri compositor behavior still requires on-hardware visual validation.
 
 ### 4.1 Averages Across All 4 Fonts at `17 px` (`10 pt @ 125%`)
 
@@ -113,7 +117,7 @@ Layout widths (`implicitWidth`) had **`max_width_delta = 0.000 px`** across ever
 1. **Why `DistanceField` looks bad at 142 PPI @ 125%:** Default Qt Quick `DistanceField` has the **worst sharpness** (`BoW_hs = 0.6285`, dropping to `0.5985` at 20 px), the **worst dark-mode thinning** (`WoB/BoW = 0.505` at 15 px, `0.541` at 17 px), ignores FreeType stem darkening and `hintslight`, **AND still emits `16,898` RGB subpixel-fringed pixels even when Fontconfig sets `rgba=none`**! Keeping `QML_DISABLE_DISTANCEFIELD=1` is therefore essential for Noctalia/Quickshell.
 2. **Niri environment propagation trap:** Clearstem writes `~/.config/environment.d/10-clearstem.conf` and calls `systemctl --user set-environment`. On **Niri**, if Noctalia is spawned directly via `spawn-at-startup` before or outside a `systemd --user` session environment, `QML_DISABLE_DISTANCEFIELD=1` and `FREETYPE_PROPERTIES` may never reach Noctalia — leaving it silently stuck on `DistanceField`! Verifying `/proc/$(pidof qs)/environ` (or mirroring the vars in `~/.config/niri/config.kdl`'s `environment { ... }` block) is critical.
 3. **`NativeRendering` + `hintslight_af_light_gray` vs `hintnone_tt_default_gray`:** In Qt6 `NativeRendering`, `hintslight_af_light_gray` increases 17 px horizontal sharpness by **`+8.5%`** (`0.6598 → 0.7162`), improves dark-mode `WoB/BoW` balance (`0.629` vs `0.622`), and avoids heavy BoW bloat (`1320.6` vs `1385.3`, `-4.7%` lighter on black-on-white). `hintslight_af_default_gray` pushes `BoW_hs` to `0.7253` and `WoB/BoW` to `0.642` if a slightly punchier weight is preferred.
-4. **`CurveRendering` is a strong future option for Noctalia:** It delivers `0` chromatic fringing, `WoB/BoW = 0.645`, and the highest dark-mode sharpness (`0.7617`) completely independent of FreeType, though Qt 6 has no global env toggle to force `CurveRendering` system-wide (it must be opted into by QML/Quickshell via `QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering)`).
+4. **`CurveRendering` deserves direct investigation with Noctalia's maintainers:** Unmodified Qt Quick `CurveRendering` achieves competitive black-on-white sharpness (`0.7034`), the highest white-on-black sharpness (`0.7617`), zero chromatic fringing (`0` px), and `WoB/BoW = 0.645` **without any Clearstem FreeType modifications**. Because Qt 6 has no global env var to force `CurveRendering` system-wide, recommending `QQuickWindow::setTextRenderType(QQuickWindow::CurveTextRendering)` (or per-`Text` opt-in) directly to Noctalia/Quickshell maintainers is worth exploring, subject to real-world GPU/memory performance and visual testing on 1080p panels.
 
 ---
 
@@ -138,8 +142,8 @@ Auditing `main` exposed **three concrete bugs** when users pass `--keep-fonts`:
 2. **`scripts/install-arch.sh`** unconditionally `pacman -S`-installed `inter-font`, `adobe-source-serif-fonts`, and `otf-geist-mono-nerd` even with `--keep-fonts`.
 3. **`scripts/setup-desktop.sh`** unconditionally rewrote `~/.config/fontconfig/fonts.conf` `hintslight`/`rgb` entries to `hintnone`/`none` (safe for `hintnone` defaults, but incompatible with any future `hintslight` preset if blindly re-run).
 
-**Fix implemented on `research/low-dpi-preset` (defaults unchanged when `--keep-fonts` is omitted):**
-- Added [`fontconfig/60-clearstem-rendering-only.conf`](../../fontconfig/60-clearstem-rendering-only.conf) (strictly `<match target="font">`, zero `<alias>` or `family` rules).
+**Fix implemented on `research/low-dpi-preset` (defaults unchanged when `--keep-fonts` is omitted; recommended to ship as a standalone installer fix PR independent of the experimental low-DPI preset):**
+- Added [`fontconfig/60-clearstem-rendering-only.conf`](../../fontconfig/60-clearstem-rendering-only.conf) (strictly `<match target="font">`, zero `<alias>`, `family`, or `embeddedbitmap` overrides — preserving bitmap/pixel-font preferences too).
 - Updated [`scripts/setup-desktop.sh`](../../scripts/setup-desktop.sh) to copy `60-clearstem-rendering-only.conf` when `--keep-fonts` is set.
 - Updated [`scripts/install-arch.sh`](../../scripts/install-arch.sh) to skip installing `inter-font`, `adobe-source-serif-fonts`, and `otf-geist-mono-nerd` when `--keep-fonts` is set.
 - Verified with an isolated Fontconfig sandbox ([`src/audit_keep_fonts.py`](src/audit_keep_fonts.py) → [`results/keep_fonts_audit.txt`](results/keep_fonts_audit.txt)):
