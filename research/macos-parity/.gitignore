@@ -1,0 +1,4 @@
+/.build/
+macos_raster_bench
+macos_dilation_sweep
+clearstem_linux_baseline
