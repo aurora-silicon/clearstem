@@ -1,0 +1,25 @@
+# macos=Version 15.8.3 (Build 24H241);font=IBMPlexSans;sha256=b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6;apple_font_smoothing=2
+stack,mode,metric_type,logical_px,scale,device_ppem,measured_val,lines,extra
+coretext,coretext_default,pair_AV,14.0,1.0000,14.000,16.9260,1,
+coretext,coretext_default,pair_To,14.0,1.0000,14.000,14.9380,1,
+coretext,coretext_default,pair_Wa,14.0,1.0000,14.000,19.8100,1,
+coretext,coretext_default,pair_Ty,14.0,1.0000,14.000,14.4340,1,
+coretext,coretext_default,pair_LT,14.0,1.0000,14.000,14.0420,1,
+coretext,coretext_default,pair_Ve,14.0,1.0000,14.000,15.7920,1,
+coretext,coretext_default,pair_Yo,14.0,1.0000,14.000,15.4420,1,
+coretext,coretext_default,pair_P.,14.0,1.0000,14.000,10.8920,1,
+coretext,coretext_default,pair_F,,14.0,1.0000,14.000,10.5140,1,
+coretext,coretext_default,pair_Te,14.0,1.0000,14.000,14.7840,1,
+coretext,coretext_default,pair_Va,14.0,1.0000,14.000,15.5820,1,
+coretext,coretext_default,pair_We,14.0,1.0000,14.000,19.9500,1,
+coretext,coretext_default,paragraph_logical_w,14.0,1.0000,14.000,3768.688,10,wrap420
+coretext,coretext_default,paragraph_logical_w,14.0,1.2500,17.500,3768.688,10,wrap420
+coretext,coretext_default,paragraph_logical_w,14.0,1.3333,18.667,3768.688,10,wrap420
+coretext,coretext_default,paragraph_logical_w,14.0,1.5000,21.000,3768.688,10,wrap420
+coretext,coretext_default,paragraph_logical_w,14.0,1.7500,24.500,3768.688,10,wrap420
+coretext,coretext_default,paragraph_logical_w,14.0,2.0000,28.000,3768.688,10,wrap420
+coregraphics,cg_subpix_off_nosmooth,centroid_phase_err,14.0,1.0000,14.000,0.9375,1,rms=0.5502;swing_pct=0.00;distinct_hashes=1
+coregraphics,cg_subpix_quant_nosmooth,centroid_phase_err,14.0,1.0000,14.000,0.3320,3,rms=0.1887;swing_pct=22.21;distinct_hashes=3
+coregraphics,cg_subpix_noquant_nosmooth,centroid_phase_err,14.0,1.0000,14.000,0.0434,16,rms=0.0261;swing_pct=27.02;distinct_hashes=16
+coregraphics,cg_subpix_quant_smooth,centroid_phase_err,14.0,1.0000,14.000,0.3601,3,rms=0.1980;swing_pct=12.11;distinct_hashes=3
+coregraphics,cg_subpix_noquant_smooth,centroid_phase_err,14.0,1.0000,14.000,0.0608,16,rms=0.0362;swing_pct=12.56;distinct_hashes=16
