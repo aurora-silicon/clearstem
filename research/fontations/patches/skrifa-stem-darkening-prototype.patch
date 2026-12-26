@@ -1,0 +1,702 @@
+diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/darken.rs skrifa-patched/src/outline/darken.rs
+--- skrifa-orig/src/outline/darken.rs	1969-12-31 19:00:00.000000000 -0500
++++ skrifa-patched/src/outline/darken.rs	2026-12-26 10:31:27.120683161 -0500
+@@ -0,0 +1,605 @@
++//! Optional size-, weight-, and geometry-adaptive stem darkening for unhinted outlines.
++//!
++//! Disabled by default (`DrawSettings::stem_darkening == None` has zero overhead).
++//! When enabled via [`DrawSettings::with_stem_darkening`], applies outward contour
++//! normal-offset emboldening matching Clearstem / Adobe CFF darkening semantics:
++//! - Respects tricky fonts (`read_fonts::tables::glyf::is_hint_reliant`) — never bypasses
++//!   or alters tricky-font hinting.
++//! - Skips color (`COLR`) and color-bitmap (`CBDT`/`sbix`) glyphs.
++//! - Resolves variable `wght` coordinates (including `avar` segment-map inversion) and
++//!   falls back to `OS/2 usWeightClass`.
++//! - Preserves linear advance widths while adjusting left side bearing for darkened bounds.
++//! - Optionally enables a negative-space + heavy-weight safeguard to preserve small counters
++//!   on Bold/Black faces (`weight >= 700`).
++
++use crate::alloc::vec::Vec;
++use crate::bitmap::BitmapStrikes;
++use crate::color::ColorGlyphCollection;
++use crate::instance::NormalizedCoord;
++use crate::outline::OutlinePen;
++use read_fonts::{
++    types::{GlyphId, Tag},
++    FontRef, TableProvider,
++};
++
++#[cfg(feature = "libm")]
++#[allow(unused_imports)]
++use core_maths::CoreFloat;
++
++/// Configuration for optional size-, weight-, and contour-adaptive stem darkening
++/// on unhinted outline draws.
++///
++/// Uses the Adobe / FreeType 4-point piecewise-linear darkening parameter curve
++/// `[x1, y1, x2, y2, x3, y3, x4, y4]`, where each `x_i` is a scaled stem width in
++/// 1/1000ths of a pixel (`0 <= x1 <= x2 <= x3 <= x4`) and each `y_i` is a darkening
++/// amount in 1/1000ths of a pixel (`0..=500`).
++#[derive(Copy, Clone, PartialEq, Eq, Debug)]
++pub struct StemDarkening {
++    /// Piecewise-linear curve `[x1, y1, x2, y2, x3, y3, x4, y4]`.
++    pub params: [i32; 8],
++    /// When true, applies smooth heavy-weight (`weight > 600`) and inner-counter
++    /// negative-space clamping so small counters on Bold/Black faces do not collapse.
++    pub counter_safeguard: bool,
++}
++
++impl StemDarkening {
++    /// Default Clearstem darkening curve (`500,325, 1000,250, 1667,200, 2333,0`)
++    /// with the negative-space counter safeguard enabled.
++    pub const DEFAULT: Self = Self {
++        params: [500, 325, 1000, 250, 1667, 200, 2333, 0],
++        counter_safeguard: true,
++    };
++
++    /// Validates a custom 8-element darkening curve using the same monotonicity
++    /// and range checks as FreeType's `ttdriver.c` / `afmodule.c`.
++    pub const fn new(params: [i32; 8]) -> Option<Self> {
++        let [x1, y1, x2, y2, x3, y3, x4, y4] = params;
++        if x1 < 0 || x2 < 0 || x3 < 0 || x4 < 0 {
++            return None;
++        }
++        if y1 < 0 || y2 < 0 || y3 < 0 || y4 < 0 {
++            return None;
++        }
++        if x1 > x2 || x2 > x3 || x3 > x4 {
++            return None;
++        }
++        if y1 > 500 || y2 > 500 || y3 > 500 || y4 > 500 {
++            return None;
++        }
++        Some(Self {
++            params,
++            counter_safeguard: true,
++        })
++    }
++
++    /// Builder method to enable or disable the negative-space / heavy-weight
++    /// counter preservation safeguard.
++    pub const fn with_counter_safeguard(mut self, enabled: bool) -> Self {
++        self.counter_safeguard = enabled;
++        self
++    }
++}
++
++impl Default for StemDarkening {
++    fn default() -> Self {
++        Self::DEFAULT
++    }
++}
++
++/// Returns true if stem darkening must be bypassed for this font/glyph:
++/// - Tricky fonts (`is_hint_reliant`) require unmodified TrueType interpreter execution.
++/// - Color glyphs (`COLR` v0/v1) and color bitmap glyphs (`CBDT`/`sbix`) must not be darkened.
++pub(crate) fn should_skip_darkening(font: &FontRef<'_>, glyph_id: GlyphId) -> bool {
++    if read_fonts::tables::glyf::is_hint_reliant(font) {
++        return true;
++    }
++    if ColorGlyphCollection::new(font).get(glyph_id).is_some() {
++        return true;
++    }
++    let strikes = BitmapStrikes::new(font);
++    if !strikes.is_empty() && strikes.format().is_some() {
++        // Skip only if the glyph actually has a color/bitmap strike and no monochrome intent
++        if font.cbdt().is_ok() || font.sbix().is_ok() {
++            return true;
++        }
++    }
++    false
++}
++
++/// Invert a monotonic piecewise-linear `avar` segment map (`to_coordinate -> from_coordinate`).
++fn invert_avar_coord(font: &FontRef<'_>, axis_idx: usize, norm: f32) -> f32 {
++    let Ok(avar) = font.avar() else {
++        return norm;
++    };
++    let Some(Ok(seg)) = avar.axis_segment_maps().iter().nth(axis_idx) else {
++        return norm;
++    };
++    let maps = seg.axis_value_maps();
++    if maps.len() < 2 {
++        return norm;
++    }
++    for pair in maps.windows(2) {
++        let to0 = pair[0].to_coordinate().to_f32();
++        let to1 = pair[1].to_coordinate().to_f32();
++        if norm >= to0 && norm <= to1 {
++            let from0 = pair[0].from_coordinate().to_f32();
++            let from1 = pair[1].from_coordinate().to_f32();
++            let span = to1 - to0;
++            if span.abs() < 1e-6 {
++                return from0;
++            }
++            let t = (norm - to0) / span;
++            return from0 + t * (from1 - from0);
++        }
++    }
++    norm
++}
++
++/// Resolve effective typographic weight (`100.0..=900.0`) from `fvar` (+ `avar` inversion)
++/// and `coords`, falling back to `OS/2 usWeightClass`, then `400.0`.
++pub(crate) fn resolve_weight(font: &FontRef<'_>, coords: &[NormalizedCoord]) -> f32 {
++    let wght_tag = Tag::new(b"wght");
++    if let Ok(fvar) = font.fvar() {
++        if let Ok(axes) = fvar.axes() {
++            for (idx, axis) in axes.iter().enumerate() {
++                if axis.axis_tag() == wght_tag {
++                    let def = axis.default_value().to_f32();
++                    if let Some(&coord) = coords.get(idx) {
++                        let mapped = invert_avar_coord(font, idx, coord.to_f32());
++                        let val = if mapped < 0.0 {
++                            def + mapped * (def - axis.min_value().to_f32())
++                        } else {
++                            def + mapped * (axis.max_value().to_f32() - def)
++                        };
++                        return val.clamp(100.0, 900.0);
++                    }
++                    return def.clamp(100.0, 900.0);
++                }
++            }
++        }
++    }
++
++    if let Ok(os2) = font.os2() {
++        let w = f32::from(os2.us_weight_class());
++        if w > 0.0 {
++            return w.clamp(100.0, 900.0);
++        }
++    }
++
++    400.0
++}
++
++fn estimate_stem_per_1000(weight_class: f32) -> f32 {
++    let w = weight_class.clamp(100.0, 900.0);
++    if w <= 400.0 {
++        48.0 + (w - 100.0) * 27.0 / 300.0
++    } else if w <= 700.0 {
++        75.0 + (w - 400.0) * 26.0 / 300.0
++    } else {
++        101.0 + (w - 700.0) * 17.0 / 200.0
++    }
++}
++
++fn compute_darkening_xy(
++    cfg: &StemDarkening,
++    ppem: f32,
++    weight_class: f32,
++    n_contours: usize,
++) -> (f32, f32) {
++    if !ppem.is_finite() || ppem < 4.0 {
++        return (0.0, 0.0);
++    }
++
++    let [x1, y1, x2, y2, x3, y3, x4, y4] = cfg.params.map(|v| v as f32);
++    let scaled_stem = estimate_stem_per_1000(weight_class) * ppem;
++
++    let y_mpx = if scaled_stem < x1 {
++        y1
++    } else if scaled_stem < x2 {
++        y1 + (y2 - y1) * (scaled_stem - x1) / (x2 - x1).max(1.0)
++    } else if scaled_stem < x3 {
++        y2 + (y3 - y2) * (scaled_stem - x2) / (x3 - x2).max(1.0)
++    } else if scaled_stem < x4 {
++        y3 + (y4 - y3) * (scaled_stem - x3) / (x4 - x3).max(1.0)
++    } else {
++        y4
++    };
++
++    if y_mpx <= 0.0 {
++        return (0.0, 0.0);
++    }
++
++    let mut sx = (y_mpx / 1000.0).min(1.0);
++    if n_contours > 6 {
++        sx *= 6.0 / n_contours as f32;
++    }
++    if cfg.counter_safeguard && weight_class > 600.0 {
++        let t = ((weight_class - 600.0) / 300.0).clamp(0.0, 1.0);
++        sx *= 1.0 - 0.65 * t;
++    }
++    (sx, sx * (2.0 / 3.0))
++}
++
++#[derive(Copy, Clone)]
++enum Cmd {
++    MoveTo(f32, f32),
++    LineTo(f32, f32),
++    QuadTo(f32, f32, f32, f32),
++    CurveTo(f32, f32, f32, f32, f32, f32),
++    Close,
++}
++
++fn signed_area(pts: &[(f32, f32)]) -> f32 {
++    if pts.len() < 3 {
++        return 0.0;
++    }
++    let mut area2 = 0.0f32;
++    for i in 0..pts.len() {
++        let (x0, y0) = pts[i];
++        let (x1, y1) = pts[(i + 1) % pts.len()];
++        area2 += x0 * y1 - x1 * y0;
++    }
++    0.5 * area2
++}
++
++#[inline]
++fn normalize(dx: f32, dy: f32) -> Option<(f32, f32)> {
++    let len = dx.hypot(dy);
++    if len > 1e-6 {
++        Some((dx / len, dy / len))
++    } else {
++        None
++    }
++}
++
++/// Internal `OutlinePen` wrapper that collects scaled unhinted contours, applies
++/// winding-agnostic clamped-miter stem darkening, and replays them into `inner`.
++pub(crate) struct DarkeningPen<'a, P: OutlinePen> {
++    inner: &'a mut P,
++    cfg: StemDarkening,
++    ppem: f32,
++    weight_class: f32,
++    contours: Vec<Vec<Cmd>>,
++    current: Vec<Cmd>,
++}
++
++impl<'a, P: OutlinePen> DarkeningPen<'a, P> {
++    pub(crate) fn new(
++        inner: &'a mut P,
++        cfg: StemDarkening,
++        ppem: f32,
++        weight_class: f32,
++    ) -> Self {
++        Self {
++            inner,
++            cfg,
++            ppem,
++            weight_class,
++            contours: Vec::new(),
++            current: Vec::new(),
++        }
++    }
++
++    /// Replays the darkened outline into the inner pen and returns the darkened
++    /// horizontal minimum (`min_x`, suitable for updating `AdjustedMetrics::lsb`).
++    pub(crate) fn finish(mut self) -> Option<f32> {
++        if !self.current.is_empty() {
++            self.contours.push(core::mem::take(&mut self.current));
++        }
++        if self.contours.is_empty() {
++            return None;
++        }
++
++        let (mut sx, mut sy) =
++            compute_darkening_xy(&self.cfg, self.ppem, self.weight_class, self.contours.len());
++
++        // Flatten contour points once to detect global winding and inner counters.
++        let mut total_area = 0.0f32;
++        let mut flat: Vec<Vec<(f32, f32)>> = Vec::with_capacity(self.contours.len());
++        let mut contour_boxes: Vec<(f32, f32, f32)> = Vec::with_capacity(self.contours.len());
++
++        for c in &self.contours {
++            let mut pts = Vec::new();
++            let mut min_x = f32::INFINITY;
++            let mut max_x = f32::NEG_INFINITY;
++            let mut min_y = f32::INFINITY;
++            let mut max_y = f32::NEG_INFINITY;
++            let mut push = |x: f32, y: f32| {
++                pts.push((x, y));
++                if x < min_x { min_x = x; }
++                if x > max_x { max_x = x; }
++                if y < min_y { min_y = y; }
++                if y > max_y { max_y = y; }
++            };
++            for &cmd in c {
++                match cmd {
++                    Cmd::MoveTo(x, y) | Cmd::LineTo(x, y) => push(x, y),
++                    Cmd::QuadTo(cx, cy, x, y) => {
++                        push(cx, cy);
++                        push(x, y);
++                    }
++                    Cmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                        push(c1x, c1y);
++                        push(c2x, c2y);
++                        push(x, y);
++                    }
++                    Cmd::Close => {}
++                }
++            }
++            let area = signed_area(&pts);
++            total_area += area;
++            contour_boxes.push((area, (max_x - min_x).max(0.0), (max_y - min_y).max(0.0)));
++            flat.push(pts);
++        }
++
++        if self.cfg.counter_safeguard && total_area.abs() > 1e-5 && (sx > 1e-4 || sy > 1e-4) {
++            let mut min_cw = f32::INFINITY;
++            let mut min_ch = f32::INFINITY;
++            let mut has_counter = false;
++            for &(area, cw, ch) in &contour_boxes {
++                if area * total_area < -1e-4 && cw > 0.1 && ch > 0.1 {
++                    has_counter = true;
++                    if cw < min_cw { min_cw = cw; }
++                    if ch < min_ch { min_ch = ch; }
++                }
++            }
++            if has_counter {
++                let min_dim = min_cw.min(min_ch);
++                let ramp = ((min_dim - 1.0) / 2.0).clamp(0.0, 1.0);
++                sx = sx.min(0.15 * min_cw * ramp);
++                sy = sy.min(0.15 * min_ch * ramp);
++            }
++        }
++
++        let no_op = (sx <= 1e-4 && sy <= 1e-4) || total_area.abs() < 1e-5;
++        let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
++        let hx = 0.5 * sx;
++        let hy = 0.5 * sy;
++
++        let mut out_min_x = f32::INFINITY;
++        let mut emitted_any = false;
++
++        for (ci, cmds) in self.contours.iter().enumerate() {
++            let pts = &flat[ci];
++            let n = pts.len();
++            if no_op || n < 2 {
++                for &cmd in cmds {
++                    match cmd {
++                        Cmd::MoveTo(x, y) => {
++                            if x < out_min_x { out_min_x = x; }
++                            emitted_any = true;
++                            self.inner.move_to(x, y);
++                        }
++                        Cmd::LineTo(x, y) => {
++                            if x < out_min_x { out_min_x = x; }
++                            self.inner.line_to(x, y);
++                        }
++                        Cmd::QuadTo(cx, cy, x, y) => {
++                            if cx < out_min_x { out_min_x = cx; }
++                            if x < out_min_x { out_min_x = x; }
++                            self.inner.quad_to(cx, cy, x, y);
++                        }
++                        Cmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                            if c1x < out_min_x { out_min_x = c1x; }
++                            if c2x < out_min_x { out_min_x = c2x; }
++                            if x < out_min_x { out_min_x = x; }
++                            self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
++                        }
++                        Cmd::Close => self.inner.close(),
++                    }
++                }
++                continue;
++            }
++
++            let mut shifted = Vec::with_capacity(n);
++            for i in 0..n {
++                let cur = pts[i];
++                let mut prev = cur;
++                for step in 1..n {
++                    let p = pts[(i + n - step) % n];
++                    if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                        prev = p;
++                        break;
++                    }
++                }
++                let mut next = cur;
++                for step in 1..n {
++                    let p = pts[(i + step) % n];
++                    if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                        next = p;
++                        break;
++                    }
++                }
++
++                let in_dir = normalize(cur.0 - prev.0, cur.1 - prev.1);
++                let out_dir = normalize(next.0 - cur.0, next.1 - cur.1);
++                let (ox, oy) = match (in_dir, out_dir) {
++                    (Some((ix, iy)), Some((ox_d, oy_d))) => {
++                        let n1 = (sign * iy, -sign * ix);
++                        let n2 = (sign * oy_d, -sign * ox_d);
++                        let bx = n1.0 + n2.0;
++                        let by = n1.1 + n2.1;
++                        let blen = bx.hypot(by);
++                        if blen > 1e-4 {
++                            let ux = bx / blen;
++                            let uy = by / blen;
++                            let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
++                            let miter = 1.0 / cos_half;
++                            (ux * miter * hx, uy * miter * hy)
++                        } else {
++                            (n1.0 * hx, n1.1 * hy)
++                        }
++                    }
++                    (Some((ix, iy)), None) => (sign * iy * hx, -sign * ix * hy),
++                    (None, Some((ox_d, oy_d))) => (sign * oy_d * hx, -sign * ox_d * hy),
++                    (None, None) => (0.0, 0.0),
++                };
++                let sx_p = cur.0 + ox;
++                let sy_p = cur.1 + oy;
++                if sx_p < out_min_x {
++                    out_min_x = sx_p;
++                }
++                shifted.push((sx_p, sy_p));
++            }
++
++            emitted_any = true;
++            let mut idx = 0usize;
++            for &cmd in cmds {
++                match cmd {
++                    Cmd::MoveTo(_, _) => {
++                        let (x, y) = shifted[idx];
++                        idx += 1;
++                        self.inner.move_to(x, y);
++                    }
++                    Cmd::LineTo(_, _) => {
++                        let (x, y) = shifted[idx];
++                        idx += 1;
++                        self.inner.line_to(x, y);
++                    }
++                    Cmd::QuadTo(_, _, _, _) => {
++                        let (cx, cy) = shifted[idx];
++                        let (x, y) = shifted[idx + 1];
++                        idx += 2;
++                        self.inner.quad_to(cx, cy, x, y);
++                    }
++                    Cmd::CurveTo(_, _, _, _, _, _) => {
++                        let (c1x, c1y) = shifted[idx];
++                        let (c2x, c2y) = shifted[idx + 1];
++                        let (x, y) = shifted[idx + 2];
++                        idx += 3;
++                        self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
++                    }
++                    Cmd::Close => self.inner.close(),
++                }
++            }
++        }
++
++        emitted_any.then_some(out_min_x)
++    }
++}
++
++impl<P: OutlinePen> OutlinePen for DarkeningPen<'_, P> {
++    fn move_to(&mut self, x: f32, y: f32) {
++        if !self.current.is_empty() {
++            self.contours.push(core::mem::take(&mut self.current));
++        }
++        self.current.push(Cmd::MoveTo(x, y));
++    }
++
++    fn line_to(&mut self, x: f32, y: f32) {
++        self.current.push(Cmd::LineTo(x, y));
++    }
++
++    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
++        self.current.push(Cmd::QuadTo(cx0, cy0, x, y));
++    }
++
++    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
++        self.current
++            .push(Cmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
++    }
++
++    fn close(&mut self) {
++        self.current.push(Cmd::Close);
++        if !self.current.is_empty() {
++            self.contours.push(core::mem::take(&mut self.current));
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::instance::{LocationRef, Size};
++    use crate::outline::{DrawSettings, OutlinePen};
++    use crate::MetadataProvider;
++
++    #[derive(Default)]
++    struct BoundsPen {
++        min_x: f32,
++        max_x: f32,
++        min_y: f32,
++        max_y: f32,
++        count: usize,
++    }
++
++    impl BoundsPen {
++        fn push(&mut self, x: f32, y: f32) {
++            if self.count == 0 {
++                self.min_x = x;
++                self.max_x = x;
++                self.min_y = y;
++                self.max_y = y;
++            } else {
++                self.min_x = self.min_x.min(x);
++                self.max_x = self.max_x.max(x);
++                self.min_y = self.min_y.min(y);
++                self.max_y = self.max_y.max(y);
++            }
++            self.count += 1;
++        }
++    }
++
++    impl OutlinePen for BoundsPen {
++        fn move_to(&mut self, x: f32, y: f32) { self.push(x, y); }
++        fn line_to(&mut self, x: f32, y: f32) { self.push(x, y); }
++        fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
++            self.push(cx, cy);
++            self.push(x, y);
++        }
++        fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
++            self.push(c1x, c1y);
++            self.push(c2x, c2y);
++            self.push(x, y);
++        }
++        fn close(&mut self) {}
++    }
++
++    #[test]
++    fn disabled_by_default_and_preserves_linear_advance() {
++        let font = FontRef::new(font_test_data::VAZIRMATN_VAR).unwrap();
++        let outlines = font.outline_glyphs();
++        let gid = GlyphId::from(3u32);
++        let glyph = outlines.get(gid).unwrap();
++
++        let mut base = BoundsPen::default();
++        let m_base = glyph
++            .draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut base)
++            .unwrap();
++
++        let mut dark = BoundsPen::default();
++        let m_dark = glyph
++            .draw(
++                DrawSettings::unhinted(Size::new(14.0), LocationRef::default())
++                    .with_stem_darkening(Some(StemDarkening::DEFAULT)),
++                &mut dark,
++            )
++            .unwrap();
++
++        assert_eq!(m_base.advance_width, m_dark.advance_width);
++        assert!(dark.min_x < base.min_x, "darkened min_x should expand left");
++        assert!(dark.max_x > base.max_x, "darkened max_x should expand right");
++        assert!(m_dark.lsb.unwrap() <= m_base.lsb.unwrap());
++    }
++
++    #[test]
++    fn skips_colr_glyphs() {
++        let font = FontRef::new(font_test_data::COLRV0V1_VARIABLE).unwrap();
++        let color_glyphs = font.color_glyphs();
++        let colr_gid = (0..font.maxp().unwrap().num_glyphs())
++            .map(GlyphId::from)
++            .find(|&gid| color_glyphs.get(gid).is_some())
++            .expect("test font has COLR glyph");
++        assert!(should_skip_darkening(&font, colr_gid));
++    }
++
++    #[test]
++    fn validates_params_and_tapers_heavy_weights() {
++        assert!(StemDarkening::new(StemDarkening::DEFAULT.params).is_some());
++        assert!(StemDarkening::new([1000, 300, 500, 200, 1500, 100, 2000, 0]).is_none());
++
++        let (sx_reg, _) = compute_darkening_xy(&StemDarkening::DEFAULT, 14.0, 400.0, 2);
++        let (sx_blk, _) = compute_darkening_xy(&StemDarkening::DEFAULT, 14.0, 900.0, 2);
++        assert!(sx_reg > sx_blk * 2.0, "heavy weight safeguard should strongly attenuate 900-weight");
++    }
++}
+diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/mod.rs skrifa-patched/src/outline/mod.rs
+--- skrifa-orig/src/outline/mod.rs	2006-07-23 21:21:28.000000000 -0400
++++ skrifa-patched/src/outline/mod.rs	2026-12-26 10:31:50.062085027 -0500
+@@ -80,6 +80,7 @@
+ 
+ pub mod autohint;
+ pub(crate) mod cff;
++mod darken;
+ pub(crate) mod glyf;
+ mod hint;
+ mod metrics;
+@@ -93,6 +94,7 @@
+ pub mod pen;
+ 
+ pub use autohint::GlyphStyles;
++pub use darken::StemDarkening;
+ pub use hint::{
+     Engine, HintingInstance, HintingMode, HintingOptions, LcdLayout, SmoothMode, Target,
+ };
+@@ -196,6 +198,7 @@
+     instance: DrawInstance<'a>,
+     memory: Option<&'a mut [u8]>,
+     path_style: PathStyle,
++    stem_darkening: Option<StemDarkening>,
+ }
+ 
+ impl<'a> DrawSettings<'a> {
+@@ -206,6 +209,7 @@
+             instance: DrawInstance::Unhinted(size, location.into()),
+             memory: None,
+             path_style: PathStyle::default(),
++            stem_darkening: None,
+         }
+     }
+ 
+@@ -226,6 +230,7 @@
+             },
+             memory: None,
+             path_style: PathStyle::default(),
++            stem_darkening: None,
+         }
+     }
+ 
+@@ -248,6 +253,16 @@
+         self.path_style = path_style;
+         self
+     }
++
++    /// Builder method to enable optional size-, weight-, and contour-adaptive
++    /// stem darkening on unhinted draws.
++    ///
++    /// Disabled (`None`) by default with zero overhead. Ignored for unscaled
++    /// draws, hinted draws, tricky (hint-reliant) fonts, and color/bitmap glyphs.
++    pub fn with_stem_darkening(mut self, stem_darkening: Option<StemDarkening>) -> Self {
++        self.stem_darkening = stem_darkening;
++        self
++    }
+ }
+ 
+ enum DrawInstance<'a> {
+@@ -382,10 +397,28 @@
+         pen: &mut ErasedPen<'_>,
+     ) -> Result<AdjustedMetrics, DrawError> {
+         match (settings.instance, settings.path_style) {
+-            (DrawInstance::Unhinted(size, location), PathStyle::FreeType) => {
+-                self.draw_unhinted(size, location, settings.memory, settings.path_style, pen)
+-            }
+-            (DrawInstance::Unhinted(size, location), PathStyle::HarfBuzz) => {
++            (DrawInstance::Unhinted(size, location), PathStyle::FreeType)
++            | (DrawInstance::Unhinted(size, location), PathStyle::HarfBuzz) => {
++                if let (Some(cfg), Some(ppem)) = (settings.stem_darkening, size.ppem()) {
++                    if !darken::should_skip_darkening(self.font(), self.glyph_id()) {
++                        let weight =
++                            darken::resolve_weight(self.font(), location.effective_coords());
++                        let mut dark_pen = darken::DarkeningPen::new(pen, cfg, ppem, weight);
++                        let mut metrics = self.draw_unhinted(
++                            size,
++                            location,
++                            settings.memory,
++                            settings.path_style,
++                            &mut dark_pen,
++                        )?;
++                        if let Some(min_x) = dark_pen.finish() {
++                            if let Some(lsb) = metrics.lsb.as_mut() {
++                                *lsb = (*lsb).min(min_x);
++                            }
++                        }
++                        return Ok(metrics);
++                    }
++                }
+                 self.draw_unhinted(size, location, settings.memory, settings.path_style, pen)
+             }
+             (

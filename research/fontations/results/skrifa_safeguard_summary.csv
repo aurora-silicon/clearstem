@@ -1,0 +1,139 @@
+id,label,category,script,driver,has_bytecode,weight,n_shaped_glyphs,mode,mean_norm_ink,norm_ink_cv_pct,max_step_pct,worst_step_ppem,cliff_count_10pct,glyph_max_step_pct,glyph_worst_ppem,glyph_cliff_count_10pct,counters_preserved_10_pct,counters_preserved_12_pct,counters_preserved_14_pct,counter_area_ratio_12,adv_drift_max_pct,cbox_clip_count,subpixel_energy_cv_pct,subpixel_energy_swing_pct,us_per_glyph
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem,0.149167,10.268,4.232,8,0,4.542,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.509,3.627,2.151
+ibm_plex_sans_reg,"IBM Plex Sans Regular (1.3.6)",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.147428,8.208,1.744,10,0,4.542,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.509,3.627,2.418
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,10,skrifa_clearstem,0.117905,12.945,4.776,9,0,5.877,9,0,100.0,100.0,100.0,1.0000,0.138,0,5.040,11.294,2.283
+ibm_plex_var_300,"IBM Plex Sans Var (wght=300)",variable-wght,latin,TrueType,1,300,10,skrifa_clearstem_safe,0.116675,10.946,3.304,13,0,7.176,8,0,100.0,100.0,100.0,1.0000,0.138,0,5.040,11.294,2.494
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,10,skrifa_clearstem,0.149240,10.432,3.810,8,0,4.490,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.482,3.629,2.103
+ibm_plex_var_400,"IBM Plex Sans Var (wght=400)",variable-wght,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.147499,8.409,1.663,14,0,6.499,8,0,100.0,100.0,100.0,1.0735,0.132,0,1.482,3.629,2.309
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,10,skrifa_clearstem,0.184185,8.444,3.156,8,0,3.951,8,0,100.0,100.0,100.0,0.8608,0.131,0,1.767,4.581,2.272
+ibm_plex_var_500,"IBM Plex Sans Var (wght=500)",variable-wght,latin,TrueType,1,500,10,skrifa_clearstem_safe,0.181956,6.479,1.439,21,0,3.951,8,0,100.0,100.0,100.0,0.8734,0.131,0,1.755,4.546,2.470
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,10,skrifa_clearstem,0.228848,6.516,2.625,8,0,3.590,8,0,100.0,100.0,100.0,0.8750,0.137,0,0.926,2.340,2.272
+ibm_plex_var_700,"IBM Plex Sans Var (wght=700)",variable-wght,latin,TrueType,1,700,10,skrifa_clearstem_safe,0.223850,3.646,1.057,18,0,4.306,8,0,100.0,100.0,100.0,0.9583,0.137,0,1.130,2.789,2.470
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,10,skrifa_clearstem,0.109026,15.488,5.840,9,0,7.724,9,0,100.0,100.0,100.0,1.0000,0.124,0,6.830,15.004,2.462
+inter_var_200,"Inter Variable TTF (wght=200)",variable-wght,latin,TrueType,0,200,10,skrifa_clearstem_safe,0.108963,15.351,5.715,9,0,7.724,9,0,100.0,100.0,100.0,1.0000,0.124,0,6.830,15.004,2.628
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,10,skrifa_clearstem,0.143317,11.875,5.296,8,0,6.616,8,0,100.0,100.0,100.0,1.2581,0.124,0,3.563,8.246,2.443
+inter_var_300,"Inter Variable TTF (wght=300)",variable-wght,latin,TrueType,0,300,10,skrifa_clearstem_safe,0.143182,11.655,4.545,8,0,6.616,8,0,100.0,100.0,100.0,1.2581,0.124,0,3.563,8.246,2.646
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,10,skrifa_clearstem,0.175625,9.789,3.823,8,0,5.343,10,0,100.0,100.0,100.0,0.9208,0.127,0,1.083,2.654,2.261
+inter_var_400,"Inter Variable TTF (wght=400)",variable-wght,latin,TrueType,0,400,10,skrifa_clearstem_safe,0.175366,9.475,3.224,9,0,5.343,10,0,100.0,100.0,100.0,0.9208,0.127,0,1.083,2.654,2.467
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,10,skrifa_clearstem,0.200057,8.599,3.565,8,0,4.866,8,0,100.0,100.0,100.0,0.8966,0.120,0,2.085,5.097,2.451
+inter_var_500,"Inter Variable TTF (wght=500)",variable-wght,latin,TrueType,0,500,10,skrifa_clearstem_safe,0.199702,8.233,2.660,9,0,4.866,8,0,100.0,100.0,100.0,0.8966,0.120,0,2.085,5.097,2.655
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,10,skrifa_clearstem,0.223822,7.573,3.315,8,0,4.925,8,0,100.0,100.0,100.0,0.8400,0.136,0,2.299,5.711,2.456
+inter_var_600,"Inter Variable TTF (wght=600)",variable-wght,latin,TrueType,0,600,10,skrifa_clearstem_safe,0.223333,7.138,2.237,8,0,4.925,8,0,100.0,100.0,100.0,0.8400,0.136,0,2.299,5.711,2.672
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,10,skrifa_clearstem,0.246920,6.766,3.024,8,0,4.564,8,0,100.0,100.0,100.0,0.8667,0.127,0,1.236,3.042,2.465
+inter_var_700,"Inter Variable TTF (wght=700)",variable-wght,latin,TrueType,0,700,10,skrifa_clearstem_safe,0.244221,5.429,1.510,8,0,4.078,8,0,100.0,100.0,100.0,0.8833,0.127,0,1.341,3.267,2.656
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,10,skrifa_clearstem,0.274142,5.879,2.657,8,0,3.537,8,0,90.9,100.0,100.0,0.8667,0.116,0,0.993,2.429,2.432
+inter_var_800,"Inter Variable TTF (wght=800)",variable-wght,latin,TrueType,0,800,10,skrifa_clearstem_safe,0.268737,3.434,1.174,8,0,3.059,8,0,100.0,100.0,100.0,0.9111,0.116,0,0.986,2.383,2.644
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,10,skrifa_clearstem,0.143317,11.875,5.296,8,0,6.616,8,0,100.0,100.0,100.0,1.2581,0.124,0,3.563,8.246,2.444
+adwaita_var_300,"Adwaita Sans Var (wght=300)",variable-wght,latin,TrueType,0,300,10,skrifa_clearstem_safe,0.143182,11.655,4.545,8,0,6.616,8,0,100.0,100.0,100.0,1.2581,0.124,0,3.563,8.246,2.635
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,10,skrifa_clearstem,0.175625,9.789,3.823,8,0,5.343,10,0,100.0,100.0,100.0,0.9208,0.127,0,1.083,2.654,2.252
+adwaita_var_400,"Adwaita Sans Var (wght=400)",variable-wght,latin,TrueType,0,400,10,skrifa_clearstem_safe,0.175366,9.475,3.224,9,0,5.343,10,0,100.0,100.0,100.0,0.9208,0.127,0,1.083,2.654,2.461
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,10,skrifa_clearstem,0.223822,7.573,3.315,8,0,4.925,8,0,100.0,100.0,100.0,0.8400,0.136,0,2.299,5.711,2.448
+adwaita_var_600,"Adwaita Sans Var (wght=600)",variable-wght,latin,TrueType,0,600,10,skrifa_clearstem_safe,0.223333,7.138,2.237,8,0,4.925,8,0,100.0,100.0,100.0,0.8400,0.136,0,2.299,5.711,2.655
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,10,skrifa_clearstem,0.246920,6.766,3.024,8,0,4.564,8,0,100.0,100.0,100.0,0.8667,0.127,0,1.236,3.042,2.464
+adwaita_var_700,"Adwaita Sans Var (wght=700)",variable-wght,latin,TrueType,0,700,10,skrifa_clearstem_safe,0.244221,5.429,1.510,8,0,4.078,8,0,100.0,100.0,100.0,0.8833,0.127,0,1.341,3.267,2.652
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,10,skrifa_clearstem,0.153753,10.092,4.193,8,0,4.920,8,0,100.0,100.0,100.0,0.9315,0.094,0,1.705,4.418,3.038
+adwaita_mono_reg,"Adwaita Mono Regular",latin-mono,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.152615,8.697,2.197,10,0,4.920,8,0,100.0,100.0,100.0,0.9315,0.094,0,1.705,4.418,3.319
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,10,skrifa_clearstem,0.191285,7.839,3.534,8,0,4.151,8,0,100.0,100.0,100.0,0.8615,0.094,0,1.388,3.621,2.826
+adwaita_mono_bold,"Adwaita Mono Bold",latin-mono,latin,TrueType,1,700,10,skrifa_clearstem_safe,0.187250,5.098,1.450,17,0,3.351,8,0,100.0,100.0,100.0,0.9077,0.094,0,1.314,3.414,3.083
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,10,skrifa_clearstem,0.105954,14.855,6.228,8,0,8.685,10,0,100.0,100.0,100.0,1.0000,0.160,0,5.410,12.846,2.949
+source_serif_light,"Source Serif 4 Light (CFF)",latin-serif-cff,latin,CFF,0,300,10,skrifa_clearstem_safe,0.105067,13.185,3.379,11,0,10.042,9,1,100.0,100.0,100.0,1.0000,0.160,0,5.410,12.846,3.145
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem,0.150362,10.430,4.106,8,0,5.802,10,0,100.0,100.0,100.0,0.8302,0.152,0,1.231,3.062,2.924
+source_serif_reg,"Source Serif 4 Regular (CFF)",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem_safe,0.148856,8.635,1.764,13,0,6.633,9,0,100.0,100.0,100.0,0.8302,0.152,0,1.231,3.062,3.157
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,10,skrifa_clearstem,0.215632,7.011,2.945,8,0,3.964,8,0,100.0,100.0,100.0,0.8085,0.138,0,0.817,2.057,2.909
+source_serif_bold,"Source Serif 4 Bold (CFF)",latin-serif-cff,latin,CFF,0,700,10,skrifa_clearstem_safe,0.210903,4.145,1.269,17,0,4.298,9,0,100.0,100.0,100.0,0.9149,0.138,0,0.942,2.346,3.129
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,10,skrifa_clearstem,0.154101,12.241,6.113,8,0,8.740,8,0,100.0,100.0,100.0,0.8627,0.152,0,1.331,3.371,5.139
+source_serif_var_400,"Source Serif 4 Var (CFF wght=400)",variable-wght,latin,CFF,0,400,10,skrifa_clearstem_safe,0.153627,11.624,5.089,8,0,8.740,8,0,100.0,100.0,100.0,0.8627,0.152,0,1.331,3.371,5.543
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,10,skrifa_clearstem,0.135675,10.917,4.771,8,0,6.213,9,0,100.0,100.0,100.0,1.8333,0.094,0,3.989,9.614,2.014
+geist_mono_light,"GeistMono NF Light (CFF)",latin-mono-cff,latin,CFF,0,300,10,skrifa_clearstem_safe,0.135051,9.974,3.061,11,0,6.811,9,0,100.0,100.0,100.0,1.8333,0.094,0,3.989,9.614,2.285
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,10,skrifa_clearstem,0.159597,9.333,3.511,8,0,5.478,11,0,100.0,100.0,100.0,0.9875,0.094,0,1.680,4.337,2.052
+geist_mono_reg,"GeistMono NF Regular (CFF)",latin-mono-cff,latin,CFF,0,400,10,skrifa_clearstem_safe,0.158678,8.252,2.592,11,0,5.797,8,0,100.0,100.0,100.0,0.9875,0.094,0,1.680,4.337,2.152
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,10,skrifa_clearstem,0.214307,6.474,2.470,8,0,3.832,8,0,91.7,92.3,100.0,0.7679,0.094,0,2.126,5.447,2.028
+geist_mono_bold,"GeistMono NF Bold (CFF)",latin-mono-cff,latin,CFF,0,700,10,skrifa_clearstem_safe,0.210470,4.179,1.171,17,0,3.499,8,0,91.7,100.0,100.0,0.9464,0.094,0,2.314,5.914,2.164
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,10,skrifa_clearstem,0.076117,20.809,5.608,8,0,7.592,8,0,100.0,100.0,100.0,1.0000,0.133,0,6.239,15.150,2.061
+noto_sans_thin,"Noto Sans,Noto Sans Thin Thin,Regular",weight-ladder,latin,TrueType,1,100,10,skrifa_clearstem_safe,0.075879,20.166,5.465,11,0,12.524,8,1,100.0,100.0,100.0,1.0000,0.133,0,6.239,15.150,2.100
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,10,skrifa_clearstem,0.121424,13.096,5.892,8,0,6.778,8,0,100.0,100.0,100.0,1.8333,0.115,0,4.429,10.170,2.023
+noto_sans_light,"Noto Sans,Noto Sans Light Light,Regular",weight-ladder,latin,TrueType,1,300,10,skrifa_clearstem_safe,0.120936,12.254,4.154,11,0,7.913,8,0,100.0,100.0,100.0,1.8333,0.115,0,4.429,10.170,2.068
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem,0.165769,9.635,4.280,8,0,5.012,8,0,100.0,100.0,100.0,1.0656,0.144,0,1.253,3.112,1.905
+noto_sans_reg,"Noto Sans Regular",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.164863,8.601,2.259,9,0,5.012,8,0,100.0,100.0,100.0,1.0656,0.144,0,1.253,3.112,2.090
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,10,skrifa_clearstem,0.188305,8.500,3.775,8,0,5.063,8,0,100.0,100.0,100.0,0.8605,0.119,0,2.068,5.153,1.870
+noto_sans_med,"Noto Sans,Noto Sans Medium Medium,Regular",weight-ladder,latin,TrueType,1,500,10,skrifa_clearstem_safe,0.187229,7.456,1.998,10,0,5.063,8,0,100.0,100.0,100.0,0.8721,0.119,0,2.071,5.162,2.042
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,10,skrifa_clearstem,0.241633,6.366,3.218,8,0,3.627,8,0,90.0,100.0,100.0,0.8148,0.120,0,1.515,3.573,1.877
+noto_sans_bold,"Noto Sans Bold",weight-ladder,latin,TrueType,1,700,10,skrifa_clearstem_safe,0.237488,4.140,1.154,18,0,2.921,9,0,100.0,100.0,100.0,0.8148,0.120,0,1.745,4.072,2.050
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,10,skrifa_clearstem,0.288736,5.039,2.609,8,0,3.027,8,0,75.0,90.0,100.0,0.7647,0.121,0,1.453,3.525,1.867
+noto_sans_black,"Noto Sans,Noto Sans Black Black,Regular",weight-ladder,latin,TrueType,1,900,10,skrifa_clearstem_safe,0.280938,1.301,0.610,15,0,1.514,8,0,100.0,100.0,100.0,0.9412,0.121,0,1.244,3.059,2.058
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,10,skrifa_clearstem,0.134044,12.379,5.846,8,0,6.202,8,0,100.0,100.0,100.0,1.0000,0.119,0,2.705,6.455,2.612
+noto_serif_light,"Noto Serif,Noto Serif Light Light,Regular",latin-serif,latin,TrueType,1,300,10,skrifa_clearstem_safe,0.133010,10.799,2.960,11,0,6.738,8,0,100.0,100.0,100.0,1.0000,0.119,0,2.705,6.455,2.889
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,10,skrifa_clearstem,0.174498,9.750,4.607,8,0,5.226,8,0,100.0,100.0,100.0,1.6296,0.157,0,1.635,4.185,2.558
+noto_serif_reg,"Noto Serif Regular",latin-serif,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.172933,8.078,1.872,12,0,5.226,8,0,100.0,100.0,100.0,1.6667,0.157,0,1.635,4.185,2.814
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,10,skrifa_clearstem,0.234997,7.140,3.266,8,0,3.555,8,0,100.0,100.0,100.0,0.7667,0.112,0,0.911,2.298,2.552
+noto_serif_bold,"Noto Serif Bold",latin-serif,latin,TrueType,1,700,10,skrifa_clearstem_safe,0.230322,4.515,1.246,18,0,2.952,9,0,100.0,100.0,100.0,0.8167,0.112,0,1.038,2.635,2.791
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,10,skrifa_clearstem,0.148462,10.438,3.971,8,0,5.236,9,0,100.0,100.0,100.0,1.1373,0.094,0,1.879,4.710,1.838
+ia_writer_duo,"iA Writer Duo S Regular",latin-mono,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.147459,9.149,2.324,12,0,7.426,8,0,100.0,100.0,100.0,1.1373,0.094,0,1.879,4.710,2.002
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem,0.148459,10.445,3.951,8,0,5.236,9,0,100.0,100.0,100.0,1.1373,0.094,0,1.903,4.740,1.820
+ia_writer_quattro,"iA Writer Quattro S Regular",latin-sans,latin,TrueType,1,400,10,skrifa_clearstem_safe,0.147456,9.155,2.352,9,0,7.426,8,0,100.0,100.0,100.0,1.1373,0.094,0,1.903,4.740,1.992
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,10,skrifa_clearstem,0.169844,9.108,3.724,8,0,5.251,10,0,100.0,100.0,100.0,0.9432,0.108,0,0.980,2.483,2.121
+nimbus_sans_reg,"Nimbus Sans Regular",latin-sans-cff,latin,CFF,0,400,10,skrifa_clearstem_safe,0.168995,8.134,2.272,10,0,5.251,10,0,100.0,100.0,100.0,0.9432,0.108,0,0.980,2.483,2.280
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem,0.134509,11.359,4.650,8,0,6.645,8,0,100.0,100.0,100.0,1.0000,0.137,0,1.929,4.817,2.778
+nimbus_roman_reg,"Nimbus Roman Regular",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem_safe,0.132454,8.859,1.854,9,0,6.645,8,0,100.0,100.0,100.0,1.0000,0.137,0,2.080,5.163,3.014
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem,0.171857,9.706,3.758,9,0,5.926,10,0,100.0,100.0,100.0,0.9388,0.116,0,1.919,4.909,3.384
+c059_reg,"C059 Roman",latin-serif-cff,latin,CFF,0,400,10,skrifa_clearstem_safe,0.170207,7.997,1.767,9,0,5.201,8,0,100.0,100.0,100.0,0.9388,0.116,0,1.917,4.912,3.700
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,10,skrifa_clearstem,0.149043,9.714,4.040,8,0,4.569,8,0,100.0,100.0,100.0,1.2162,0.152,0,1.557,3.675,1.435
+noto_sans_cyr,"Noto Sans Regular",script-cyrillic,cyrillic,TrueType,1,400,10,skrifa_clearstem_safe,0.148199,8.655,2.391,9,0,5.127,8,0,100.0,100.0,100.0,1.2162,0.152,0,1.557,3.675,1.656
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,10,skrifa_clearstem,0.160510,9.921,4.552,8,0,6.602,8,0,100.0,100.0,100.0,0.9231,0.116,0,1.308,3.098,1.996
+inter_var_cyr,"Inter Variable Regular",script-cyrillic,cyrillic,TrueType,0,400,10,skrifa_clearstem_safe,0.160273,9.608,3.935,8,0,6.602,8,0,100.0,100.0,100.0,0.9615,0.116,0,1.308,3.098,2.138
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,10,skrifa_clearstem,0.163933,9.757,4.530,8,0,5.131,8,0,100.0,100.0,100.0,1.5882,0.119,0,2.026,4.961,2.165
+noto_serif_cyr,"Noto Serif Regular",script-cyrillic,cyrillic,TrueType,1,400,10,skrifa_clearstem_safe,0.163129,8.779,2.370,11,0,5.131,8,0,100.0,100.0,100.0,1.6471,0.119,0,2.026,4.961,2.409
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,10,skrifa_clearstem,0.151794,9.888,4.179,8,0,4.721,8,0,100.0,100.0,100.0,0.9718,0.098,0,1.265,3.037,1.797
+noto_sans_grk,"Noto Sans Regular",script-greek,greek,TrueType,1,400,10,skrifa_clearstem_safe,0.151669,9.698,3.540,9,0,4.721,8,0,100.0,100.0,100.0,0.9718,0.098,0,1.265,3.037,1.932
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,10,skrifa_clearstem,0.158244,9.881,4.336,8,0,5.101,8,0,100.0,100.0,100.0,1.4091,0.152,0,1.877,4.580,2.312
+noto_serif_grk,"Noto Serif Regular",script-greek,greek,TrueType,1,400,10,skrifa_clearstem_safe,0.157782,9.267,2.728,11,0,5.101,8,0,100.0,100.0,100.0,1.4091,0.152,0,1.877,4.580,2.543
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem,0.067516,10.056,4.577,8,0,6.137,9,0,80.0,100.0,100.0,0.8824,0.268,0,2.895,6.949,1.496
+noto_sans_arabic_reg,"Noto Sans Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem_safe,0.066659,7.847,2.369,8,0,6.137,9,0,100.0,100.0,100.0,0.8824,0.268,0,2.895,6.949,1.657
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,12,skrifa_clearstem,0.113137,6.420,3.220,8,0,6.082,8,0,60.0,80.0,100.0,0.5556,0.236,0,2.513,6.002,1.489
+noto_sans_arabic_bold,"Noto Sans Arabic Bold",script-arabic,arabic,TrueType,1,700,12,skrifa_clearstem_safe,0.110740,3.671,1.555,8,0,5.338,10,0,100.0,100.0,100.0,0.8889,0.236,0,2.680,6.403,1.617
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem,0.053031,12.294,5.281,8,0,7.684,8,0,100.0,100.0,100.0,1.0000,0.268,0,4.518,10.699,1.604
+noto_naskh_arabic_reg,"Noto Naskh Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem_safe,0.052105,9.368,2.748,8,0,7.684,8,0,100.0,100.0,100.0,1.0000,0.268,0,4.524,10.719,1.745
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem,0.087637,9.758,4.423,8,0,6.457,8,0,100.0,100.0,100.0,0.9184,0.223,0,1.906,4.499,1.149
+noto_kufi_arabic_reg,"Noto Kufi Arabic Regular",script-arabic,arabic,TrueType,1,400,12,skrifa_clearstem_safe,0.087279,8.908,2.855,11,0,6.457,8,0,100.0,100.0,100.0,0.9184,0.223,0,1.906,4.499,1.270
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,7,skrifa_clearstem,0.134240,9.674,4.118,8,0,4.975,9,0,100.0,100.0,100.0,0.8158,0.187,0,1.097,2.871,1.226
+noto_sans_hebrew_reg,"Noto Sans Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,7,skrifa_clearstem_safe,0.134223,9.644,3.882,9,0,4.975,9,0,100.0,100.0,100.0,0.8158,0.187,0,1.097,2.871,1.348
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,7,skrifa_clearstem,0.200313,6.459,3.239,8,0,3.913,8,0,100.0,100.0,100.0,1.0000,0.160,0,1.168,2.854,1.257
+noto_sans_hebrew_bold,"Noto Sans Hebrew Bold",script-hebrew,hebrew,TrueType,1,700,7,skrifa_clearstem_safe,0.197746,5.002,2.180,8,0,3.399,8,0,100.0,100.0,100.0,1.0000,0.160,0,1.427,3.500,1.878
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,7,skrifa_clearstem,0.111103,10.687,4.466,8,0,5.472,9,0,100.0,100.0,100.0,1.0000,0.266,0,3.353,8.252,2.573
+noto_rashi_hebrew_reg,"Noto Rashi Hebrew Regular",script-hebrew,hebrew,TrueType,1,400,7,skrifa_clearstem_safe,0.111103,10.687,4.466,8,0,5.472,9,0,100.0,100.0,100.0,1.0000,0.266,0,3.353,8.252,2.805
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,10,skrifa_clearstem,0.152847,9.908,4.025,9,0,4.789,9,0,100.0,100.0,100.0,0.6667,0.227,0,1.448,3.756,1.948
+noto_devanagari_reg,"Noto Sans Devanagari Regular",script-indic,devanagari,TrueType,1,400,10,skrifa_clearstem_safe,0.152197,9.113,3.089,9,0,4.789,9,0,100.0,100.0,100.0,0.8333,0.227,0,1.448,3.756,2.119
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,10,skrifa_clearstem,0.226710,6.642,2.765,8,0,3.471,8,0,100.0,83.3,100.0,0.7368,0.182,0,1.439,3.612,1.870
+noto_devanagari_bold,"Noto Sans Devanagari Bold",script-indic,devanagari,TrueType,1,700,10,skrifa_clearstem_safe,0.223135,4.711,1.606,9,0,3.063,9,0,100.0,83.3,100.0,0.7895,0.182,0,1.748,4.297,2.044
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,10,skrifa_clearstem,0.136473,10.823,4.605,8,0,5.125,8,0,100.0,100.0,100.0,1.0000,0.279,0,2.102,5.333,2.219
+noto_serif_devanagari_reg,"Noto Serif Devanagari Regular",script-indic,devanagari,TrueType,1,400,10,skrifa_clearstem_safe,0.134789,8.633,2.308,12,0,5.092,8,0,100.0,100.0,100.0,1.0000,0.279,0,2.151,5.463,2.428
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,9,skrifa_clearstem,0.141072,10.062,4.069,9,0,5.204,8,0,100.0,100.0,100.0,0.9167,0.174,0,1.907,4.436,2.065
+noto_bengali_reg,"Noto Sans Bengali Regular",script-indic,bengali,TrueType,1,400,9,skrifa_clearstem_safe,0.140116,8.870,2.731,9,0,5.284,8,0,100.0,100.0,100.0,0.9167,0.174,0,1.958,4.541,2.269
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,9,skrifa_clearstem,0.123415,10.173,4.505,8,0,5.864,8,0,100.0,100.0,100.0,1.0000,0.237,0,2.222,5.403,2.293
+noto_gujarati_reg,"Noto Sans Gujarati Regular",script-indic,gujarati,TrueType,1,400,9,skrifa_clearstem_safe,0.122351,8.646,2.629,8,0,5.864,8,0,100.0,100.0,100.0,1.0000,0.237,0,2.228,5.422,2.487
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,7,skrifa_clearstem,0.231653,9.481,3.891,8,0,5.083,8,0,100.0,100.0,100.0,1.0000,0.242,0,0.969,2.479,3.071
+noto_tamil_reg,"Noto Sans Tamil Regular",script-indic,tamil,TrueType,1,400,7,skrifa_clearstem_safe,0.227652,6.654,1.380,13,0,5.083,8,0,100.0,100.0,100.0,1.0000,0.242,0,0.970,2.485,3.366
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,10,skrifa_clearstem,0.123628,10.011,4.306,8,0,5.006,8,0,100.0,100.0,100.0,1.0000,0.226,0,1.123,2.714,1.790
+noto_thai_reg,"Noto Sans Thai Regular",script-thai,thai,TrueType,1,400,10,skrifa_clearstem_safe,0.123628,10.011,4.306,8,0,5.006,8,0,100.0,100.0,100.0,1.0000,0.226,0,1.123,2.714,1.969
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,10,skrifa_clearstem,0.121894,11.929,4.250,8,0,5.393,8,0,100.0,100.0,100.0,1.0000,0.115,0,2.800,6.995,2.679
+noto_serif_thai_reg,"Noto Serif Thai Regular",script-thai,thai,TrueType,1,400,10,skrifa_clearstem_safe,0.109450,3.410,1.482,26,0,5.001,9,0,100.0,100.0,100.0,1.0000,0.115,0,4.762,11.398,2.948
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,9,skrifa_clearstem,0.151809,10.085,4.192,8,0,5.193,8,0,100.0,100.0,100.0,1.0000,0.237,0,1.173,2.913,1.820
+noto_armenian_reg,"Noto Sans Armenian Regular",script-armenian,armenian,TrueType,1,400,9,skrifa_clearstem_safe,0.151618,9.803,3.194,9,0,5.193,8,0,100.0,100.0,100.0,1.0000,0.237,0,1.173,2.913,1.991
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,9,skrifa_clearstem,0.178197,9.717,4.278,8,0,5.344,8,0,100.0,100.0,100.0,1.0000,0.128,0,0.710,1.739,2.581
+noto_georgian_reg,"Noto Sans Georgian Regular",script-georgian,georgian,TrueType,1,400,9,skrifa_clearstem_safe,0.178056,9.536,3.535,9,0,5.344,8,0,100.0,100.0,100.0,1.0000,0.128,0,0.710,1.739,2.795
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,10,skrifa_clearstem,0.264777,11.836,5.180,8,0,6.446,8,0,100.0,100.0,100.0,2.1667,0.001,0,2.602,6.447,5.125
+noto_cjk_jp_light,"Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular",script-cjk,cjk,CFF,0,300,10,skrifa_clearstem_safe,0.256454,7.019,1.361,27,0,6.582,8,0,100.0,100.0,100.0,2.1667,0.001,0,2.639,6.535,5.936
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem,0.358166,9.439,4.013,8,0,4.643,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.070,2.810,5.053
+noto_cjk_jp_reg,"Noto Sans CJK JP Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem_safe,0.347612,5.442,1.764,8,0,4.621,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.143,2.972,5.412
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,10,skrifa_clearstem,0.493946,6.734,3.132,8,0,3.731,8,0,100.0,80.0,100.0,0.7259,0.001,0,0.794,2.055,5.012
+noto_cjk_jp_bold,"Noto Sans CJK JP Bold",script-cjk,cjk,CFF,0,700,10,skrifa_clearstem_safe,0.472960,1.548,0.627,8,0,2.823,8,0,100.0,100.0,100.0,0.9630,0.001,0,0.751,1.946,4.627
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,10,skrifa_clearstem,0.561987,5.564,2.632,8,0,3.300,8,0,58.3,92.3,75.0,0.7778,0.001,0,0.504,1.305,4.969
+noto_cjk_jp_black,"Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular",script-cjk,cjk,CFF,0,900,10,skrifa_clearstem_safe,0.540981,0.465,0.263,8,0,1.098,12,0,100.0,100.0,100.0,0.9383,0.001,0,0.778,2.019,4.044
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem,0.357161,9.468,4.044,8,0,5.227,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.181,3.000,5.161
+noto_cjk_sc_reg,"Noto Sans CJK SC Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem_safe,0.345637,5.380,1.832,8,0,5.227,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.301,3.242,5.242
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem,0.358632,9.411,3.953,8,0,4.621,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.099,2.882,5.135
+noto_cjk_kr_reg,"Noto Sans CJK KR Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem_safe,0.347003,5.304,1.742,8,0,4.621,8,0,100.0,100.0,100.0,0.9778,0.001,0,1.218,3.125,5.272
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem,0.357998,9.411,4.016,8,0,5.227,8,0,100.0,100.0,100.0,0.9773,0.001,0,1.200,3.052,5.277
+noto_cjk_tc_reg,"Noto Sans CJK TC Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem_safe,0.346922,5.402,1.648,8,0,5.227,8,0,100.0,100.0,100.0,0.9773,0.001,0,1.320,3.264,5.475
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem,0.269187,12.388,5.116,8,0,5.876,8,0,100.0,100.0,100.0,1.0000,0.001,0,2.708,6.788,7.946
+noto_serif_cjk_jp_reg,"Noto Serif CJK JP Regular",script-cjk,cjk,CFF,0,400,10,skrifa_clearstem_safe,0.261108,7.864,1.647,23,0,5.876,8,0,100.0,100.0,100.0,1.0000,0.001,0,2.872,7.167,8.738

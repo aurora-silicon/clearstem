@@ -1,0 +1,16 @@
+[package]
+name = "fontations-bench"
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+description = "Multi-engine Skrifa vs FreeType hardened 69-face corpus benchmark & isolation harness"
+
+[dependencies]
+clearstem = { path = "../../../rust/clearstem", features = ["skrifa"] }
+png = "0.18.1"
+skrifa = "0.50.0"
+swash = "0.2.11"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
