@@ -1,0 +1,11 @@
+# Third-party downloaded font binaries (re-fetched via fetch_fonts.py with SHA-256 verification)
+.fonts/
+
+# Compiled C binaries and object files
+pixel_aligned_detector
+pixel_aligned_regression_test
+*.o
+
+# Python bytecode
+__pycache__/
+*.pyc
