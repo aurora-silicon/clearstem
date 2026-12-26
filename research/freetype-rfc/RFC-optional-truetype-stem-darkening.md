@@ -33,9 +33,9 @@ Reuse FreeType's exact existing `cff` / `autofitter` property and parameter conv
   - Same validation rules as `cff`/`autofitter` (`0 <= x1 <= x2 <= x3 <= x4`, `0 <= y_i <= 500`).
 
 ### 2.2 Per-Face Override (`FT_Face_Properties` / `FT_Open_Face`)
-- Existing `FT_PARAM_TAG_STEM_DARKENING` sets `face->internal->no_stem_darkening` (`-1` unset, `0` enable, `1` disable).
-- **Precedence:** per-face `FT_Face_Properties` > driver `FT_Property_Set` / `FREETYPE_PROPERTIES` > default OFF (`TRUE`).
-- **Why per-face opt-out is mandatory:** Pixel-aligned fonts (e.g., *Unbroken* designed on a 6×10 pixel grid) suffer objective regressions under unguarded stem darkening (`1.00 → 1.28 px` stem width, `856` adjacent-pixel bleed sites across 75 ASCII glyphs at 10 ppem). Per-face `FT_PARAM_TAG_STEM_DARKENING=1` (disable) restores **`49/49` bit-exact glyphs (`0` diff pixels)** without disabling darkening globally.
+- Existing `FT_PARAM_TAG_STEM_DARKENING` takes a public `FT_Bool` where **`TRUE` enables darkening and `FALSE` disables darkening**. FreeType's `FT_Face_Properties()` (`src/base/ftobjs.c`) stores the inverse semantics internally in `face->internal->no_stem_darkening` (`0` = enable, `1` = disable, `-1` = unset).
+- **Precedence:** per-face `FT_Face_Properties` > driver `FT_Property_Set` / `FREETYPE_PROPERTIES` > default OFF (`driver->no_stem_darkening = TRUE`).
+- **Why per-face opt-out is mandatory:** Pixel-aligned fonts (e.g., *Unbroken* designed on a 6×10 pixel grid) suffer objective regressions under unguarded stem darkening (`1.00 → 1.28 px` stem width, `856` adjacent-pixel bleed sites across 75 ASCII glyphs at 10 ppem). Passing `FT_PARAM_TAG_STEM_DARKENING` with `FALSE` (storing `face->internal->no_stem_darkening = 1`) restores **`49/49` bit-exact glyphs (`0` diff pixels)** without disabling darkening globally.
 
 ---
 
@@ -46,7 +46,9 @@ Reference prototype: [`patches/upstream/freetype-truetype-stem-darkening-rfc.pat
 1. **Placement in `TT_Load_Glyph()` (`src/truetype/ttgload.c`):**
    - Invoked immediately **before** `compute_glyph_metrics(&loader, glyph_index)`.
    - Consequence: `glyph->metrics` (`width`, `height`, `horiBearingX`, `horiBearingY`) automatically reflect the darkened outline (preventing downstream bbox clipping in Cairo/Skia/Qt), while `horiAdvance` and `linearHoriAdvance` remain untouched (`0.000 px` advance delta vs. hintless).
-2. **Safety Guards (skip darkening when any hold):**
+2. **Safety Guards (initial RFC restricted to unhinted, non-tricky outlines; skip darkening when any hold):**
+   - `!(load_flags & FT_LOAD_NO_HINTING)` *(initial scope restricted to unhinted outlines; hinted-outline support left for separate discussion)*
+   - `FT_IS_TRICKY(&face->root)` *(tricky fonts rely on TrueType bytecode for glyph assembly)*
    - `no_darken == TRUE` (default)
    - `glyph->format != FT_GLYPH_FORMAT_OUTLINE` or `outline.n_points <= 0`
    - `load_flags & (FT_LOAD_NO_SCALE | FT_LOAD_MONOCHROME | FT_LOAD_COLOR)`
@@ -54,7 +56,6 @@ Reference prototype: [`patches/upstream/freetype-truetype-stem-darkening-rfc.pat
    - `FT_HAS_COLOR(&face->root)`
    - `FT_Outline_Check(&glyph->outline) != FT_Err_Ok`
    - `FT_Outline_Get_Orientation(&glyph->outline) == FT_ORIENTATION_NONE`
-   - *(Open item — see §5: should also guard `FT_IS_TRICKY(&face->root)` and/or `!(load_flags & FT_LOAD_NO_HINTING)` depending on maintainer preference.)*
 3. **Adaptive Darkening Computation:**
    - Estimates nominal stem width (`stem_per_1000` in 1/1000 em) from the variable `wght` axis (if present via `face->blend`) or `OS/2.usWeightClass` (`Thin 100 → 48`, `Regular 400 → 75`, `Bold 700 → 101`, `Black 900 → 118`), falling back to `75/1000` em (matching `cff`/`autofit`).
    - Evaluates the standard 4-knot piecewise-linear `driver->darken_params[8]` curve against `scaled_stem = stem_per_1000 * ppem` (zero below `4 ppem`, clamped to `64` in 26.6 = `1.0 px`).
@@ -89,8 +90,7 @@ Full datasets in [`research/font-corpus/README.md`](../font-corpus/README.md) an
 
 ## 5. Open Design Questions for FreeType Maintainers
 
-1. **Hinted vs. unhinted scope:** Should `truetype` stem darkening apply only when `FT_LOAD_NO_HINTING` is set, or whenever `no-stem-darkening == FALSE` (matching `cff`, which darkens even when CFF hinting is active)?
-2. **Tricky fonts (`FT_IS_TRICKY`):** Should `tt_apply_stem_darkening()` explicitly skip `FT_IS_TRICKY(&face->root)` faces (which rely on TrueType bytecode for basic glyph assembly)? We recommend **yes** (`if ( FT_IS_TRICKY( &face->root ) ) return;`).
-3. **Default `darkening-parameters`:** Is reusing `CFF_CONFIG_OPTION_DARKENING_PARAMETER_{X1..Y4}` as the `truetype` default acceptable, or should `truetype` define its own `TT_CONFIG_OPTION_DARKENING_PARAMETER_*` macros?
-4. **Counter preservation at small sizes / heavy weights:** Is lightweight `n_contours > 6` attenuation the right complexity budget for `src/truetype/ttgload.c`, or would maintainers prefer a local contour-distance safeguard (at ~`0.2–0.4 µs/glyph` extra cost)?
-5. **Anisotropy (`sy = 2/3 * sx`):** FreeType's `cff` engine darkens `x` and `y` differently via `darken_x` / `darken_y` heuristics, while `autofitter` uses `FT_Outline_EmboldenXY`. Is a fixed `2/3` vertical ratio appropriate for TrueType, or should `sy` be independently configurable?
+1. **Future hinted-outline scope:** This initial RFC restricts `truetype` stem darkening to unhinted, non-tricky outlines (`FT_LOAD_NO_HINTING` and `!FT_IS_TRICKY`). Should hinted TrueType outlines ever be supported in a follow-up (matching `cff`, which darkens even when CFF hinting is active), or should `truetype` stem darkening remain strictly unhinted?
+2. **Default `darkening-parameters`:** Is reusing `CFF_CONFIG_OPTION_DARKENING_PARAMETER_{X1..Y4}` as the `truetype` default acceptable, or should `truetype` define its own `TT_CONFIG_OPTION_DARKENING_PARAMETER_*` macros?
+3. **Counter preservation at small sizes / heavy weights:** Is lightweight `n_contours > 6` attenuation the right complexity budget for `src/truetype/ttgload.c`, or would maintainers prefer a local contour-distance safeguard (at ~`0.2–0.4 µs/glyph` extra cost)?
+4. **Anisotropy (`sy = 2/3 * sx`):** FreeType's `cff` engine darkens `x` and `y` differently via `darken_x` / `darken_y` heuristics, while `autofitter` uses `FT_Outline_EmboldenXY`. Is a fixed `2/3` vertical ratio appropriate for TrueType, or should `sy` be independently configurable?

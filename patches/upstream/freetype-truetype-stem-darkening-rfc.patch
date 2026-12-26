@@ -144,7 +144,7 @@ diff --git i/src/truetype/ttgload.c w/src/truetype/ttgload.c
 index f665361..6c17f37 100644
 --- i/src/truetype/ttgload.c
 +++ w/src/truetype/ttgload.c
-@@ -2402,6 +2402,195 @@
+@@ -2402,6 +2402,197 @@
     * @Return:
     *   FreeType error code.  0 means success.
     */
@@ -295,7 +295,9 @@ index f665361..6c17f37 100644
 +    FT_Error      emb_err;
 +
 +
-+    if ( glyph->format != FT_GLYPH_FORMAT_OUTLINE                 ||
++    if ( !( load_flags & FT_LOAD_NO_HINTING )                     ||
++         FT_IS_TRICKY( &face->root )                              ||
++         glyph->format != FT_GLYPH_FORMAT_OUTLINE                 ||
 +         glyph->outline.n_points <= 0                             ||
 +         ( load_flags & ( FT_LOAD_NO_SCALE | FT_LOAD_MONOCHROME |
 +                          FT_LOAD_COLOR ) )                       ||
@@ -340,7 +342,7 @@ index f665361..6c17f37 100644
    FT_LOCAL_DEF( FT_Error )
    TT_Load_Glyph( TT_Size       size,
                   TT_GlyphSlot  glyph,
-@@ -2719,6 +2908,7 @@
+@@ -2719,6 +2910,7 @@
  
  #endif /* TT_USE_BYTECODE_INTERPRETER */
  
