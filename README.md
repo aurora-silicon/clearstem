@@ -172,7 +172,9 @@ What the current regression suite verifies:
 - [`research/font-corpus/`](research/font-corpus/README.md): Hardened **69-face, 13-writing-system** rasterization benchmark (TrueType hinted/unhinted, CFF/OTF, variable `wght` sweeps) measuring normalized ink stability, `≥10%` cliffs (`35/69` native & `49/69` autohint vs `0/69` Clearstem), small-size counter preservation, advance drift, fractional subpixel contrast shimmer (`3.42%` vs `7.63%` native / `7.04%` hintless), and uncached rasterization speed (`3.21×` faster than native).
 - [`research/fontations/`](research/fontations/README.md): End-to-end Chromium/Skia/Fontations (`skrifa 0.50.0`) pipeline trace, Fontlab `LD_PRELOAD` audit, 69-face Skrifa benchmark, safeguarded `no_std + alloc` safe-Rust prototype with reusable `DarkenScratch` buffers (`2.03 µs/glyph`, `1.38×` speedup, `0` steady-state reallocs), **25-face held-out unseen-font validation** (`6.39% → 4.53%` contrast swing, `98.9–100%` counter preservation, `0` cliffs), `9/9` cache/scratch correctness tests, and independent upstream RFC for `googlefonts/fontations` `#1407` & `#1493`.
 - [`research/glyph-positioning/`](research/glyph-positioning/README.md): 69-face, 13-script kerning accuracy, cumulative paragraph advance drift, `100%–200%` scaling invariance, glyph-origin phase quantization, live GTK4/Qt6/Chromium probes, RGB LCD separation, and CoreText companion harness.
-- [`research/cairo-subpixel-clip-upstream/`](research/cairo-subpixel-clip-upstream/README.md): Clean verification against Cairo `master` (`2b02ee86bd15`, post-`#990`) + unmodified FreeType (`7f8530a61d46`), revealing an unfixed `cairo-ft` hinted-outline + LCD-filter bbox clipping defect (`3,863` failures, up to `-45.86%` ink loss) with an embedded 1,064-byte synthetic TTF reproducer, 3 split upstream patches (2 fixes + native `cairo-test-suite` test `ft-glyph-bbox-extents` reducing `3,863 → 0` failures with bit-exact public extents), and GitLab issue draft.
+- **[`docs/TECHNICAL_REPORT.md`](docs/TECHNICAL_REPORT.md)**: Consolidated technical report — *Clearstem: Adaptive Optical Compensation and Resolution-Independent Typography Across Modern Text Rendering Engines* — separating established findings, experimental results, subjective trade-offs, and open review questions.
+- [`research/cairo-subpixel-clip-upstream/`](research/cairo-subpixel-clip-upstream/README.md): Code-reviewed upstream submission package against Cairo `master` (`2b02ee86bd15`, post-`#990`) + unmodified FreeType (`7f8530a61d46`), resolving two unfixed `cairo-ft` bbox clipping defects (`3,863 → 0` failures, `FT_Outline_Get_BBox` + FIR LCD padding + native `CAIRO_TEST(ft_glyph_bbox_extents)` passing on `image`, `xlib`, and `ASan+LSan+UBSan`), with [`CODE_REVIEW.md`](research/cairo-subpixel-clip-upstream/CODE_REVIEW.md) and [`MR_DRAFT.md`](research/cairo-subpixel-clip-upstream/MR_DRAFT.md).
+- [`research/freetype-rfc/`](research/freetype-rfc/RFC-optional-truetype-stem-darkening.md): Independent RFC for optional, off-by-default adaptive TrueType stem darkening using FreeType's existing properties API (`no-stem-darkening`, `darkening-parameters`, `FT_PARAM_TAG_STEM_DARKENING`).
 - [`research/qt6-gamma/`](research/qt6-gamma/README.md): Qt 6.12.1 (`qtbase` + `qtdeclarative`) gamma-corrected text compositing trace and Wayland/XCB/Offscreen + Qt Widgets/Qt Quick benchmarks, plus a minimal 43-line `qtbase` patch reusing Qt6's existing `FontSmoothingGamma = 1.7` LUT (`1.63×–1.71×` → `1.19×–1.21×` BoW/WoB parity with CFF).
 - [`research/pixel-aligned-fonts/`](research/pixel-aligned-fonts/README.md): Bit-exact preservation audit on Erik's `Unbroken` font (`+28.1%` unguarded stem bloat / `856` bleed pixels → `49/49` bit-exact checks under opt-out), end-to-end Fontconfig/Cairo/Pango/GTK4/Qt6/Skia propagation audit, curved-glyph coverage correction proof (`-17.24%` BoW / `+15.63%` WoB even with outline darkening off), optional conservative geometry detector (`0/1,775` false positives), and standardized `opticalcompensation` policy proposal (`default` / `optical` / `perceptual` / `preserve`).
 - [`research/macos-parity/`](research/macos-parity/README.md): CoreGraphics/CoreText `AppleFontSmoothing` 0–3 dilation characterization harness (`6–64 ppem`, `wght 100–900`, H vs V stems, 6 contexts, 16 phases) with Clearstem Linux baseline CSVs and nested $F$-test comparison script (macOS hardware run pending).
@@ -181,19 +183,17 @@ What the current regression suite verifies:
 
 ## Independent Upstream Contribution Roadmap *(Scope Frozen Pending External Validation)*
 
-Core algorithm and feature scope are now **frozen** pending real macOS CoreGraphics measurements and independent benchmark reproduction. Each upstream contribution is maintained independently:
+Core algorithm and feature scope are now **frozen** pending real macOS CoreGraphics measurements and independent benchmark reproduction. Each upstream contribution is maintained independently in recommended submission order:
 
-| Contribution | Destination | Priority | Readiness |
-| :--- | :--- | :---: | :--- |
-| Hinted glyph bbox clipping (`HINT_METRICS_OFF` + outline hinting) | **Cairo** | **P0** | Submission package ready (`0001` + `0003` native `cairo-test-suite` test) |
-| FIR LCD filter padding in glyph bbox | **Cairo** | **P0** | Submission package ready (`0002`, independent commit) |
-| TrueType & autofitter detection for existing `γ=1.7` LUT | **Qt (`qtbase`)** | **P1** | Minimal 43-line patch ready (needs per-face exclusion hook) |
-| Adaptive TrueType stem darkening (`no-stem-darkening`) | **FreeType** | **P1** | Standalone RFC patch ready (`patches/upstream/`) |
-| Safeguarded `no_std` Rust stem darkening + reusable scratch | **Fontations (`skrifa`)** | **P1** | Prototype, `9/9` cache tests, & 25-face held-out validation ready (`#1407`, `#1493`) |
-| Linux A8 `SkMaskGamma` policy inconsistency | **Skia** | **P1** | Source trace & isolation measurements ready |
-| Standardized `opticalcompensation` policy (`preserve` mode) | **Fontconfig & toolkits** | **P2** | Design proposal & toolkit hook map ready |
-| Configurable GPU coverage compensation (`gskgpucolorize`) | **GTK4** | **P2** | Experimental implementation & dual-GPU tests ready |
-| Desktop-wide typography settings | **GNOME / KDE / Omarchy** | **P3** | Depends on upstream toolkit integration |
+| Order | Project | Contribution | Readiness |
+| :---: | :--- | :--- | :--- |
+| **1** | **Cairo** | Hinted `HINT_METRICS_OFF` bbox clipping + FIR LCD padding fixes + native `cairo-test-suite` test | **Code-reviewed, ASan/LSan/UBSan & `image`/`xlib` verified** — [`MR_DRAFT.md`](research/cairo-subpixel-clip-upstream/MR_DRAFT.md) |
+| **2** | **Fontations** | Safe `no_std + alloc` adaptive stem compensation + `DarkenScratch` + 94-face dataset (`#1407`, `#1493`) | **Issue response, prototype & 25-face held-out validation ready** — [`ISSUE_1407_1493_RESPONSE.md`](research/fontations/ISSUE_1407_1493_RESPONSE.md) |
+| **3** | **FreeType** | Optional off-by-default adaptive TrueType stem darkening via existing properties API | **Independent RFC & patch ready** — [`RFC-optional-truetype-stem-darkening.md`](research/freetype-rfc/RFC-optional-truetype-stem-darkening.md) |
+| **4** | **Skia** | Linux `SkTypeface_Fontations` A8 `SkMaskGamma` policy inconsistency | **Source trace & isolation measurements ready** — [`pipeline-architecture.md`](research/fontations/pipeline-architecture.md) |
+| **5** | **Qt (`qtbase`)** | Extend `QFontEngineFT` gamma detection to TrueType/autofitter (+ discuss floor-quantization bias) | **Minimal 43-line patch ready** (needs per-face exclusion hook) — [`research/qt6-gamma/`](research/qt6-gamma/README.md) |
+| **6** | **GTK4** | Optional configurable GPU glyph coverage compensation (`gskgpucolorize`) | **Experimental implementation & dual-GPU tests ready** — [`patches/gtk4/`](patches/gtk4/) |
+| **7** | **Fontconfig** | Standardized `opticalcompensation` per-font policy (`auto`/`none`/`outline-only`/`coverage-only`) | **Design proposal & toolkit hook map ready** — [`research/pixel-aligned-fonts/`](research/pixel-aligned-fonts/README.md) |
 
 ---
 
