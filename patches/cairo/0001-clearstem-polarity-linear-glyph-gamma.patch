@@ -65,12 +65,12 @@ index 8a3b262..b4495fd 100644
 +	    }
 +	    if (!(env[0] == '1' && env[1] == '\0')) {
 +		char *end1 = NULL;
-+		double d1 = strtod (env, &end1);
++		double d1 = _cairo_strtod (env, &end1);
 +		if (end1 && end1 != env && d1 >= 0.5 && d1 <= 2.5) {
 +		    g_dark = d1;
 +		    if (*end1 == ',' || *end1 == ':' || *end1 == ' ') {
 +			char *end2 = NULL;
-+			double d2 = strtod (end1 + 1, &end2);
++			double d2 = _cairo_strtod (end1 + 1, &end2);
 +			if (end2 && end2 != end1 + 1 && d2 >= 0.5 && d2 <= 2.5)
 +			    g_light = d2;
 +		    }
