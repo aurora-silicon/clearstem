@@ -1,0 +1,5 @@
+.build/
+*.o
+*.png.tmp
+probe_qt6_widgets
+probe_qt6_quick

@@ -1,0 +1,193 @@
+ft_mode,render_type,font_id,ft_format,family,px_size,color_pair,srgb_ink,phys_ink,contrast_energy,non_bg_px,chroma_diff_px,bow_wob_srgb_ratio,bow_wob_phys_ratio,mean_abs_diff_vs_stock,max_abs_diff_vs_stock,changed_px_vs_stock
+stock,QtRendering,InterVariable,TrueType,Inter Variable,13,BoW,925.1800,1261.3960,1726.5173,2264,2216,1.0000,2.1485,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,13,WoB,925.1800,587.0946,1189.7046,2264,2216,1.0000,2.1485,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,13,DarkUI,925.1413,661.6273,832.2286,2264,51840,1.0000,2.1485,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,15,BoW,1169.4686,1563.9595,2061.9520,2760,2699,1.0000,2.0223,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,15,WoB,1169.4686,773.3397,1522.5540,2760,2699,1.0000,2.0223,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,15,DarkUI,1169.4272,860.7161,1052.5168,2760,51840,1.0000,2.0223,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,18,BoW,1605.8271,2066.5656,2536.4182,3671,3570,1.0000,1.8025,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,18,WoB,1605.8271,1146.5041,2084.8779,3671,3570,1.0000,1.8025,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,18,DarkUI,1605.8683,1247.1752,1415.4568,3671,51838,1.0000,1.8025,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,24,BoW,2854.1231,3464.5479,3408.2386,5692,5331,1.0000,1.5429,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,24,WoB,2854.1231,2245.4064,3250.3958,5692,5331,1.0000,1.5429,0.0000,0,0
+stock,QtRendering,InterVariable,TrueType,Inter Variable,24,DarkUI,2853.7894,2378.3135,2163.4525,5692,51840,1.0000,1.5429,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,13,BoW,852.9020,1121.7637,1761.1652,1721,0,1.0000,1.9155,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,13,WoB,852.9020,585.6282,1334.8377,1721,0,1.0000,1.9155,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,13,DarkUI,852.4186,643.5612,918.2161,1721,51840,1.0000,1.9155,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,15,BoW,1131.7922,1443.9905,2082.6631,2180,0,1.0000,1.7501,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,15,WoB,1131.7922,825.0775,1768.4695,2180,0,1.0000,1.7501,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,15,DarkUI,1131.5513,891.3415,1196.4119,2180,51840,1.0000,1.7501,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,18,BoW,1626.5843,2025.0988,2512.0167,2772,0,1.0000,1.6518,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,18,WoB,1626.5843,1226.0181,2288.9742,2772,0,1.0000,1.6518,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,18,DarkUI,1625.8705,1313.2704,1534.0187,2772,51840,1.0000,1.6518,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,24,BoW,2893.3725,3426.2594,3418.0584,4542,0,1.0000,1.4501,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,24,WoB,2893.3725,2362.7669,3374.4372,4542,0,1.0000,1.4501,0.0000,0,0
+stock,NativeRendering,InterVariable,TrueType,Inter Variable,24,DarkUI,2892.3472,2477.4465,2236.3279,4542,51840,1.0000,1.4501,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,BoW,798.3762,1126.4914,1622.7774,2166,2112,1.0000,2.3812,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,WoB,798.3762,473.0854,983.6791,2166,2112,1.0000,2.3812,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,DarkUI,798.3665,544.3720,701.6445,2166,51839,1.0000,2.3812,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,BoW,1001.6942,1375.3618,1933.5660,2642,2563,1.0000,2.1820,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,WoB,1001.6942,630.3243,1283.5180,2642,2563,1.0000,2.1820,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,DarkUI,1001.6292,711.6604,901.9486,2642,51840,1.0000,2.1820,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,BoW,1382.7507,1818.9299,2388.4783,3349,3233,1.0000,1.9157,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,WoB,1382.7507,949.4890,1857.1386,3349,3233,1.0000,1.9157,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,DarkUI,1382.6286,1044.0469,1271.9825,3349,51840,1.0000,1.9157,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,BoW,2472.5846,3062.1546,3253.2987,5124,4881,1.0000,1.6291,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,WoB,2472.5846,1879.6941,2960.1566,5124,4881,1.0000,1.6291,0.0000,0,0
+stock,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,DarkUI,2472.7134,2010.0616,1984.3997,5124,51839,1.0000,1.6291,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,BoW,723.8667,986.4827,1649.5085,1527,0,1.0000,2.1374,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,WoB,723.8667,461.5374,1073.5044,1527,0,1.0000,2.1374,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,DarkUI,723.7062,518.7103,757.3377,1527,51840,1.0000,2.1374,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,BoW,966.3020,1279.6466,1944.1072,1915,0,1.0000,1.9573,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,WoB,966.3020,653.7897,1440.7259,1915,0,1.0000,1.9573,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,DarkUI,966.0002,721.9325,994.8208,1915,51840,1.0000,1.9573,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,BoW,1399.0275,1784.0047,2411.9354,2526,0,1.0000,1.7556,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,WoB,1399.0275,1016.1548,2050.7506,2526,0,1.0000,1.7556,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,DarkUI,1398.5333,1099.3004,1386.8122,2526,51840,1.0000,1.7556,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,BoW,2493.1255,3026.6527,3272.8013,4030,0,1.0000,1.5431,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,WoB,2493.1255,1961.4207,3154.1262,4030,0,1.0000,1.5431,0.0000,0,0
+stock,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,DarkUI,2492.3467,2076.9621,2097.1485,4030,51840,1.0000,1.5431,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,13,BoW,778.8130,1096.5559,1618.8319,2062,1974,1.0000,2.3670,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,13,WoB,778.8130,463.2633,981.6951,2062,1974,1.0000,2.3670,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,13,DarkUI,778.8898,532.4409,700.4322,2062,51840,1.0000,2.3670,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,15,BoW,970.2602,1346.7890,1944.5880,2526,2414,1.0000,2.2634,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,15,WoB,970.2602,595.0376,1214.8328,2526,2414,1.0000,2.2634,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,15,DarkUI,970.1863,677.2645,862.6913,2526,51840,1.0000,2.2634,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,18,BoW,1336.2050,1774.3008,2406.6313,3246,3120,1.0000,1.9806,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,18,WoB,1336.2050,895.8456,1726.0794,3246,3120,1.0000,1.9806,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,18,DarkUI,1336.2702,992.9026,1197.4245,3246,51840,1.0000,1.9806,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,24,BoW,2372.2267,2972.4355,3341.7585,5020,4776,1.0000,1.6816,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,24,WoB,2372.2267,1767.6547,2866.2892,5020,4776,1.0000,1.6816,0.0000,0,0
+stock,QtRendering,SourceSerif4,CFF,Source Serif 4,24,DarkUI,2372.2383,1900.7808,1936.4805,5020,51840,1.0000,1.6816,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,BoW,907.1569,1183.0309,1685.9940,1727,0,1.0000,1.8749,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,WoB,907.1569,630.9890,1321.0102,1727,0,1.0000,1.8749,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,DarkUI,906.8046,691.3078,904.5975,1727,51840,1.0000,1.8749,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,BoW,1172.4980,1489.6781,2008.6450,2157,0,1.0000,1.7393,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,WoB,1172.4980,856.4702,1688.6730,2157,0,1.0000,1.7393,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,DarkUI,1172.0868,925.1912,1143.9715,2157,51840,1.0000,1.7393,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,BoW,1561.8353,1936.7094,2474.1777,2705,0,1.0000,1.6322,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,WoB,1561.8353,1186.5615,2176.6491,2705,0,1.0000,1.6322,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,DarkUI,1561.3977,1268.2911,1465.3426,2705,51840,1.0000,1.6322,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,BoW,2476.6745,3001.3570,3370.5948,4045,0,1.0000,1.5376,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,WoB,2476.6745,1952.0370,3093.6231,4045,0,1.0000,1.5376,0.0000,0,0
+stock,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,DarkUI,2476.0708,2066.5172,2070.3836,4045,51840,1.0000,1.5376,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,BoW,927.4709,1219.2416,1775.5393,2425,2318,1.0000,1.9045,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,WoB,927.4709,640.1733,1365.6760,2425,2318,1.0000,1.9045,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,DarkUI,927.5378,702.6401,937.7901,2425,51840,1.0000,1.9045,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,BoW,1171.6266,1539.3397,2069.0046,2944,2797,1.0000,1.9141,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,WoB,1171.6266,804.2010,1601.7802,2944,2797,1.0000,1.9141,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,DarkUI,1171.8316,884.8799,1097.9738,2944,51840,1.0000,1.9141,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,BoW,1634.7165,2096.1318,2563.2313,3762,3524,1.0000,1.7873,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,WoB,1634.7165,1172.8107,2129.0593,3762,3524,1.0000,1.7873,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,DarkUI,1634.8751,1274.2356,1446.1894,3762,51840,1.0000,1.7873,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,BoW,2909.5316,3528.6615,3479.6808,5714,5138,1.0000,1.5401,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,WoB,2909.5316,2291.1170,3311.2643,5714,5138,1.0000,1.5401,0.0000,0,0
+stock,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,DarkUI,2909.6034,2426.5505,2205.6491,5714,51840,1.0000,1.5401,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,BoW,1067.4863,1351.0975,1799.9838,2041,0,1.0000,1.7087,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,WoB,1067.4863,790.6963,1619.7240,2041,0,1.0000,1.7087,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,DarkUI,1067.0410,850.0541,1087.6053,2041,51840,1.0000,1.7087,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,BoW,1385.6549,1723.0813,2114.2017,2403,0,1.0000,1.6436,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,WoB,1385.6549,1048.3415,1957.9228,2403,0,1.0000,1.6436,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,DarkUI,1385.1549,1121.5016,1309.0182,2403,51840,1.0000,1.6436,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,BoW,1869.1765,2261.3860,2575.6425,3010,0,1.0000,1.5386,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,WoB,1869.1765,1469.7927,2452.0157,3010,0,1.0000,1.5386,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,DarkUI,1868.3973,1557.2537,1633.5722,3010,51840,1.0000,1.5386,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,BoW,2973.9961,3487.3212,3488.7856,4581,0,1.0000,1.4180,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,WoB,2973.9961,2459.3073,3452.2159,4581,0,1.0000,1.4180,0.0000,0,0
+stock,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,DarkUI,2973.4209,2571.4107,2287.4952,4581,51840,1.0000,1.4180,0.0000,0,0
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,13,BoW,925.1871,1261.3908,1726.5152,2264,2216,1.0000,2.1485,0.0004,1,50
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,13,WoB,925.1871,587.1135,1189.7610,2264,2216,1.0000,2.1485,0.0004,1,50
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,13,DarkUI,925.1394,661.6333,832.2547,2264,51840,1.0000,2.1485,0.0003,1,41
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,15,BoW,1169.4675,1563.9622,2061.9291,2760,2700,1.0000,2.0224,0.0003,1,40
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,15,WoB,1169.4675,773.3359,1522.5149,2760,2700,1.0000,2.0224,0.0003,1,40
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,15,DarkUI,1169.4319,860.7178,1052.5109,2760,51840,1.0000,2.0224,0.0002,1,32
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,18,BoW,1605.8487,2066.6121,2536.4158,3671,3571,1.0000,1.8025,0.0007,1,91
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,18,WoB,1605.8487,1146.5016,2084.8870,3671,3571,1.0000,1.8025,0.0007,1,91
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,18,DarkUI,1605.8941,1247.1900,1415.4506,3671,51838,1.0000,1.8025,0.0005,1,69
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,24,BoW,2854.1225,3464.5471,3408.2386,5692,5331,1.0000,1.5429,0.0000,1,2
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,24,WoB,2854.1225,2245.4062,3250.3958,5692,5331,1.0000,1.5429,0.0000,1,2
+clearstem,QtRendering,InterVariable,TrueType,Inter Variable,24,DarkUI,2853.7886,2378.3132,2163.4525,5692,51840,1.0000,1.5429,0.0000,1,2
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,13,BoW,1052.0235,1335.1035,1775.3323,1894,0,1.0000,1.7328,1.0427,130,1639
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,13,WoB,1052.0235,770.4789,1545.9852,1894,0,1.0000,1.7328,1.0427,130,1639
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,13,DarkUI,1051.5048,831.4569,1042.2064,1894,51840,1.0000,1.7328,0.7589,101,1637
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,15,BoW,1361.7451,1691.0699,2106.6310,2422,0,1.0000,1.6288,1.2071,120,1972
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,15,WoB,1361.7451,1038.2131,1958.0337,2422,0,1.0000,1.6288,1.2071,120,1972
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,15,DarkUI,1361.2482,1107.8262,1307.9109,2422,51840,1.0000,1.6288,0.8782,93,1970
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,18,BoW,1900.8745,2290.6618,2542.5082,3137,0,1.0000,1.5152,1.4453,107,2412
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,18,WoB,1900.8745,1511.7627,2485.8231,3137,0,1.0000,1.5152,1.4453,107,2412
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,18,DarkUI,1900.4360,1596.4525,1649.8352,3137,51840,1.0000,1.5152,1.0527,83,2411
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,24,BoW,3165.3255,3700.5620,3433.2172,4789,0,1.0000,1.4058,1.4298,93,3031
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,24,WoB,3165.3255,2632.3012,3389.3102,4789,0,1.0000,1.4058,1.4298,93,3031
+clearstem,NativeRendering,InterVariable,TrueType,Inter Variable,24,DarkUI,3164.3553,2747.7800,2246.3664,4789,51840,1.0000,1.4058,1.0417,72,3027
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,BoW,798.3723,1126.4903,1622.7770,2166,2112,1.0000,2.3812,0.0001,1,15
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,WoB,798.3723,473.0789,983.6688,2166,2112,1.0000,2.3812,0.0001,1,15
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,DarkUI,798.3627,544.3671,701.6416,2166,51839,1.0000,2.3812,0.0001,1,9
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,BoW,1001.6793,1375.3561,1933.5521,2642,2563,1.0000,2.1821,0.0002,1,34
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,WoB,1001.6793,630.3020,1283.4486,2642,2563,1.0000,2.1821,0.0002,1,34
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,DarkUI,1001.6070,711.6319,901.9032,2642,51840,1.0000,2.1821,0.0002,1,25
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,BoW,1382.7291,1818.9043,2388.4856,3349,3233,1.0000,1.9157,0.0001,1,13
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,WoB,1382.7291,949.4704,1857.0998,3349,3233,1.0000,1.9157,0.0001,1,13
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,DarkUI,1382.6114,1044.0280,1271.9505,3349,51840,1.0000,1.9157,0.0001,1,10
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,BoW,2472.6131,3062.1278,3253.3400,5123,4881,1.0000,1.6290,0.0011,1,129
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,WoB,2472.6131,1879.7824,2960.3093,5123,4881,1.0000,1.6290,0.0011,1,129
+clearstem,QtRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,DarkUI,2472.7489,2010.1466,1984.4989,5123,51839,1.0000,1.6290,0.0008,1,102
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,BoW,913.5922,1178.5895,1693.5369,1714,0,1.0000,1.8198,0.9868,99,1499
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,WoB,913.5922,647.6591,1378.5056,1714,0,1.0000,1.8198,0.9868,99,1499
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,13,DarkUI,913.2732,705.6908,939.0212,1714,51840,1.0000,1.8198,0.7186,77,1499
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,BoW,1185.4980,1497.6709,1986.4030,2127,0,1.0000,1.7133,1.1465,101,1833
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,WoB,1185.4980,874.1429,1748.8601,2127,0,1.0000,1.7133,1.1465,101,1833
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,15,DarkUI,1184.9759,941.7206,1177.4391,2127,51840,1.0000,1.7133,0.8343,78,1831
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,BoW,1662.9373,2062.1124,2443.8899,2774,0,1.0000,1.6320,1.3788,101,2225
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,WoB,1662.9373,1263.5190,2255.9731,2774,0,1.0000,1.6320,1.3788,101,2225
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,18,DarkUI,1662.2836,1350.6319,1508.7268,2774,51840,1.0000,1.6320,1.0025,79,2224
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,BoW,2757.9922,3274.8246,3283.1508,4251,0,1.0000,1.4617,1.3815,79,2811
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,WoB,2757.9922,2240.4512,3208.2157,4251,0,1.0000,1.4617,1.3815,79,2811
+clearstem,NativeRendering,IBMPlexSans,TrueType,IBM Plex Sans,24,DarkUI,2757.5452,2353.5300,2129.4978,4251,51840,1.0000,1.4617,1.0072,61,2809
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,13,BoW,778.8214,1096.5669,1618.8558,2062,1974,1.0000,2.3670,0.0003,1,37
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,13,WoB,778.8214,463.2679,981.6812,2062,1974,1.0000,2.3670,0.0003,1,37
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,13,DarkUI,778.8819,532.4295,700.4119,2062,51840,1.0000,2.3670,0.0002,1,26
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,15,BoW,970.2490,1346.7804,1944.5729,2526,2414,1.0000,2.2634,0.0004,1,42
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,15,WoB,970.2490,595.0246,1214.7998,2526,2414,1.0000,2.2634,0.0004,1,42
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,15,DarkUI,970.1790,677.2555,862.6702,2526,51840,1.0000,2.2634,0.0003,1,33
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,18,BoW,1336.1890,1774.2807,2406.6338,3246,3120,1.0000,1.9806,0.0002,1,22
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,18,WoB,1336.1890,895.8328,1726.0411,3246,3120,1.0000,1.9806,0.0002,1,22
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,18,DarkUI,1336.2511,992.8845,1197.3910,3246,51840,1.0000,1.9806,0.0001,1,18
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,24,BoW,2372.2446,2972.4584,3341.7842,5020,4776,1.0000,1.6816,0.0007,1,82
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,24,WoB,2372.2446,1767.6648,2866.3252,5020,4776,1.0000,1.6816,0.0007,1,82
+clearstem,QtRendering,SourceSerif4,CFF,Source Serif 4,24,DarkUI,2372.2450,1900.7822,1936.5003,5020,51840,1.0000,1.6816,0.0005,1,61
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,BoW,907.1569,1183.0309,1685.9940,1727,0,1.0000,1.8749,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,WoB,907.1569,630.9890,1321.0102,1727,0,1.0000,1.8749,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,13,DarkUI,906.8046,691.3078,904.5975,1727,51840,1.0000,1.8749,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,BoW,1172.4980,1489.6781,2008.6450,2157,0,1.0000,1.7393,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,WoB,1172.4980,856.4702,1688.6730,2157,0,1.0000,1.7393,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,15,DarkUI,1172.0868,925.1912,1143.9715,2157,51840,1.0000,1.7393,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,BoW,1561.8353,1936.7094,2474.1777,2705,0,1.0000,1.6322,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,WoB,1561.8353,1186.5615,2176.6491,2705,0,1.0000,1.6322,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,18,DarkUI,1561.3977,1268.2911,1465.3426,2705,51840,1.0000,1.6322,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,BoW,2476.6745,3001.3570,3370.5948,4045,0,1.0000,1.5376,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,WoB,2476.6745,1952.0370,3093.6231,4045,0,1.0000,1.5376,0.0000,0,0
+clearstem,NativeRendering,SourceSerif4,CFF,Source Serif 4,24,DarkUI,2476.0708,2066.5172,2070.3836,4045,51840,1.0000,1.5376,0.0000,0,0
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,BoW,927.4608,1219.2130,1775.5430,2425,2318,1.0000,1.9045,0.0002,1,29
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,WoB,927.4608,640.1799,1365.6929,2425,2318,1.0000,1.9045,0.0002,1,29
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,13,DarkUI,927.5445,702.6515,937.8046,2425,51840,1.0000,1.9045,0.0001,1,17
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,BoW,1171.5866,1539.2338,2068.9664,2944,2796,1.0000,1.9140,0.0006,1,63
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,WoB,1171.5866,804.2155,1601.8302,2944,2796,1.0000,1.9140,0.0006,1,63
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,15,DarkUI,1171.8028,884.8921,1098.0116,2944,51840,1.0000,1.9140,0.0004,1,51
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,BoW,1634.7173,2096.1296,2563.2272,3762,3524,1.0000,1.7873,0.0001,1,14
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,WoB,1634.7173,1172.8132,2129.0657,3762,3524,1.0000,1.7873,0.0001,1,14
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,18,DarkUI,1634.8728,1274.2344,1446.1871,3762,51840,1.0000,1.7873,0.0001,1,12
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,BoW,2909.6224,3528.6941,3479.7153,5715,5141,1.0000,1.5401,0.0011,1,119
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,WoB,2909.6224,2291.2751,3311.3843,5715,5141,1.0000,1.5401,0.0011,1,119
+clearstem,QtRendering,GeistMono,CFF,GeistMono Nerd Font,24,DarkUI,2909.6987,2426.7033,2205.7311,5715,51840,1.0000,1.5401,0.0008,1,98
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,BoW,1067.4863,1351.0975,1799.9838,2041,0,1.0000,1.7087,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,WoB,1067.4863,790.6963,1619.7240,2041,0,1.0000,1.7087,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,13,DarkUI,1067.0410,850.0541,1087.6053,2041,51840,1.0000,1.7087,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,BoW,1385.6549,1723.0813,2114.2017,2403,0,1.0000,1.6436,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,WoB,1385.6549,1048.3415,1957.9228,2403,0,1.0000,1.6436,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,15,DarkUI,1385.1549,1121.5016,1309.0182,2403,51840,1.0000,1.6436,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,BoW,1869.1765,2261.3860,2575.6425,3010,0,1.0000,1.5386,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,WoB,1869.1765,1469.7927,2452.0157,3010,0,1.0000,1.5386,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,18,DarkUI,1868.3973,1557.2537,1633.5722,3010,51840,1.0000,1.5386,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,BoW,2973.9961,3487.3212,3488.7856,4581,0,1.0000,1.4180,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,WoB,2973.9961,2459.3073,3452.2159,4581,0,1.0000,1.4180,0.0000,0,0
+clearstem,NativeRendering,GeistMono,CFF,GeistMono Nerd Font,24,DarkUI,2973.4209,2571.4107,2287.4952,4581,51840,1.0000,1.4180,0.0000,0,0
