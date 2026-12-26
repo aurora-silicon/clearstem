@@ -23,6 +23,8 @@
 #import <Foundation/Foundation.h>
 #import <CoreText/CoreText.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import <CommonCrypto/CommonDigest.h>
+#include <sys/utsname.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -60,14 +62,15 @@ static const ScriptSpec *find_script(const char *name) {
 }
 
 typedef enum {
-    RENDER_ALPHA_SMOOTH = 0,     /* Pure geometric coverage mask (kCGImageAlphaOnly), smooth=YES */
-    RENDER_ALPHA_NOSMOOTH = 1,   /* Pure geometric coverage mask (kCGImageAlphaOnly), smooth=NO  */
-    RENDER_BOW_SRGB_SMOOTH = 2,  /* Black on White in kCGColorSpaceSRGB, smooth=YES */
-    RENDER_BOW_SRGB_NOSMOOTH = 3,/* Black on White in kCGColorSpaceSRGB, smooth=NO  */
-    RENDER_WOB_SRGB_SMOOTH = 4,  /* White on Black in kCGColorSpaceSRGB, smooth=YES */
-    RENDER_BLUE_SRGB_SMOOTH = 5, /* #007AFF on White in kCGColorSpaceSRGB, smooth=YES */
-    RENDER_BOW_LINEAR_SMOOTH = 6,/* Black on White in kCGColorSpaceLinearSRGB, smooth=YES */
-    RENDER_MODE_COUNT = 7
+    RENDER_ALPHA_SMOOTH = 0,       /* Pure geometric coverage mask (kCGImageAlphaOnly), smooth=YES */
+    RENDER_ALPHA_NOSMOOTH = 1,     /* Pure geometric coverage mask (kCGImageAlphaOnly), smooth=NO  */
+    RENDER_BOW_SRGB_SMOOTH = 2,    /* Black on White in kCGColorSpaceSRGB, smooth=YES */
+    RENDER_BOW_SRGB_NOSMOOTH = 3,  /* Black on White in kCGColorSpaceSRGB, smooth=NO  */
+    RENDER_WOB_SRGB_SMOOTH = 4,    /* White on Black in kCGColorSpaceSRGB, smooth=YES */
+    RENDER_BLUE_SRGB_SMOOTH = 5,   /* #007AFF on White in kCGColorSpaceSRGB, smooth=YES */
+    RENDER_BOW_LINEAR_SMOOTH = 6,  /* Black on White in kCGColorSpaceLinearSRGB, smooth=YES */
+    RENDER_BOW_LINEAR_NOSMOOTH = 7,/* Black on White in kCGColorSpaceLinearSRGB, smooth=NO  */
+    RENDER_MODE_COUNT = 8
 } RenderMode;
 
 static const char *MODE_NAMES[RENDER_MODE_COUNT] = {
@@ -77,7 +80,8 @@ static const char *MODE_NAMES[RENDER_MODE_COUNT] = {
     "bow_srgb_nosmooth",
     "wob_srgb_smooth",
     "blue_srgb_smooth",
-    "bow_linear_smooth"
+    "bow_linear_smooth",
+    "bow_linear_nosmooth"
 };
 
 typedef struct {
@@ -91,7 +95,9 @@ static CoverageBmp render_ct_glyph(CTFontRef font, CGGlyph glyph, double ppem,
     int W = pad * 2, H = pad * 2;
     uint8_t *cov = calloc((size_t)(W * H), 1);
 
-    BOOL smooth = (mode != RENDER_ALPHA_NOSMOOTH && mode != RENDER_BOW_SRGB_NOSMOOTH);
+    BOOL smooth = (mode != RENDER_ALPHA_NOSMOOTH &&
+                   mode != RENDER_BOW_SRGB_NOSMOOTH &&
+                   mode != RENDER_BOW_LINEAR_NOSMOOTH);
     CGPoint pos = CGPointMake(pad / 2.0 + dx, pad / 2.0);
 
     if (mode == RENDER_ALPHA_SMOOTH || mode == RENDER_ALPHA_NOSMOOTH) {
@@ -111,7 +117,7 @@ static CoverageBmp render_ct_glyph(CTFontRef font, CGGlyph glyph, double ppem,
     }
 
     uint8_t *rgba = calloc((size_t)(W * H * 4), 1);
-    BOOL is_linear = (mode == RENDER_BOW_LINEAR_SMOOTH);
+    BOOL is_linear = (mode == RENDER_BOW_LINEAR_SMOOTH || mode == RENDER_BOW_LINEAR_NOSMOOTH);
     CGColorSpaceRef cs = CGColorSpaceCreateWithName(
         is_linear ? kCGColorSpaceLinearSRGB : kCGColorSpaceSRGB);
     CGContextRef ctx = CGBitmapContextCreate(
@@ -293,35 +299,69 @@ int main(int argc, const char **argv) {
         }
         const ScriptSpec *ss = find_script(script_name);
 
-        /* Verify empirically whether CGContextSetShouldSmoothFonts changes pixels @ 14 ppem */
+        /* Provenance: macOS build, CPU arch, AppleFontSmoothing defaults, and font SHA-256 */
+        struct utsname un;
+        uname(&un);
+        NSString *osVer = [[NSProcessInfo processInfo] operatingSystemVersionString];
+        NSUserDefaults *defs = [NSUserDefaults standardUserDefaults];
+        id smoothPref = [defs objectForKey:@"AppleFontSmoothing"];
+        id smoothDisabled = [defs objectForKey:@"CGFontRenderingFontSmoothingDisabled"];
+
+        NSData *fontBytes = [NSData dataWithContentsOfFile:[NSString stringWithUTF8String:font_path]];
+        unsigned char digest[CC_SHA256_DIGEST_LENGTH] = {0};
+        if (fontBytes) CC_SHA256(fontBytes.bytes, (CC_LONG)fontBytes.length, digest);
+        char sha_hex[65] = {0};
+        for (int i = 0; i < CC_SHA256_DIGEST_LENGTH; i++) sprintf(sha_hex + i * 2, "%02x", digest[i]);
+
+        /* Verify empirically:
+         *  (a) whether CGContextSetShouldSmoothFonts changes pixels @ 14 ppem
+         *  (b) whether kCGImageAlphaOnly matches kCGColorSpaceLinearSRGB RGB (nosmooth) */
         CTFontRef f14 = CTFontCreateWithFontDescriptor(desc, 14.0, NULL);
         CGGlyph sample_g[24] = {0}, counter_g[24] = {0};
         int n_sample = shape_unique_ct_glyphs(f14, ss->sample_utf8, sample_g, 12);
         int n_counter = shape_unique_ct_glyphs(f14, ss->counters_utf8, counter_g, 10);
 
-        int smooth_changed_alpha = 0, smooth_changed_srgb = 0;
-        double smooth_l1_srgb = 0.0;
+        int smooth_changed_alpha = 0, smooth_changed_srgb = 0, alpha_vs_linrgb_diff = 0;
+        int alpha_vs_linrgb_max = 0;
+        double smooth_l1_srgb = 0.0, alpha_vs_linrgb_l1 = 0.0;
         for (int i = 0; i < n_sample; i++) {
             CoverageBmp a1 = render_ct_glyph(f14, sample_g[i], 14.0, 0.0, RENDER_ALPHA_SMOOTH);
             CoverageBmp a0 = render_ct_glyph(f14, sample_g[i], 14.0, 0.0, RENDER_ALPHA_NOSMOOTH);
             CoverageBmp s1 = render_ct_glyph(f14, sample_g[i], 14.0, 0.0, RENDER_BOW_SRGB_SMOOTH);
             CoverageBmp s0 = render_ct_glyph(f14, sample_g[i], 14.0, 0.0, RENDER_BOW_SRGB_NOSMOOTH);
+            CoverageBmp l0 = render_ct_glyph(f14, sample_g[i], 14.0, 0.0, RENDER_BOW_LINEAR_NOSMOOTH);
             for (int p = 0; p < a1.width * a1.height; p++) {
                 if (a1.cov[p] != a0.cov[p]) smooth_changed_alpha++;
                 if (s1.cov[p] != s0.cov[p]) {
                     smooth_changed_srgb++;
                     smooth_l1_srgb += fabs((double)s1.cov[p] - (double)s0.cov[p]) / 255.0;
                 }
+                int ad = abs((int)a0.cov[p] - (int)l0.cov[p]);
+                if (ad > 1) alpha_vs_linrgb_diff++;
+                if (ad > alpha_vs_linrgb_max) alpha_vs_linrgb_max = ad;
+                alpha_vs_linrgb_l1 += ad / 255.0;
             }
-            free(a1.cov); free(a0.cov); free(s1.cov); free(s0.cov);
+            free(a1.cov); free(a0.cov); free(s1.cov); free(s0.cov); free(l0.cov);
         }
-        printf("macOS CoreText verification @ 14 ppem (%d shaped glyphs, script=%s, wght=%d):\n",
-               n_sample, script_name, wght);
-        printf("  smooth vs nosmooth diff: alpha_only=%d px, bow_srgb=%d px (L1=%.3f)\n",
+        printf("macOS CoreText verification (%s, arch=%s):\n", [osVer UTF8String], un.machine);
+        printf("  font=%s sha256=%s\n", font_path, sha_hex);
+        printf("  prefs: AppleFontSmoothing=%s, CGFontRenderingFontSmoothingDisabled=%s\n",
+               smoothPref ? [[smoothPref description] UTF8String] : "(unset)",
+               smoothDisabled ? [[smoothDisabled description] UTF8String] : "(unset)");
+        printf("  @ 14 ppem (%d shaped glyphs, script=%s, wght=%d):\n", n_sample, script_name, wght);
+        printf("    smooth vs nosmooth:     alpha_only=%d px, bow_srgb=%d px (L1=%.3f)\n",
                smooth_changed_alpha, smooth_changed_srgb, smooth_l1_srgb);
+        printf("    alpha_only vs lin_rgb (nosmooth): diff>1=%d px, max_diff=%d, L1=%.3f\n",
+               alpha_vs_linrgb_diff, alpha_vs_linrgb_max, alpha_vs_linrgb_l1);
         CFRelease(f14);
 
         FILE *out = fopen(out_path, "w");
+        fprintf(out, "# os=\"%s\" arch=%s font_sha256=%s AppleFontSmoothing=%s CGFontRenderingFontSmoothingDisabled=%s "
+                     "smooth_changed_alpha_px=%d smooth_changed_srgb_px=%d alpha_vs_linrgb_max_diff=%d\n",
+                [osVer UTF8String], un.machine, sha_hex,
+                smoothPref ? [[smoothPref description] UTF8String] : "unset",
+                smoothDisabled ? [[smoothDisabled description] UTF8String] : "unset",
+                smooth_changed_alpha, smooth_changed_srgb, alpha_vs_linrgb_max);
         fprintf(out, "mode,script,wght,ppem,n_glyphs,avg_norm_ink,first_glyph_norm_ink,"
                      "holes_12,area_12,subpixel_energy_swing_pct,smooth_changed_srgb_px\n");
 
