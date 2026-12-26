@@ -1,0 +1,661 @@
+font,ppem,glyph_cp,config,min_interior_cov,open_interior_px,ink_sum
+Adwaita Sans,13.33,U+0065,stock_hintnone,0.000,7,23.576
+Adwaita Sans,13.33,U+0065,hintnone_tt_default,0.000,4,27.875
+Adwaita Sans,13.33,U+0065,hintnone_tt_light,0.000,5,26.173
+Adwaita Sans,13.33,U+0065,hintslight_af_default,0.000,6,23.894
+Adwaita Sans,13.33,U+0065,hintslight_af_light,0.000,6,23.204
+Adwaita Sans,13.33,U+0061,stock_hintnone,0.000,6,23.204
+Adwaita Sans,13.33,U+0061,hintnone_tt_default,0.000,6,27.494
+Adwaita Sans,13.33,U+0061,hintnone_tt_light,0.000,6,25.847
+Adwaita Sans,13.33,U+0061,hintslight_af_default,0.000,6,23.533
+Adwaita Sans,13.33,U+0061,hintslight_af_light,0.000,6,22.906
+Adwaita Sans,13.33,U+006F,stock_hintnone,0.000,18,21.553
+Adwaita Sans,13.33,U+006F,hintnone_tt_default,0.000,17,25.502
+Adwaita Sans,13.33,U+006F,hintnone_tt_light,0.000,17,24.098
+Adwaita Sans,13.33,U+006F,hintslight_af_default,0.000,16,21.788
+Adwaita Sans,13.33,U+006F,hintslight_af_light,0.000,16,21.129
+Adwaita Sans,13.33,U+0067,stock_hintnone,0.000,17,31.463
+Adwaita Sans,13.33,U+0067,hintnone_tt_default,0.000,17,37.294
+Adwaita Sans,13.33,U+0067,hintnone_tt_light,0.000,17,35.063
+Adwaita Sans,13.33,U+0067,hintslight_af_default,0.000,16,32.929
+Adwaita Sans,13.33,U+0067,hintslight_af_light,0.000,16,31.863
+Adwaita Sans,13.33,U+0030,stock_hintnone,0.000,28,26.894
+Adwaita Sans,13.33,U+0030,hintnone_tt_default,0.000,25,32.047
+Adwaita Sans,13.33,U+0030,hintnone_tt_light,0.000,26,30.008
+Adwaita Sans,13.33,U+0030,hintslight_af_default,0.000,24,26.616
+Adwaita Sans,13.33,U+0030,hintslight_af_light,0.000,24,25.765
+Adwaita Sans,13.33,U+0038,stock_hintnone,0.000,20,30.957
+Adwaita Sans,13.33,U+0038,hintnone_tt_default,0.000,18,36.424
+Adwaita Sans,13.33,U+0038,hintnone_tt_light,0.000,19,34.376
+Adwaita Sans,13.33,U+0038,hintslight_af_default,0.000,16,30.478
+Adwaita Sans,13.33,U+0038,hintslight_af_light,0.000,17,29.749
+Adwaita Sans,15.00,U+0065,stock_hintnone,0.000,7,29.988
+Adwaita Sans,15.00,U+0065,hintnone_tt_default,0.000,8,34.243
+Adwaita Sans,15.00,U+0065,hintnone_tt_light,0.000,8,32.835
+Adwaita Sans,15.00,U+0065,hintslight_af_default,0.000,7,29.890
+Adwaita Sans,15.00,U+0065,hintslight_af_light,0.000,7,29.502
+Adwaita Sans,15.00,U+0061,stock_hintnone,0.000,10,29.420
+Adwaita Sans,15.00,U+0061,hintnone_tt_default,0.000,9,33.922
+Adwaita Sans,15.00,U+0061,hintnone_tt_light,0.000,9,32.424
+Adwaita Sans,15.00,U+0061,hintslight_af_default,0.000,8,30.145
+Adwaita Sans,15.00,U+0061,hintslight_af_light,0.000,9,29.494
+Adwaita Sans,15.00,U+006F,stock_hintnone,0.000,26,27.090
+Adwaita Sans,15.00,U+006F,hintnone_tt_default,0.000,23,31.176
+Adwaita Sans,15.00,U+006F,hintnone_tt_light,0.000,24,29.824
+Adwaita Sans,15.00,U+006F,hintslight_af_default,0.000,24,27.373
+Adwaita Sans,15.00,U+006F,hintslight_af_light,0.000,24,26.945
+Adwaita Sans,15.00,U+0067,stock_hintnone,0.000,23,39.592
+Adwaita Sans,15.00,U+0067,hintnone_tt_default,0.000,21,45.737
+Adwaita Sans,15.00,U+0067,hintnone_tt_light,0.000,21,43.745
+Adwaita Sans,15.00,U+0067,hintslight_af_default,0.000,22,40.682
+Adwaita Sans,15.00,U+0067,hintslight_af_light,0.000,23,39.937
+Adwaita Sans,15.00,U+0030,stock_hintnone,0.000,37,34.055
+Adwaita Sans,15.00,U+0030,hintnone_tt_default,0.000,33,39.247
+Adwaita Sans,15.00,U+0030,hintnone_tt_light,0.000,35,37.678
+Adwaita Sans,15.00,U+0030,hintslight_af_default,0.000,35,35.553
+Adwaita Sans,15.00,U+0030,hintslight_af_light,0.000,35,35.039
+Adwaita Sans,15.00,U+0038,stock_hintnone,0.000,28,39.161
+Adwaita Sans,15.00,U+0038,hintnone_tt_default,0.000,23,44.835
+Adwaita Sans,15.00,U+0038,hintnone_tt_light,0.000,24,42.882
+Adwaita Sans,15.00,U+0038,hintslight_af_default,0.000,28,40.812
+Adwaita Sans,15.00,U+0038,hintslight_af_light,0.000,28,40.090
+Adwaita Sans,16.67,U+0065,stock_hintnone,0.000,10,37.035
+Adwaita Sans,16.67,U+0065,hintnone_tt_default,0.000,10,42.020
+Adwaita Sans,16.67,U+0065,hintnone_tt_light,0.000,10,40.510
+Adwaita Sans,16.67,U+0065,hintslight_af_default,0.000,10,37.980
+Adwaita Sans,16.67,U+0065,hintslight_af_light,0.000,11,36.965
+Adwaita Sans,16.67,U+0061,stock_hintnone,0.000,11,36.400
+Adwaita Sans,16.67,U+0061,hintnone_tt_default,0.000,10,41.396
+Adwaita Sans,16.67,U+0061,hintnone_tt_light,0.000,10,39.714
+Adwaita Sans,16.67,U+0061,hintslight_af_default,0.000,10,37.282
+Adwaita Sans,16.67,U+0061,hintslight_af_light,0.000,10,36.471
+Adwaita Sans,16.67,U+006F,stock_hintnone,0.000,30,33.376
+Adwaita Sans,16.67,U+006F,hintnone_tt_default,0.000,27,37.725
+Adwaita Sans,16.67,U+006F,hintnone_tt_light,0.000,27,36.373
+Adwaita Sans,16.67,U+006F,hintslight_af_default,0.000,28,34.098
+Adwaita Sans,16.67,U+006F,hintslight_af_light,0.000,28,33.278
+Adwaita Sans,16.67,U+0067,stock_hintnone,0.000,25,48.773
+Adwaita Sans,16.67,U+0067,hintnone_tt_default,0.000,22,55.604
+Adwaita Sans,16.67,U+0067,hintnone_tt_light,0.000,22,53.325
+Adwaita Sans,16.67,U+0067,hintslight_af_default,0.000,25,49.855
+Adwaita Sans,16.67,U+0067,hintslight_af_light,0.000,25,48.624
+Adwaita Sans,16.67,U+0030,stock_hintnone,0.000,43,42.180
+Adwaita Sans,16.67,U+0030,hintnone_tt_default,0.000,41,47.929
+Adwaita Sans,16.67,U+0030,hintnone_tt_light,0.000,43,46.043
+Adwaita Sans,16.67,U+0030,hintslight_af_default,0.000,40,43.188
+Adwaita Sans,16.67,U+0030,hintslight_af_light,0.000,40,42.341
+Adwaita Sans,16.67,U+0038,stock_hintnone,0.000,32,48.224
+Adwaita Sans,16.67,U+0038,hintnone_tt_default,0.000,31,54.647
+Adwaita Sans,16.67,U+0038,hintnone_tt_light,0.000,31,52.271
+Adwaita Sans,16.67,U+0038,hintslight_af_default,0.000,29,49.341
+Adwaita Sans,16.67,U+0038,hintslight_af_light,0.000,30,48.384
+Adwaita Sans,17.50,U+0065,stock_hintnone,0.000,9,40.694
+Adwaita Sans,17.50,U+0065,hintnone_tt_default,0.000,8,45.243
+Adwaita Sans,17.50,U+0065,hintnone_tt_light,0.000,9,44.024
+Adwaita Sans,17.50,U+0065,hintslight_af_default,0.000,9,44.082
+Adwaita Sans,17.50,U+0065,hintslight_af_light,0.000,9,43.020
+Adwaita Sans,17.50,U+0061,stock_hintnone,0.000,13,40.110
+Adwaita Sans,17.50,U+0061,hintnone_tt_default,0.000,12,44.839
+Adwaita Sans,17.50,U+0061,hintnone_tt_light,0.000,12,43.612
+Adwaita Sans,17.50,U+0061,hintslight_af_default,0.000,9,43.510
+Adwaita Sans,17.50,U+0061,hintslight_af_light,0.000,9,42.608
+Adwaita Sans,17.50,U+006F,stock_hintnone,0.000,32,36.631
+Adwaita Sans,17.50,U+006F,hintnone_tt_default,0.000,29,40.945
+Adwaita Sans,17.50,U+006F,hintnone_tt_light,0.000,29,39.820
+Adwaita Sans,17.50,U+006F,hintslight_af_default,0.000,28,39.725
+Adwaita Sans,17.50,U+006F,hintslight_af_light,0.000,28,38.835
+Adwaita Sans,17.50,U+0067,stock_hintnone,0.000,29,53.690
+Adwaita Sans,17.50,U+0067,hintnone_tt_default,0.000,27,60.235
+Adwaita Sans,17.50,U+0067,hintnone_tt_light,0.000,28,58.463
+Adwaita Sans,17.50,U+0067,hintslight_af_default,0.000,28,59.761
+Adwaita Sans,17.50,U+0067,hintslight_af_light,0.000,28,58.420
+Adwaita Sans,17.50,U+0030,stock_hintnone,0.000,44,46.494
+Adwaita Sans,17.50,U+0030,hintnone_tt_default,0.000,43,52.161
+Adwaita Sans,17.50,U+0030,hintnone_tt_light,0.000,43,50.561
+Adwaita Sans,17.50,U+0030,hintslight_af_default,0.000,41,49.388
+Adwaita Sans,17.50,U+0030,hintslight_af_light,0.000,41,48.439
+Adwaita Sans,17.50,U+0038,stock_hintnone,0.000,36,52.737
+Adwaita Sans,17.50,U+0038,hintnone_tt_default,0.000,31,59.102
+Adwaita Sans,17.50,U+0038,hintnone_tt_light,0.000,34,57.294
+Adwaita Sans,17.50,U+0038,hintslight_af_default,0.000,29,56.529
+Adwaita Sans,17.50,U+0038,hintslight_af_light,0.000,35,55.298
+Adwaita Sans,18.33,U+0065,stock_hintnone,0.000,12,44.624
+Adwaita Sans,18.33,U+0065,hintnone_tt_default,0.000,11,49.271
+Adwaita Sans,18.33,U+0065,hintnone_tt_light,0.000,11,48.102
+Adwaita Sans,18.33,U+0065,hintslight_af_default,0.000,10,46.275
+Adwaita Sans,18.33,U+0065,hintslight_af_light,0.000,10,45.012
+Adwaita Sans,18.33,U+0061,stock_hintnone,0.000,14,43.788
+Adwaita Sans,18.33,U+0061,hintnone_tt_default,0.000,12,48.792
+Adwaita Sans,18.33,U+0061,hintnone_tt_light,0.000,12,47.510
+Adwaita Sans,18.33,U+0061,hintslight_af_default,0.000,10,45.541
+Adwaita Sans,18.33,U+0061,hintslight_af_light,0.000,11,44.588
+Adwaita Sans,18.33,U+006F,stock_hintnone,0.000,34,40.184
+Adwaita Sans,18.33,U+006F,hintnone_tt_default,0.000,33,44.627
+Adwaita Sans,18.33,U+006F,hintnone_tt_light,0.000,32,43.349
+Adwaita Sans,18.33,U+006F,hintslight_af_default,0.000,30,41.655
+Adwaita Sans,18.33,U+006F,hintslight_af_light,0.000,30,40.506
+Adwaita Sans,18.33,U+0067,stock_hintnone,0.000,31,59.039
+Adwaita Sans,18.33,U+0067,hintnone_tt_default,0.000,29,65.835
+Adwaita Sans,18.33,U+0067,hintnone_tt_light,0.000,29,63.980
+Adwaita Sans,18.33,U+0067,hintslight_af_default,0.000,29,62.612
+Adwaita Sans,18.33,U+0067,hintslight_af_light,0.000,30,61.133
+Adwaita Sans,18.33,U+0030,stock_hintnone,0.000,53,51.169
+Adwaita Sans,18.33,U+0030,hintnone_tt_default,0.000,50,57.020
+Adwaita Sans,18.33,U+0030,hintnone_tt_light,0.000,52,55.369
+Adwaita Sans,18.33,U+0030,hintslight_af_default,0.000,48,51.886
+Adwaita Sans,18.33,U+0030,hintslight_af_light,0.000,48,50.863
+Adwaita Sans,18.33,U+0038,stock_hintnone,0.000,40,57.851
+Adwaita Sans,18.33,U+0038,hintnone_tt_default,0.000,37,64.231
+Adwaita Sans,18.33,U+0038,hintnone_tt_light,0.000,39,62.400
+Adwaita Sans,18.33,U+0038,hintslight_af_default,0.000,32,59.282
+Adwaita Sans,18.33,U+0038,hintslight_af_light,0.000,34,57.980
+Adwaita Sans,20.00,U+0065,stock_hintnone,0.000,16,53.118
+Adwaita Sans,20.00,U+0065,hintnone_tt_default,0.000,14,58.243
+Adwaita Sans,20.00,U+0065,hintnone_tt_light,0.000,15,56.404
+Adwaita Sans,20.00,U+0065,hintslight_af_default,0.000,10,54.902
+Adwaita Sans,20.00,U+0065,hintslight_af_light,0.000,10,53.886
+Adwaita Sans,20.00,U+0061,stock_hintnone,0.000,15,52.373
+Adwaita Sans,20.00,U+0061,hintnone_tt_default,0.000,14,57.922
+Adwaita Sans,20.00,U+0061,hintnone_tt_light,0.000,15,55.925
+Adwaita Sans,20.00,U+0061,hintslight_af_default,0.000,13,54.263
+Adwaita Sans,20.00,U+0061,hintslight_af_light,0.000,13,53.227
+Adwaita Sans,20.00,U+006F,stock_hintnone,0.000,40,48.051
+Adwaita Sans,20.00,U+006F,hintnone_tt_default,0.000,38,52.957
+Adwaita Sans,20.00,U+006F,hintnone_tt_light,0.000,39,51.063
+Adwaita Sans,20.00,U+006F,hintslight_af_default,0.000,38,49.337
+Adwaita Sans,20.00,U+006F,hintslight_af_light,0.000,38,48.451
+Adwaita Sans,20.00,U+0067,stock_hintnone,0.000,38,70.227
+Adwaita Sans,20.00,U+0067,hintnone_tt_default,0.000,38,77.733
+Adwaita Sans,20.00,U+0067,hintnone_tt_light,0.000,38,74.933
+Adwaita Sans,20.00,U+0067,hintslight_af_default,0.000,38,73.435
+Adwaita Sans,20.00,U+0067,hintslight_af_light,0.000,38,71.882
+Adwaita Sans,20.00,U+0030,stock_hintnone,0.000,64,60.733
+Adwaita Sans,20.00,U+0030,hintnone_tt_default,0.000,61,67.251
+Adwaita Sans,20.00,U+0030,hintnone_tt_light,0.000,62,64.808
+Adwaita Sans,20.00,U+0030,hintslight_af_default,0.000,58,60.800
+Adwaita Sans,20.00,U+0030,hintslight_af_light,0.000,58,59.573
+Adwaita Sans,20.00,U+0038,stock_hintnone,0.000,46,68.984
+Adwaita Sans,20.00,U+0038,hintnone_tt_default,0.000,42,76.031
+Adwaita Sans,20.00,U+0038,hintnone_tt_light,0.000,44,73.443
+Adwaita Sans,20.00,U+0038,hintslight_af_default,0.000,40,69.561
+Adwaita Sans,20.00,U+0038,hintslight_af_light,0.000,40,68.016
+Noto Serif,13.33,U+0065,stock_hintnone,0.000,6,19.094
+Noto Serif,13.33,U+0065,hintnone_tt_default,0.000,4,22.984
+Noto Serif,13.33,U+0065,hintnone_tt_light,0.000,6,21.388
+Noto Serif,13.33,U+0065,hintslight_af_default,0.000,5,21.961
+Noto Serif,13.33,U+0065,hintslight_af_light,0.000,5,20.878
+Noto Serif,13.33,U+0061,stock_hintnone,1.000,0,20.361
+Noto Serif,13.33,U+0061,hintnone_tt_default,0.000,5,24.722
+Noto Serif,13.33,U+0061,hintnone_tt_light,0.000,5,23.059
+Noto Serif,13.33,U+0061,hintslight_af_default,0.000,5,23.157
+Noto Serif,13.33,U+0061,hintslight_af_light,1.000,0,21.659
+Noto Serif,13.33,U+006F,stock_hintnone,0.000,18,19.267
+Noto Serif,13.33,U+006F,hintnone_tt_default,0.000,16,23.255
+Noto Serif,13.33,U+006F,hintnone_tt_light,0.000,17,21.706
+Noto Serif,13.33,U+006F,hintslight_af_default,0.000,16,21.318
+Noto Serif,13.33,U+006F,hintslight_af_light,0.000,16,20.467
+Noto Serif,13.33,U+0067,stock_hintnone,1.000,0,28.380
+Noto Serif,13.33,U+0067,hintnone_tt_default,0.000,6,34.596
+Noto Serif,13.33,U+0067,hintnone_tt_light,0.000,6,32.212
+Noto Serif,13.33,U+0067,hintslight_af_default,0.000,11,33.553
+Noto Serif,13.33,U+0067,hintslight_af_light,0.000,12,31.867
+Noto Serif,13.33,U+0030,stock_hintnone,0.000,23,25.835
+Noto Serif,13.33,U+0030,hintnone_tt_default,0.000,21,30.933
+Noto Serif,13.33,U+0030,hintnone_tt_light,0.000,22,28.976
+Noto Serif,13.33,U+0030,hintslight_af_default,0.000,19,27.949
+Noto Serif,13.33,U+0030,hintslight_af_light,0.000,19,26.922
+Noto Serif,13.33,U+0038,stock_hintnone,0.000,17,26.835
+Noto Serif,13.33,U+0038,hintnone_tt_default,0.000,17,32.184
+Noto Serif,13.33,U+0038,hintnone_tt_light,0.000,17,30.051
+Noto Serif,13.33,U+0038,hintslight_af_default,0.000,16,28.914
+Noto Serif,13.33,U+0038,hintslight_af_light,0.000,16,27.537
+Noto Serif,15.00,U+0065,stock_hintnone,0.000,6,24.467
+Noto Serif,15.00,U+0065,hintnone_tt_default,0.000,5,28.478
+Noto Serif,15.00,U+0065,hintnone_tt_light,0.000,5,27.125
+Noto Serif,15.00,U+0065,hintslight_af_default,0.000,5,27.702
+Noto Serif,15.00,U+0065,hintslight_af_light,0.000,5,25.953
+Noto Serif,15.00,U+0061,stock_hintnone,0.000,8,25.875
+Noto Serif,15.00,U+0061,hintnone_tt_default,0.000,7,30.369
+Noto Serif,15.00,U+0061,hintnone_tt_light,0.000,7,28.863
+Noto Serif,15.00,U+0061,hintslight_af_default,0.000,7,29.694
+Noto Serif,15.00,U+0061,hintslight_af_light,0.000,7,27.992
+Noto Serif,15.00,U+006F,stock_hintnone,0.000,22,25.333
+Noto Serif,15.00,U+006F,hintnone_tt_default,0.000,18,29.416
+Noto Serif,15.00,U+006F,hintnone_tt_light,0.000,20,28.082
+Noto Serif,15.00,U+006F,hintslight_af_default,0.000,18,27.776
+Noto Serif,15.00,U+006F,hintslight_af_light,0.000,20,26.145
+Noto Serif,15.00,U+0067,stock_hintnone,0.000,7,36.145
+Noto Serif,15.00,U+0067,hintnone_tt_default,0.000,16,42.608
+Noto Serif,15.00,U+0067,hintnone_tt_light,0.000,6,40.404
+Noto Serif,15.00,U+0067,hintslight_af_default,0.000,20,44.965
+Noto Serif,15.00,U+0067,hintslight_af_light,0.000,20,42.102
+Noto Serif,15.00,U+0030,stock_hintnone,0.000,31,32.569
+Noto Serif,15.00,U+0030,hintnone_tt_default,0.000,27,37.753
+Noto Serif,15.00,U+0030,hintnone_tt_light,0.000,28,36.004
+Noto Serif,15.00,U+0030,hintslight_af_default,0.000,24,34.529
+Noto Serif,15.00,U+0030,hintslight_af_light,0.000,26,32.792
+Noto Serif,15.00,U+0038,stock_hintnone,0.000,24,33.820
+Noto Serif,15.00,U+0038,hintnone_tt_default,0.000,22,39.420
+Noto Serif,15.00,U+0038,hintnone_tt_light,0.000,22,37.506
+Noto Serif,15.00,U+0038,hintslight_af_default,0.000,18,35.831
+Noto Serif,15.00,U+0038,hintslight_af_light,0.000,19,33.592
+Noto Serif,16.67,U+0065,stock_hintnone,0.000,9,30.443
+Noto Serif,16.67,U+0065,hintnone_tt_default,0.000,9,35.020
+Noto Serif,16.67,U+0065,hintnone_tt_light,0.000,9,33.431
+Noto Serif,16.67,U+0065,hintslight_af_default,0.000,5,33.624
+Noto Serif,16.67,U+0065,hintslight_af_light,0.000,6,32.271
+Noto Serif,16.67,U+0061,stock_hintnone,1.000,0,31.965
+Noto Serif,16.67,U+0061,hintnone_tt_default,1.000,0,36.973
+Noto Serif,16.67,U+0061,hintnone_tt_light,1.000,0,35.275
+Noto Serif,16.67,U+0061,hintslight_af_default,0.000,8,35.463
+Noto Serif,16.67,U+0061,hintslight_af_light,0.000,8,34.765
+Noto Serif,16.67,U+006F,stock_hintnone,0.000,26,31.325
+Noto Serif,16.67,U+006F,hintnone_tt_default,0.000,25,35.886
+Noto Serif,16.67,U+006F,hintnone_tt_light,0.000,26,34.388
+Noto Serif,16.67,U+006F,hintslight_af_default,0.000,24,34.929
+Noto Serif,16.67,U+006F,hintslight_af_light,0.000,24,33.596
+Noto Serif,16.67,U+0067,stock_hintnone,0.000,24,44.624
+Noto Serif,16.67,U+0067,hintnone_tt_default,0.000,24,51.816
+Noto Serif,16.67,U+0067,hintnone_tt_light,0.000,24,49.471
+Noto Serif,16.67,U+0067,hintslight_af_default,0.000,23,52.710
+Noto Serif,16.67,U+0067,hintslight_af_light,0.000,23,50.412
+Noto Serif,16.67,U+0030,stock_hintnone,0.000,38,40.090
+Noto Serif,16.67,U+0030,hintnone_tt_default,0.000,34,45.851
+Noto Serif,16.67,U+0030,hintnone_tt_light,0.000,34,44.137
+Noto Serif,16.67,U+0030,hintslight_af_default,0.000,34,44.702
+Noto Serif,16.67,U+0030,hintslight_af_light,0.000,34,43.118
+Noto Serif,16.67,U+0038,stock_hintnone,0.000,28,41.804
+Noto Serif,16.67,U+0038,hintnone_tt_default,0.000,25,47.976
+Noto Serif,16.67,U+0038,hintnone_tt_light,0.000,25,45.882
+Noto Serif,16.67,U+0038,hintslight_af_default,0.000,24,47.157
+Noto Serif,16.67,U+0038,hintslight_af_light,0.000,25,45.455
+Noto Serif,17.50,U+0065,stock_hintnone,0.000,8,33.663
+Noto Serif,17.50,U+0065,hintnone_tt_default,0.000,8,37.894
+Noto Serif,17.50,U+0065,hintnone_tt_light,0.000,8,36.780
+Noto Serif,17.50,U+0065,hintslight_af_default,0.000,9,39.898
+Noto Serif,17.50,U+0065,hintslight_af_light,0.000,9,37.929
+Noto Serif,17.50,U+0061,stock_hintnone,1.000,0,35.282
+Noto Serif,17.50,U+0061,hintnone_tt_default,1.000,0,40.239
+Noto Serif,17.50,U+0061,hintnone_tt_light,1.000,0,39.004
+Noto Serif,17.50,U+0061,hintslight_af_default,0.000,10,41.514
+Noto Serif,17.50,U+0061,hintslight_af_light,0.000,11,40.184
+Noto Serif,17.50,U+006F,stock_hintnone,0.000,30,34.494
+Noto Serif,17.50,U+006F,hintnone_tt_default,0.000,28,38.937
+Noto Serif,17.50,U+006F,hintnone_tt_light,0.000,28,37.706
+Noto Serif,17.50,U+006F,hintslight_af_default,0.000,28,39.980
+Noto Serif,17.50,U+006F,hintslight_af_light,0.000,28,38.094
+Noto Serif,17.50,U+0067,stock_hintnone,0.000,26,49.353
+Noto Serif,17.50,U+0067,hintnone_tt_default,0.000,26,56.294
+Noto Serif,17.50,U+0067,hintnone_tt_light,0.000,26,54.392
+Noto Serif,17.50,U+0067,hintslight_af_default,0.000,22,58.557
+Noto Serif,17.50,U+0067,hintslight_af_light,0.000,24,55.259
+Noto Serif,17.50,U+0030,stock_hintnone,0.000,40,44.278
+Noto Serif,17.50,U+0030,hintnone_tt_default,0.000,40,49.965
+Noto Serif,17.50,U+0030,hintnone_tt_light,0.000,40,48.424
+Noto Serif,17.50,U+0030,hintslight_af_default,0.000,40,50.408
+Noto Serif,17.50,U+0030,hintslight_af_light,0.000,40,48.361
+Noto Serif,17.50,U+0038,stock_hintnone,0.000,33,46.075
+Noto Serif,17.50,U+0038,hintnone_tt_default,0.000,31,52.047
+Noto Serif,17.50,U+0038,hintnone_tt_light,0.000,32,50.310
+Noto Serif,17.50,U+0038,hintslight_af_default,0.000,28,52.831
+Noto Serif,17.50,U+0038,hintslight_af_light,0.000,31,50.216
+Noto Serif,18.33,U+0065,stock_hintnone,0.000,10,36.894
+Noto Serif,18.33,U+0065,hintnone_tt_default,0.000,10,41.271
+Noto Serif,18.33,U+0065,hintnone_tt_light,0.000,10,40.122
+Noto Serif,18.33,U+0065,hintslight_af_default,0.000,10,41.839
+Noto Serif,18.33,U+0065,hintslight_af_light,0.000,10,40.137
+Noto Serif,18.33,U+0061,stock_hintnone,0.000,13,38.827
+Noto Serif,18.33,U+0061,hintnone_tt_default,0.000,13,43.973
+Noto Serif,18.33,U+0061,hintnone_tt_light,0.000,13,42.616
+Noto Serif,18.33,U+0061,hintslight_af_default,0.000,13,43.467
+Noto Serif,18.33,U+0061,hintslight_af_light,0.000,11,42.627
+Noto Serif,18.33,U+006F,stock_hintnone,0.000,34,37.176
+Noto Serif,18.33,U+006F,hintnone_tt_default,0.000,34,41.871
+Noto Serif,18.33,U+006F,hintnone_tt_light,0.000,34,40.549
+Noto Serif,18.33,U+006F,hintslight_af_default,0.000,32,41.925
+Noto Serif,18.33,U+006F,hintslight_af_light,0.000,33,40.251
+Noto Serif,18.33,U+0067,stock_hintnone,0.000,16,54.263
+Noto Serif,18.33,U+0067,hintnone_tt_default,0.000,27,61.376
+Noto Serif,18.33,U+0067,hintnone_tt_light,0.000,27,59.427
+Noto Serif,18.33,U+0067,hintslight_af_default,0.000,22,61.384
+Noto Serif,18.33,U+0067,hintslight_af_light,0.000,24,58.686
+Noto Serif,18.33,U+0030,stock_hintnone,0.000,42,48.518
+Noto Serif,18.33,U+0030,hintnone_tt_default,0.000,42,54.459
+Noto Serif,18.33,U+0030,hintnone_tt_light,0.000,42,52.851
+Noto Serif,18.33,U+0030,hintslight_af_default,0.000,39,52.722
+Noto Serif,18.33,U+0030,hintslight_af_light,0.000,41,50.886
+Noto Serif,18.33,U+0038,stock_hintnone,0.000,35,50.467
+Noto Serif,18.33,U+0038,hintnone_tt_default,0.000,33,56.800
+Noto Serif,18.33,U+0038,hintnone_tt_light,0.000,34,55.145
+Noto Serif,18.33,U+0038,hintslight_af_default,0.000,33,55.373
+Noto Serif,18.33,U+0038,hintslight_af_light,0.000,33,52.976
+Noto Serif,20.00,U+0065,stock_hintnone,0.000,15,44.086
+Noto Serif,20.00,U+0065,hintnone_tt_default,0.000,13,48.871
+Noto Serif,20.00,U+0065,hintnone_tt_light,0.000,13,47.247
+Noto Serif,20.00,U+0065,hintslight_af_default,0.000,9,49.024
+Noto Serif,20.00,U+0065,hintslight_af_light,0.000,9,46.427
+Noto Serif,20.00,U+0061,stock_hintnone,0.000,15,46.196
+Noto Serif,20.00,U+0061,hintnone_tt_default,0.000,13,51.788
+Noto Serif,20.00,U+0061,hintnone_tt_light,0.000,13,49.765
+Noto Serif,20.00,U+0061,hintslight_af_default,0.000,15,52.906
+Noto Serif,20.00,U+0061,hintslight_af_light,0.000,16,50.337
+Noto Serif,20.00,U+006F,stock_hintnone,0.000,40,44.400
+Noto Serif,20.00,U+006F,hintnone_tt_default,0.000,38,49.510
+Noto Serif,20.00,U+006F,hintnone_tt_light,0.000,38,47.565
+Noto Serif,20.00,U+006F,hintslight_af_default,0.000,37,49.024
+Noto Serif,20.00,U+006F,hintslight_af_light,0.000,37,46.773
+Noto Serif,20.00,U+0067,stock_hintnone,0.000,37,64.675
+Noto Serif,20.00,U+0067,hintnone_tt_default,0.000,35,72.729
+Noto Serif,20.00,U+0067,hintnone_tt_light,0.000,37,69.906
+Noto Serif,20.00,U+0067,hintslight_af_default,0.000,36,75.475
+Noto Serif,20.00,U+0067,hintslight_af_light,0.000,34,71.839
+Noto Serif,20.00,U+0030,stock_hintnone,0.000,55,57.694
+Noto Serif,20.00,U+0030,hintnone_tt_default,0.000,52,64.255
+Noto Serif,20.00,U+0030,hintnone_tt_light,0.000,54,61.745
+Noto Serif,20.00,U+0030,hintslight_af_default,0.000,46,61.184
+Noto Serif,20.00,U+0030,hintslight_af_light,0.000,51,58.467
+Noto Serif,20.00,U+0038,stock_hintnone,0.000,22,60.431
+Noto Serif,20.00,U+0038,hintnone_tt_default,0.000,36,67.365
+Noto Serif,20.00,U+0038,hintnone_tt_light,0.000,40,64.729
+Noto Serif,20.00,U+0038,hintslight_af_default,0.000,38,64.200
+Noto Serif,20.00,U+0038,hintslight_af_light,0.000,39,61.067
+JetBrainsMono Nerd Font,13.33,U+0065,stock_hintnone,0.000,6,21.965
+JetBrainsMono Nerd Font,13.33,U+0065,hintnone_tt_default,0.000,5,25.953
+JetBrainsMono Nerd Font,13.33,U+0065,hintnone_tt_light,0.000,5,24.443
+JetBrainsMono Nerd Font,13.33,U+0065,hintslight_af_default,0.000,5,26.867
+JetBrainsMono Nerd Font,13.33,U+0065,hintslight_af_light,0.000,6,25.290
+JetBrainsMono Nerd Font,13.33,U+0061,stock_hintnone,0.000,7,23.357
+JetBrainsMono Nerd Font,13.33,U+0061,hintnone_tt_default,0.000,6,27.659
+JetBrainsMono Nerd Font,13.33,U+0061,hintnone_tt_light,0.000,6,26.035
+JetBrainsMono Nerd Font,13.33,U+0061,hintslight_af_default,0.000,7,29.129
+JetBrainsMono Nerd Font,13.33,U+0061,hintslight_af_light,0.000,8,27.710
+JetBrainsMono Nerd Font,13.33,U+006F,stock_hintnone,0.000,16,20.675
+JetBrainsMono Nerd Font,13.33,U+006F,hintnone_tt_default,0.000,13,24.435
+JetBrainsMono Nerd Font,13.33,U+006F,hintnone_tt_light,0.000,15,22.976
+JetBrainsMono Nerd Font,13.33,U+006F,hintslight_af_default,0.000,16,25.435
+JetBrainsMono Nerd Font,13.33,U+006F,hintslight_af_light,0.000,18,24.086
+JetBrainsMono Nerd Font,13.33,U+0067,stock_hintnone,0.000,12,27.412
+JetBrainsMono Nerd Font,13.33,U+0067,hintnone_tt_default,0.000,10,32.643
+JetBrainsMono Nerd Font,13.33,U+0067,hintnone_tt_light,0.000,10,30.686
+JetBrainsMono Nerd Font,13.33,U+0067,hintslight_af_default,0.000,15,35.820
+JetBrainsMono Nerd Font,13.33,U+0067,hintslight_af_light,0.000,15,33.996
+JetBrainsMono Nerd Font,13.33,U+0030,stock_hintnone,0.000,26,28.169
+JetBrainsMono Nerd Font,13.33,U+0030,hintnone_tt_default,0.000,24,33.820
+JetBrainsMono Nerd Font,13.33,U+0030,hintnone_tt_light,0.000,25,31.635
+JetBrainsMono Nerd Font,13.33,U+0030,hintslight_af_default,0.000,23,33.569
+JetBrainsMono Nerd Font,13.33,U+0030,hintslight_af_light,0.000,26,31.765
+JetBrainsMono Nerd Font,13.33,U+0038,stock_hintnone,0.000,18,29.702
+JetBrainsMono Nerd Font,13.33,U+0038,hintnone_tt_default,0.000,17,34.863
+JetBrainsMono Nerd Font,13.33,U+0038,hintnone_tt_light,0.000,17,32.902
+JetBrainsMono Nerd Font,13.33,U+0038,hintslight_af_default,0.000,19,35.008
+JetBrainsMono Nerd Font,13.33,U+0038,hintslight_af_light,0.000,19,33.337
+JetBrainsMono Nerd Font,15.00,U+0065,stock_hintnone,0.000,6,27.698
+JetBrainsMono Nerd Font,15.00,U+0065,hintnone_tt_default,0.000,6,31.933
+JetBrainsMono Nerd Font,15.00,U+0065,hintnone_tt_light,0.000,6,30.514
+JetBrainsMono Nerd Font,15.00,U+0065,hintslight_af_default,0.000,7,34.004
+JetBrainsMono Nerd Font,15.00,U+0065,hintslight_af_light,0.000,7,32.714
+JetBrainsMono Nerd Font,15.00,U+0061,stock_hintnone,0.000,10,29.698
+JetBrainsMono Nerd Font,15.00,U+0061,hintnone_tt_default,0.000,8,34.247
+JetBrainsMono Nerd Font,15.00,U+0061,hintnone_tt_light,0.000,9,32.718
+JetBrainsMono Nerd Font,15.00,U+0061,hintslight_af_default,0.000,10,36.671
+JetBrainsMono Nerd Font,15.00,U+0061,hintslight_af_light,0.000,10,35.376
+JetBrainsMono Nerd Font,15.00,U+006F,stock_hintnone,0.000,18,26.102
+JetBrainsMono Nerd Font,15.00,U+006F,hintnone_tt_default,0.000,17,30.090
+JetBrainsMono Nerd Font,15.00,U+006F,hintnone_tt_light,0.000,17,28.761
+JetBrainsMono Nerd Font,15.00,U+006F,hintslight_af_default,0.000,15,31.576
+JetBrainsMono Nerd Font,15.00,U+006F,hintslight_af_light,0.000,17,30.525
+JetBrainsMono Nerd Font,15.00,U+0067,stock_hintnone,0.000,15,34.973
+JetBrainsMono Nerd Font,15.00,U+0067,hintnone_tt_default,0.000,15,40.380
+JetBrainsMono Nerd Font,15.00,U+0067,hintnone_tt_light,0.000,15,38.643
+JetBrainsMono Nerd Font,15.00,U+0067,hintslight_af_default,0.000,15,42.820
+JetBrainsMono Nerd Font,15.00,U+0067,hintslight_af_light,0.000,16,41.412
+JetBrainsMono Nerd Font,15.00,U+0030,stock_hintnone,0.000,26,35.486
+JetBrainsMono Nerd Font,15.00,U+0030,hintnone_tt_default,0.000,24,41.239
+JetBrainsMono Nerd Font,15.00,U+0030,hintnone_tt_light,0.000,25,39.502
+JetBrainsMono Nerd Font,15.00,U+0030,hintslight_af_default,0.000,24,43.925
+JetBrainsMono Nerd Font,15.00,U+0030,hintslight_af_light,0.000,24,42.255
+JetBrainsMono Nerd Font,15.00,U+0038,stock_hintnone,0.000,26,37.604
+JetBrainsMono Nerd Font,15.00,U+0038,hintnone_tt_default,0.000,20,43.133
+JetBrainsMono Nerd Font,15.00,U+0038,hintnone_tt_light,0.000,24,41.361
+JetBrainsMono Nerd Font,15.00,U+0038,hintslight_af_default,0.000,19,45.631
+JetBrainsMono Nerd Font,15.00,U+0038,hintslight_af_light,0.000,22,44.137
+JetBrainsMono Nerd Font,16.67,U+0065,stock_hintnone,0.000,10,34.353
+JetBrainsMono Nerd Font,16.67,U+0065,hintnone_tt_default,0.000,7,39.275
+JetBrainsMono Nerd Font,16.67,U+0065,hintnone_tt_light,0.000,11,37.612
+JetBrainsMono Nerd Font,16.67,U+0065,hintslight_af_default,0.000,9,37.549
+JetBrainsMono Nerd Font,16.67,U+0065,hintslight_af_light,0.000,10,35.596
+JetBrainsMono Nerd Font,16.67,U+0061,stock_hintnone,0.000,11,36.569
+JetBrainsMono Nerd Font,16.67,U+0061,hintnone_tt_default,0.000,10,41.682
+JetBrainsMono Nerd Font,16.67,U+0061,hintnone_tt_light,0.000,10,39.953
+JetBrainsMono Nerd Font,16.67,U+0061,hintslight_af_default,0.000,12,40.322
+JetBrainsMono Nerd Font,16.67,U+0061,hintslight_af_light,0.000,13,38.510
+JetBrainsMono Nerd Font,16.67,U+006F,stock_hintnone,0.000,24,32.427
+JetBrainsMono Nerd Font,16.67,U+006F,hintnone_tt_default,0.000,24,36.933
+JetBrainsMono Nerd Font,16.67,U+006F,hintnone_tt_light,0.000,24,35.376
+JetBrainsMono Nerd Font,16.67,U+006F,hintslight_af_default,0.000,20,34.671
+JetBrainsMono Nerd Font,16.67,U+006F,hintslight_af_light,0.000,24,33.325
+JetBrainsMono Nerd Font,16.67,U+0067,stock_hintnone,0.000,20,42.922
+JetBrainsMono Nerd Font,16.67,U+0067,hintnone_tt_default,0.000,20,48.910
+JetBrainsMono Nerd Font,16.67,U+0067,hintnone_tt_light,0.000,20,47.043
+JetBrainsMono Nerd Font,16.67,U+0067,hintslight_af_default,0.000,18,47.106
+JetBrainsMono Nerd Font,16.67,U+0067,hintslight_af_light,0.000,20,45.165
+JetBrainsMono Nerd Font,16.67,U+0030,stock_hintnone,0.000,32,44.251
+JetBrainsMono Nerd Font,16.67,U+0030,hintnone_tt_default,0.000,32,51.082
+JetBrainsMono Nerd Font,16.67,U+0030,hintnone_tt_light,0.000,32,48.965
+JetBrainsMono Nerd Font,16.67,U+0030,hintslight_af_default,0.000,30,48.541
+JetBrainsMono Nerd Font,16.67,U+0030,hintslight_af_light,0.000,32,46.173
+JetBrainsMono Nerd Font,16.67,U+0038,stock_hintnone,0.000,28,46.463
+JetBrainsMono Nerd Font,16.67,U+0038,hintnone_tt_default,0.000,28,52.635
+JetBrainsMono Nerd Font,16.67,U+0038,hintnone_tt_light,0.000,28,50.643
+JetBrainsMono Nerd Font,16.67,U+0038,hintslight_af_default,0.000,24,50.169
+JetBrainsMono Nerd Font,16.67,U+0038,hintslight_af_light,0.000,28,48.322
+JetBrainsMono Nerd Font,17.50,U+0065,stock_hintnone,0.000,8,38.329
+JetBrainsMono Nerd Font,17.50,U+0065,hintnone_tt_default,0.000,7,42.804
+JetBrainsMono Nerd Font,17.50,U+0065,hintnone_tt_light,0.000,7,41.529
+JetBrainsMono Nerd Font,17.50,U+0065,hintslight_af_default,0.000,7,43.627
+JetBrainsMono Nerd Font,17.50,U+0065,hintslight_af_light,0.000,9,41.780
+JetBrainsMono Nerd Font,17.50,U+0061,stock_hintnone,0.000,13,40.349
+JetBrainsMono Nerd Font,17.50,U+0061,hintnone_tt_default,0.000,13,45.145
+JetBrainsMono Nerd Font,17.50,U+0061,hintnone_tt_light,0.000,13,43.882
+JetBrainsMono Nerd Font,17.50,U+0061,hintslight_af_default,0.000,11,46.467
+JetBrainsMono Nerd Font,17.50,U+0061,hintslight_af_light,0.000,11,44.424
+JetBrainsMono Nerd Font,17.50,U+006F,stock_hintnone,0.000,26,36.647
+JetBrainsMono Nerd Font,17.50,U+006F,hintnone_tt_default,0.000,23,41.075
+JetBrainsMono Nerd Font,17.50,U+006F,hintnone_tt_light,0.000,24,39.769
+JetBrainsMono Nerd Font,17.50,U+006F,hintslight_af_default,0.000,22,41.404
+JetBrainsMono Nerd Font,17.50,U+006F,hintslight_af_light,0.000,22,40.078
+JetBrainsMono Nerd Font,17.50,U+0067,stock_hintnone,0.000,23,47.306
+JetBrainsMono Nerd Font,17.50,U+0067,hintnone_tt_default,0.000,21,53.196
+JetBrainsMono Nerd Font,17.50,U+0067,hintnone_tt_light,0.000,21,51.584
+JetBrainsMono Nerd Font,17.50,U+0067,hintslight_af_default,0.000,18,53.953
+JetBrainsMono Nerd Font,17.50,U+0067,hintslight_af_light,0.000,21,52.227
+JetBrainsMono Nerd Font,17.50,U+0030,stock_hintnone,0.000,43,49.259
+JetBrainsMono Nerd Font,17.50,U+0030,hintnone_tt_default,0.000,42,55.643
+JetBrainsMono Nerd Font,17.50,U+0030,hintnone_tt_light,0.000,43,53.765
+JetBrainsMono Nerd Font,17.50,U+0030,hintslight_af_default,0.000,37,55.718
+JetBrainsMono Nerd Font,17.50,U+0030,hintslight_af_light,0.000,39,53.494
+JetBrainsMono Nerd Font,17.50,U+0038,stock_hintnone,0.000,32,51.325
+JetBrainsMono Nerd Font,17.50,U+0038,hintnone_tt_default,0.000,29,57.263
+JetBrainsMono Nerd Font,17.50,U+0038,hintnone_tt_light,0.000,28,55.655
+JetBrainsMono Nerd Font,17.50,U+0038,hintslight_af_default,0.000,27,57.490
+JetBrainsMono Nerd Font,17.50,U+0038,hintslight_af_light,0.000,27,55.392
+JetBrainsMono Nerd Font,18.33,U+0065,stock_hintnone,0.000,13,41.922
+JetBrainsMono Nerd Font,18.33,U+0065,hintnone_tt_default,0.000,12,46.620
+JetBrainsMono Nerd Font,18.33,U+0065,hintnone_tt_light,0.000,12,45.282
+JetBrainsMono Nerd Font,18.33,U+0065,hintslight_af_default,0.000,9,45.651
+JetBrainsMono Nerd Font,18.33,U+0065,hintslight_af_light,0.000,10,43.702
+JetBrainsMono Nerd Font,18.33,U+0061,stock_hintnone,0.000,15,44.188
+JetBrainsMono Nerd Font,18.33,U+0061,hintnone_tt_default,0.000,15,49.400
+JetBrainsMono Nerd Font,18.33,U+0061,hintnone_tt_light,0.000,15,47.980
+JetBrainsMono Nerd Font,18.33,U+0061,hintslight_af_default,0.000,12,48.749
+JetBrainsMono Nerd Font,18.33,U+0061,hintslight_af_light,0.000,12,46.471
+JetBrainsMono Nerd Font,18.33,U+006F,stock_hintnone,0.000,34,39.925
+JetBrainsMono Nerd Font,18.33,U+006F,hintnone_tt_default,0.000,30,44.557
+JetBrainsMono Nerd Font,18.33,U+006F,hintnone_tt_light,0.000,31,43.184
+JetBrainsMono Nerd Font,18.33,U+006F,hintslight_af_default,0.000,26,43.286
+JetBrainsMono Nerd Font,18.33,U+006F,hintslight_af_light,0.000,26,41.816
+JetBrainsMono Nerd Font,18.33,U+0067,stock_hintnone,0.000,29,52.133
+JetBrainsMono Nerd Font,18.33,U+0067,hintnone_tt_default,0.000,27,58.353
+JetBrainsMono Nerd Font,18.33,U+0067,hintnone_tt_light,0.000,27,56.596
+JetBrainsMono Nerd Font,18.33,U+0067,hintslight_af_default,0.000,19,56.741
+JetBrainsMono Nerd Font,18.33,U+0067,hintslight_af_light,0.000,24,54.702
+JetBrainsMono Nerd Font,18.33,U+0030,stock_hintnone,0.000,47,54.196
+JetBrainsMono Nerd Font,18.33,U+0030,hintnone_tt_default,0.000,44,60.933
+JetBrainsMono Nerd Font,18.33,U+0030,hintnone_tt_light,0.000,44,58.996
+JetBrainsMono Nerd Font,18.33,U+0030,hintslight_af_default,0.000,37,58.357
+JetBrainsMono Nerd Font,18.33,U+0030,hintslight_af_light,0.000,39,55.933
+JetBrainsMono Nerd Font,18.33,U+0038,stock_hintnone,0.000,35,56.133
+JetBrainsMono Nerd Font,18.33,U+0038,hintnone_tt_default,0.000,32,62.373
+JetBrainsMono Nerd Font,18.33,U+0038,hintnone_tt_light,0.000,35,60.745
+JetBrainsMono Nerd Font,18.33,U+0038,hintslight_af_default,0.000,27,60.149
+JetBrainsMono Nerd Font,18.33,U+0038,hintslight_af_light,0.000,29,57.910
+JetBrainsMono Nerd Font,20.00,U+0065,stock_hintnone,0.000,14,49.761
+JetBrainsMono Nerd Font,20.00,U+0065,hintnone_tt_default,0.000,10,55.012
+JetBrainsMono Nerd Font,20.00,U+0065,hintnone_tt_light,0.000,10,53.102
+JetBrainsMono Nerd Font,20.00,U+0065,hintslight_af_default,0.000,8,54.239
+JetBrainsMono Nerd Font,20.00,U+0065,hintslight_af_light,0.000,8,52.071
+JetBrainsMono Nerd Font,20.00,U+0061,stock_hintnone,0.000,16,52.812
+JetBrainsMono Nerd Font,20.00,U+0061,hintnone_tt_default,0.000,14,58.435
+JetBrainsMono Nerd Font,20.00,U+0061,hintnone_tt_light,0.000,14,56.478
+JetBrainsMono Nerd Font,20.00,U+0061,hintslight_af_default,0.000,13,58.329
+JetBrainsMono Nerd Font,20.00,U+0061,hintslight_af_light,0.000,13,55.851
+JetBrainsMono Nerd Font,20.00,U+006F,stock_hintnone,0.000,34,47.651
+JetBrainsMono Nerd Font,20.00,U+006F,hintnone_tt_default,0.000,31,52.678
+JetBrainsMono Nerd Font,20.00,U+006F,hintnone_tt_light,0.000,31,50.769
+JetBrainsMono Nerd Font,20.00,U+006F,hintslight_af_default,0.000,31,51.404
+JetBrainsMono Nerd Font,20.00,U+006F,hintslight_af_light,0.000,31,49.435
+JetBrainsMono Nerd Font,20.00,U+0067,stock_hintnone,0.000,28,62.106
+JetBrainsMono Nerd Font,20.00,U+0067,hintnone_tt_default,0.000,28,68.945
+JetBrainsMono Nerd Font,20.00,U+0067,hintnone_tt_light,0.000,28,66.384
+JetBrainsMono Nerd Font,20.00,U+0067,hintslight_af_default,0.000,26,69.988
+JetBrainsMono Nerd Font,20.00,U+0067,hintslight_af_light,0.000,26,67.110
+JetBrainsMono Nerd Font,20.00,U+0030,stock_hintnone,0.000,58,64.718
+JetBrainsMono Nerd Font,20.00,U+0030,hintnone_tt_default,0.000,47,72.059
+JetBrainsMono Nerd Font,20.00,U+0030,hintnone_tt_light,0.000,55,69.192
+JetBrainsMono Nerd Font,20.00,U+0030,hintslight_af_default,0.000,44,68.020
+JetBrainsMono Nerd Font,20.00,U+0030,hintslight_af_light,0.000,50,65.365
+JetBrainsMono Nerd Font,20.00,U+0038,stock_hintnone,0.000,38,66.933
+JetBrainsMono Nerd Font,20.00,U+0038,hintnone_tt_default,0.000,39,73.718
+JetBrainsMono Nerd Font,20.00,U+0038,hintnone_tt_light,0.000,38,71.259
+JetBrainsMono Nerd Font,20.00,U+0038,hintslight_af_default,0.000,36,70.455
+JetBrainsMono Nerd Font,20.00,U+0038,hintslight_af_light,0.000,37,67.937
+Noto Sans Arabic,13.33,U+0645,stock_hintnone,1.000,0,18.420
+Noto Sans Arabic,13.33,U+0645,hintnone_tt_default,1.000,0,22.259
+Noto Sans Arabic,13.33,U+0645,hintnone_tt_light,1.000,0,20.737
+Noto Sans Arabic,13.33,U+0645,hintslight_af_default,1.000,0,21.376
+Noto Sans Arabic,13.33,U+0645,hintslight_af_light,1.000,0,20.082
+Noto Sans Arabic,13.33,U+0647,stock_hintnone,0.000,5,22.984
+Noto Sans Arabic,13.33,U+0647,hintnone_tt_default,0.000,4,27.196
+Noto Sans Arabic,13.33,U+0647,hintnone_tt_light,0.000,4,25.627
+Noto Sans Arabic,13.33,U+0647,hintslight_af_default,0.000,4,26.851
+Noto Sans Arabic,13.33,U+0647,hintslight_af_light,0.000,4,25.243
+Noto Sans Arabic,13.33,U+0642,stock_hintnone,0.000,3,29.290
+Noto Sans Arabic,13.33,U+0642,hintnone_tt_default,0.000,2,35.102
+Noto Sans Arabic,13.33,U+0642,hintnone_tt_light,0.000,3,32.855
+Noto Sans Arabic,13.33,U+0642,hintslight_af_default,0.000,5,34.745
+Noto Sans Arabic,13.33,U+0642,hintslight_af_light,0.000,5,32.737
+Noto Sans Arabic,13.33,U+0641,stock_hintnone,0.000,4,29.333
+Noto Sans Arabic,13.33,U+0641,hintnone_tt_default,0.000,2,34.812
+Noto Sans Arabic,13.33,U+0641,hintnone_tt_light,0.000,3,32.714
+Noto Sans Arabic,13.33,U+0641,hintslight_af_default,0.000,4,34.522
+Noto Sans Arabic,13.33,U+0641,hintslight_af_light,0.000,4,32.765
+Noto Sans Arabic,15.00,U+0645,stock_hintnone,1.000,0,23.380
+Noto Sans Arabic,15.00,U+0645,hintnone_tt_default,1.000,0,27.322
+Noto Sans Arabic,15.00,U+0645,hintnone_tt_light,1.000,0,26.008
+Noto Sans Arabic,15.00,U+0645,hintslight_af_default,1.000,0,27.729
+Noto Sans Arabic,15.00,U+0645,hintslight_af_light,1.000,0,26.588
+Noto Sans Arabic,15.00,U+0647,stock_hintnone,0.000,8,29.106
+Noto Sans Arabic,15.00,U+0647,hintnone_tt_default,0.051,6,33.553
+Noto Sans Arabic,15.00,U+0647,hintnone_tt_light,0.008,7,32.024
+Noto Sans Arabic,15.00,U+0647,hintslight_af_default,0.051,6,33.204
+Noto Sans Arabic,15.00,U+0647,hintslight_af_light,0.016,6,31.820
+Noto Sans Arabic,15.00,U+0642,stock_hintnone,0.000,5,37.224
+Noto Sans Arabic,15.00,U+0642,hintnone_tt_default,0.000,5,43.165
+Noto Sans Arabic,15.00,U+0642,hintnone_tt_light,0.000,5,41.212
+Noto Sans Arabic,15.00,U+0642,hintslight_af_default,0.000,6,44.047
+Noto Sans Arabic,15.00,U+0642,hintslight_af_light,0.000,6,42.208
+Noto Sans Arabic,15.00,U+0641,stock_hintnone,0.000,5,37.141
+Noto Sans Arabic,15.00,U+0641,hintnone_tt_default,0.000,4,42.957
+Noto Sans Arabic,15.00,U+0641,hintnone_tt_light,0.000,4,40.973
+Noto Sans Arabic,15.00,U+0641,hintslight_af_default,0.000,5,43.435
+Noto Sans Arabic,15.00,U+0641,hintslight_af_light,0.000,5,41.745
+Noto Sans Arabic,16.67,U+0645,stock_hintnone,1.000,0,28.988
+Noto Sans Arabic,16.67,U+0645,hintnone_tt_default,1.000,0,33.396
+Noto Sans Arabic,16.67,U+0645,hintnone_tt_light,1.000,0,31.867
+Noto Sans Arabic,16.67,U+0645,hintslight_af_default,1.000,0,33.580
+Noto Sans Arabic,16.67,U+0645,hintslight_af_light,1.000,0,31.333
+Noto Sans Arabic,16.67,U+0647,stock_hintnone,0.000,11,36.016
+Noto Sans Arabic,16.67,U+0647,hintnone_tt_default,0.000,9,40.878
+Noto Sans Arabic,16.67,U+0647,hintnone_tt_light,0.000,9,39.235
+Noto Sans Arabic,16.67,U+0647,hintslight_af_default,0.000,4,40.804
+Noto Sans Arabic,16.67,U+0647,hintslight_af_light,0.000,8,38.420
+Noto Sans Arabic,16.67,U+0642,stock_hintnone,0.000,6,46.090
+Noto Sans Arabic,16.67,U+0642,hintnone_tt_default,0.000,6,53.094
+Noto Sans Arabic,16.67,U+0642,hintnone_tt_light,0.000,6,50.769
+Noto Sans Arabic,16.67,U+0642,hintslight_af_default,0.000,5,53.318
+Noto Sans Arabic,16.67,U+0642,hintslight_af_light,0.000,7,50.604
+Noto Sans Arabic,16.67,U+0641,stock_hintnone,0.000,6,46.031
+Noto Sans Arabic,16.67,U+0641,hintnone_tt_default,0.000,6,52.675
+Noto Sans Arabic,16.67,U+0641,hintnone_tt_light,0.000,6,50.420
+Noto Sans Arabic,16.67,U+0641,hintslight_af_default,0.000,4,52.647
+Noto Sans Arabic,16.67,U+0641,hintslight_af_light,0.000,4,48.353
+Noto Sans Arabic,17.50,U+0645,stock_hintnone,1.000,0,31.757
+Noto Sans Arabic,17.50,U+0645,hintnone_tt_default,1.000,0,36.137
+Noto Sans Arabic,17.50,U+0645,hintnone_tt_light,1.000,0,34.996
+Noto Sans Arabic,17.50,U+0645,hintslight_af_default,1.000,0,35.639
+Noto Sans Arabic,17.50,U+0645,hintslight_af_light,1.000,0,34.196
+Noto Sans Arabic,17.50,U+0647,stock_hintnone,0.000,11,39.659
+Noto Sans Arabic,17.50,U+0647,hintnone_tt_default,0.000,9,44.310
+Noto Sans Arabic,17.50,U+0647,hintnone_tt_light,0.000,8,43.035
+Noto Sans Arabic,17.50,U+0647,hintslight_af_default,0.000,8,45.145
+Noto Sans Arabic,17.50,U+0647,hintslight_af_light,0.000,8,43.094
+Noto Sans Arabic,17.50,U+0642,stock_hintnone,0.000,7,50.769
+Noto Sans Arabic,17.50,U+0642,hintnone_tt_default,0.000,6,57.518
+Noto Sans Arabic,17.50,U+0642,hintnone_tt_light,0.000,6,55.784
+Noto Sans Arabic,17.50,U+0642,hintslight_af_default,0.000,6,57.835
+Noto Sans Arabic,17.50,U+0642,hintslight_af_light,0.000,6,55.639
+Noto Sans Arabic,17.50,U+0641,stock_hintnone,0.000,9,50.647
+Noto Sans Arabic,17.50,U+0641,hintnone_tt_default,0.000,7,56.859
+Noto Sans Arabic,17.50,U+0641,hintnone_tt_light,0.000,7,55.278
+Noto Sans Arabic,17.50,U+0641,hintslight_af_default,0.000,5,56.827
+Noto Sans Arabic,17.50,U+0641,hintslight_af_light,0.000,6,54.886
+Noto Sans Arabic,18.33,U+0645,stock_hintnone,1.000,0,35.012
+Noto Sans Arabic,18.33,U+0645,hintnone_tt_default,1.000,0,39.490
+Noto Sans Arabic,18.33,U+0645,hintnone_tt_light,1.000,0,38.306
+Noto Sans Arabic,18.33,U+0645,hintslight_af_default,1.000,0,40.404
+Noto Sans Arabic,18.33,U+0645,hintslight_af_light,1.000,0,37.894
+Noto Sans Arabic,18.33,U+0647,stock_hintnone,0.000,10,43.345
+Noto Sans Arabic,18.33,U+0647,hintnone_tt_default,0.000,10,48.310
+Noto Sans Arabic,18.33,U+0647,hintnone_tt_light,0.000,9,46.922
+Noto Sans Arabic,18.33,U+0647,hintslight_af_default,0.000,9,49.161
+Noto Sans Arabic,18.33,U+0647,hintslight_af_light,0.000,9,46.059
+Noto Sans Arabic,18.33,U+0642,stock_hintnone,0.000,8,56.090
+Noto Sans Arabic,18.33,U+0642,hintnone_tt_default,0.000,7,62.812
+Noto Sans Arabic,18.33,U+0642,hintnone_tt_light,0.000,8,60.980
+Noto Sans Arabic,18.33,U+0642,hintslight_af_default,0.000,8,64.271
+Noto Sans Arabic,18.33,U+0642,hintslight_af_light,0.000,8,60.631
+Noto Sans Arabic,18.33,U+0641,stock_hintnone,0.000,8,55.855
+Noto Sans Arabic,18.33,U+0641,hintnone_tt_default,0.000,7,62.243
+Noto Sans Arabic,18.33,U+0641,hintnone_tt_light,0.000,7,60.525
+Noto Sans Arabic,18.33,U+0641,hintslight_af_default,0.000,8,64.796
+Noto Sans Arabic,18.33,U+0641,hintslight_af_light,0.000,8,60.969
+Noto Sans Arabic,20.00,U+0645,stock_hintnone,1.000,0,41.576
+Noto Sans Arabic,20.00,U+0645,hintnone_tt_default,1.000,0,46.592
+Noto Sans Arabic,20.00,U+0645,hintnone_tt_light,1.000,0,44.706
+Noto Sans Arabic,20.00,U+0645,hintslight_af_default,1.000,0,47.627
+Noto Sans Arabic,20.00,U+0645,hintslight_af_light,1.000,0,45.773
+Noto Sans Arabic,20.00,U+0647,stock_hintnone,0.000,13,51.780
+Noto Sans Arabic,20.00,U+0647,hintnone_tt_default,0.000,12,57.098
+Noto Sans Arabic,20.00,U+0647,hintnone_tt_light,0.000,12,55.094
+Noto Sans Arabic,20.00,U+0647,hintslight_af_default,0.000,11,57.004
+Noto Sans Arabic,20.00,U+0647,hintslight_af_light,0.000,13,57.075
+Noto Sans Arabic,20.00,U+0642,stock_hintnone,0.000,10,66.588
+Noto Sans Arabic,20.00,U+0642,hintnone_tt_default,0.000,10,74.051
+Noto Sans Arabic,20.00,U+0642,hintnone_tt_light,0.000,10,71.298
+Noto Sans Arabic,20.00,U+0642,hintslight_af_default,0.000,8,75.329
+Noto Sans Arabic,20.00,U+0642,hintslight_af_light,0.000,8,72.267
+Noto Sans Arabic,20.00,U+0641,stock_hintnone,0.000,9,66.325
+Noto Sans Arabic,20.00,U+0641,hintnone_tt_default,0.000,9,73.443
+Noto Sans Arabic,20.00,U+0641,hintnone_tt_light,0.000,9,71.055
+Noto Sans Arabic,20.00,U+0641,hintslight_af_default,0.000,8,73.486
+Noto Sans Arabic,20.00,U+0641,hintslight_af_light,0.000,9,70.651
