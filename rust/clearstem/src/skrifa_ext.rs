@@ -74,17 +74,30 @@ impl<P: OutlinePen> EmboldenPen<P> {
     /// Apply Clearstem stem darkening based on the collected contour count and replay the
     /// emboldened outline into the inner pen, returning `(inner_pen, applied_darkening)`.
     #[must_use]
-    pub fn finish(mut self) -> (P, StemDarkening) {
+    pub fn finish(self) -> (P, StemDarkening) {
+        self.replay(None)
+    }
+
+    /// Apply the experimental stage instead of the legacy darkening curve.
+    /// Supply already scaled outlines and use the same physical size in the settings.
+    pub fn finish_macos(self, settings: crate::macos::Smoothing) -> (P, StemDarkening) {
+        self.replay(Some(settings))
+    }
+
+    fn replay(mut self, settings: Option<crate::macos::Smoothing>) -> (P, StemDarkening) {
         if !self.current.is_empty() {
             self.contours.push(core::mem::take(&mut self.current));
         }
 
-        let darkening = compute_darkening(
-            &self.params,
-            self.ppem,
-            self.weight_class,
-            self.contours.len(),
-        );
+        let darkening = match settings {
+            Some(s) => s.for_contours(&self.contours),
+            None => compute_darkening(
+                &self.params,
+                self.ppem,
+                self.weight_class,
+                self.contours.len(),
+            ),
+        };
         let emboldened = embolden_contours(&self.contours, darkening);
 
         for contour in emboldened {

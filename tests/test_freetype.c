@@ -154,6 +154,7 @@ static void test_fuzz_child(const char *env_k, const char *env_v,
 
 int main(void) {
   /* Ensure clean environment for baseline opt-in checks. */
+  unsetenv("CLEARSTEM_MODE");
   unsetenv("FREETYPE_PROPERTIES");
   unsetenv("CLEARSTEM_DARKEN");
   unsetenv("FREETYPE_MACOS_DARKEN");
@@ -166,7 +167,8 @@ int main(void) {
     "/usr/share/fonts/TTF/DejaVuSans.ttf",
     NULL
   };
-  const char *latin_path = find_font(latin_fonts);
+  const char *latin_path = getenv("CLEARSTEM_TEST_FONT");
+  if (!latin_path || !*latin_path) latin_path = find_font(latin_fonts);
   if (!latin_path) {
     fprintf(stderr, "No TrueType Latin test font found!\n");
     return 1;

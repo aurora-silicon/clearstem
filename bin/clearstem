@@ -13,6 +13,7 @@ usage() {
 Usage:
   clearstem status
   clearstem preset <coretext|oled|accurate|retina|stock|balanced|crisp|heavy>
+  clearstem preset macos [strength]    # experimental, 0..2 (default 1)
   clearstem set <ft_gamma> <ft_darken> <mode_or_gamma>
 
 Canonical Presets (v2):
@@ -47,6 +48,7 @@ update_env_file() {
 # Clearstem system-wide text rendering (https://github.com/aurora-silicon/clearstem)
 FREETYPE_PROPERTIES=$ft_props
 CLEARSTEM_MODE=$mode
+CLEARSTEM_SMOOTHING=$smoothing
 CLEARSTEM_DARKEN=$ft_darken
 CLEARSTEM_FT_GAMMA=$ft_gamma
 CLEARSTEM_CAIRO_GAMMA=$cairo_gamma
@@ -67,6 +69,7 @@ update_plasma_env_file() {
 # Clearstem KDE Plasma session environment (https://github.com/aurora-silicon/clearstem)
 export FREETYPE_PROPERTIES="$ft_props"
 export CLEARSTEM_MODE="$mode"
+export CLEARSTEM_SMOOTHING="$smoothing"
 export CLEARSTEM_DARKEN="$ft_darken"
 export CLEARSTEM_FT_GAMMA="$ft_gamma"
 export CLEARSTEM_CAIRO_GAMMA="$cairo_gamma"
@@ -94,6 +97,8 @@ apply_values() {
   local cairo_gamma="$4"
   local ft_props="$5"
 
+  # This variable is only consumed by the experimental mode.
+  local smoothing="${6:-1}"
   update_env_file "$ENV_FILE" "$mode" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
   [[ -f "$LEGACY_ENV_FILE" ]] && rm -f "$LEGACY_ENV_FILE"
 
@@ -104,13 +109,14 @@ apply_values() {
 
   # Hyprland Lua (Omarchy)
   if [[ -f "$HYPR_LUA" ]]; then
-    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" <<'PY'
+    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" "$smoothing" <<'PY'
 import re, sys
 path, ft_props, mode, darken, ft_gamma, cairo_gamma = sys.argv[1:7]
 s = open(path, "r", encoding="utf-8").read()
 pairs = [
     ("FREETYPE_PROPERTIES", ft_props),
     ("CLEARSTEM_MODE", mode),
+    ("CLEARSTEM_SMOOTHING", sys.argv[7]),
     ("CLEARSTEM_DARKEN", darken),
     ("CLEARSTEM_FT_GAMMA", ft_gamma),
     ("CLEARSTEM_CAIRO_GAMMA", cairo_gamma),
@@ -138,6 +144,7 @@ PY
     cat >"$HYPR_CONF" <<EOF
 env = FREETYPE_PROPERTIES,$ft_props
 env = CLEARSTEM_MODE,$mode
+env = CLEARSTEM_SMOOTHING,$smoothing
 env = CLEARSTEM_DARKEN,$ft_darken
 env = CLEARSTEM_FT_GAMMA,$ft_gamma
 env = CLEARSTEM_CAIRO_GAMMA,$cairo_gamma
@@ -152,6 +159,7 @@ EOF
   if command -v systemctl >/dev/null 2>&1; then
     systemctl --user set-environment \
       "FREETYPE_PROPERTIES=$ft_props" \
+      "CLEARSTEM_SMOOTHING=$smoothing" \
       "CLEARSTEM_MODE=$mode" \
       "CLEARSTEM_DARKEN=$ft_darken" \
       "CLEARSTEM_FT_GAMMA=$ft_gamma" \
@@ -192,6 +200,14 @@ case "$cmd" in
     ;;
   preset)
     case "${2:-}" in
+      macos)
+        strength="${3-1}"
+        if [[ $# -gt 3 || ! "$strength" =~ ^([01]([.][0-9]{1,3})?|2([.]0{1,3})?)$ ]]; then
+          echo "Expected smoothing strength 0 through 2, up to three decimal places" >&2
+          exit 1
+        fi
+        apply_values "macos" "1.0" "0" "0" "$FT_DARKEN_OFF" "$strength"
+        ;;
       coretext)
         apply_values "coretext" "1.0" "1.0" "linear:1.8,0.25" "$FT_DARKEN_DEFAULT"
         ;;

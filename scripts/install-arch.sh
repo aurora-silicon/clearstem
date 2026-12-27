@@ -5,7 +5,7 @@ set -euo pipefail
 # Options:
 #   --no-gtk4                                                 Skip building gtk4-clearstem (FreeType + Cairo only)
 #   --desktop <auto|gnome|kde|hyprland|all>                   Target desktop environment (default: auto)
-#   --preset <coretext|oled|accurate|retina|stock|balanced>   Initial Clearstem preset (default: coretext)
+#   --preset <coretext|oled|accurate|retina|stock|balanced|macos>   Initial Clearstem preset (default: coretext)
 #   --keep-fonts                                              Skip changing UI font families
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -14,6 +14,7 @@ trap 'rm -rf "$WORK"' EXIT
 
 WITH_GTK4=1
 SETUP_ARGS=()
+FONTS=(inter-font adobe-source-serif-fonts otf-geist-mono-nerd)
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --no-gtk4)
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --desktop|--preset)
+      if [[ "$1" == --preset && "${2:-}" == macos ]]; then FONTS=(); fi
       SETUP_ARGS+=("$1" "${2:-}")
       shift 2
       ;;
@@ -35,9 +37,9 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-echo "==> Installing open-source font stack (Inter, Source Serif 4, GeistMono)"
+echo "==> Installing dependencies"
 sudo pacman -S --needed --noconfirm base-devel meson ninja git harfbuzz \
-  inter-font adobe-source-serif-fonts otf-geist-mono-nerd
+  "${FONTS[@]}"
 
 echo "==> Building & installing freetype2-clearstem"
 cp -r "$ROOT/arch/freetype2-clearstem" "$WORK/freetype2-clearstem"

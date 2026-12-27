@@ -1,7 +1,7 @@
 # Maintainer: Aurora Silicon <https://github.com/aurora-silicon/clearstem>
 pkgname=cairo-clearstem
 pkgver=1.18.6
-pkgrel=2
+pkgrel=3
 pkgdesc="2D graphics library with Clearstem opt-in linear-light (SkMaskGamma) and perceptual glyph coverage correction"
 url="https://github.com/aurora-silicon/clearstem"
 arch=(x86_64 aarch64)
@@ -37,12 +37,14 @@ options=(!emptydirs)
 source=(
   "cairo-src::git+https://gitlab.freedesktop.org/cairo/cairo.git#tag=$pkgver"
   "0001-clearstem-polarity-linear-glyph-gamma.patch"
+  0002-clearstem-macos-experimental.patch
 )
-sha256sums=('SKIP' 'SKIP')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
 
 prepare() {
   cd cairo-src
   patch -Np1 -i ../0001-clearstem-polarity-linear-glyph-gamma.patch
+  patch -Np1 -i ../0002-clearstem-macos-experimental.patch
 }
 
 build() {
