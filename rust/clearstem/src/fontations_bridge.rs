@@ -27,7 +27,7 @@
 
 use skrifa::GlyphId;
 use skrifa::instance::{LocationRef, NormalizedCoord, Size};
-use skrifa::outline::{DrawError, DrawSettings, OutlinePen};
+use skrifa::outline::{AdjustedMetrics, DrawError, DrawSettings, OutlinePen};
 use skrifa::{FontRef, MetadataProvider};
 
 use crate::pgoc::{
@@ -190,6 +190,8 @@ pub struct FontationsGlyphOutput {
     pub coverage_auth: u8,
     /// Whether this glyph came from a strike detected as pixel-grid-aligned.
     pub strike_pixel_grid: bool,
+    /// Skrifa draw metrics (`has_overlaps`, hinted `advance_width`) preserved verbatim for Skia.
+    pub adjusted_metrics: Option<AdjustedMetrics>,
 }
 
 /// Error returned by [`FontationsOptCompBridge::draw_glyph`].
@@ -349,6 +351,7 @@ impl FontationsOptCompBridge {
                     },
                     coverage_auth: 0,
                     strike_pixel_grid: false,
+                    adjusted_metrics: None,
                 },
             ));
         };
@@ -360,7 +363,7 @@ impl FontationsOptCompBridge {
                 && effective_ppem > 0.0
                 && effective_ppem >= 56.0 - 1e-4)
         {
-            outline.draw(draw_settings, &mut inner_pen)?;
+            let adjusted = outline.draw(draw_settings, &mut inner_pen)?;
             return Ok((
                 inner_pen,
                 FontationsGlyphOutput {
@@ -370,13 +373,14 @@ impl FontationsOptCompBridge {
                     },
                     coverage_auth: 0,
                     strike_pixel_grid: false,
+                    adjusted_metrics: Some(adjusted),
                 },
             ));
         }
 
         let strike_pixel_grid = self.is_strike_pixel_grid(font_key, font, ppem, coords);
         if strike_pixel_grid {
-            outline.draw(draw_settings, &mut inner_pen)?;
+            let adjusted = outline.draw(draw_settings, &mut inner_pen)?;
             return Ok((
                 inner_pen,
                 FontationsGlyphOutput {
@@ -386,13 +390,14 @@ impl FontationsOptCompBridge {
                     },
                     coverage_auth: 0,
                     strike_pixel_grid: true,
+                    adjusted_metrics: Some(adjusted),
                 },
             ));
         }
 
         let params = self.config.to_pgoc_params(effective_ppem, false);
         let mut pen = PgocPen::new(inner_pen, params, &mut self.scratch);
-        outline.draw(draw_settings, &mut pen)?;
+        let adjusted = outline.draw(draw_settings, &mut pen)?;
         let (inner, pgoc) = pen.finish()?;
         let coverage_auth = if pgoc.bypassed || self.config.mode != PgocMode::Auto {
             0
@@ -405,6 +410,7 @@ impl FontationsOptCompBridge {
                 pgoc,
                 coverage_auth,
                 strike_pixel_grid: false,
+                adjusted_metrics: Some(adjusted),
             },
         ))
     }

@@ -1,0 +1,3112 @@
+# Experimental Clearstem PGOC Auto Optical Compensation for Upstream Skia + Fontations
+# Verified against upstream Skia commit 7e22e1c via Bazel //src/ports:fontations_support
+# Runtime opt-in via CLEARSTEM_OPTCOMP=auto or FREETYPE_PROPERTIES="smooth:optical-compensation=auto" (off by default).
+#
+diff --git i/src/ports/SkTypeface_fontations.cpp w/src/ports/SkTypeface_fontations.cpp
+index d82c329..99d68c7 100644
+--- i/src/ports/SkTypeface_fontations.cpp
++++ w/src/ports/SkTypeface_fontations.cpp
+@@ -24,7 +24,9 @@
+ #include "src/ports/SkTypeface_fontations_priv.h"
+ #include "src/ports/fontations/src/skpath_bridge.h"
+ 
++#include <cmath>
+ #include <optional>
++#include <unordered_map>
+ #include <utility>
+ 
+ namespace {
+@@ -509,9 +511,18 @@ public:
+         // and afer leaving this function, we shrink to the same amount.
+         SK_AT_SCOPE_EXIT(fontations_ffi::shrink_verbs_points_if_needed(fPathVerbs, fPathPoints));
+ 
+-        if (!fontations_ffi::get_path_verbs_points(*fOutlines,
++        const float sx = std::hypot(fRemainingMatrix.getScaleX(), fRemainingMatrix.getSkewY());
++        const float sy = std::hypot(fRemainingMatrix.getSkewX(), fRemainingMatrix.getScaleY());
++        const float effectivePpem =
++                (sx > 0.f && sy > 0.f) ? (yScale * 0.5f * (sx + sy)) : yScale;
++        const uint64_t fontKey = static_cast<uint64_t>(this->getTypeface()->uniqueID());
++
++        if (!fontations_ffi::get_path_verbs_points(*fBridgeFontRef,
++                                                   *fOutlines,
++                                                   fontKey,
+                                                    glyphId,
+                                                    yScale,
++                                                   effectivePpem,
+                                                    *fBridgeNormalizedCoords,
+                                                    hintingInstance,
+                                                    fPathVerbs,
+@@ -520,6 +531,12 @@ public:
+             return {};
+         }
+ 
++        if (scalerMetrics.coverage_auth > 0) {
++            fCoverageAuth[glyphId] = scalerMetrics.coverage_auth;
++        } else {
++            fCoverageAuth.erase(glyphId);
++        }
++
+         // See https://issues.skia.org/345178242 for details:
+         // The FreeType backend performs a path simplification here based on the
+         // equivalent of what we have here as scalerMetrics.has_overlaps
+@@ -836,6 +853,28 @@ protected:
+         ScalerContextBits::value_type format = glyph.extraBits();
+         if (format == ScalerContextBits::PATH) {
+             this->generateImageFromPath(glyph, imageBuffer);
++            if (glyph.maskFormat() == SkMask::kA8_Format &&
++                glyph.width() > 0 && glyph.height() > 0 && imageBuffer != nullptr) {
++                uint8_t auth = 0;
++                {
++                    SkAutoMutexExclusive l(fPathMutex);
++                    auto it = fCoverageAuth.find(glyph.getGlyphID());
++                    if (it != fCoverageAuth.end()) {
++                        auth = it->second;
++                    }
++                }
++                if (auth > 0) {
++                    const size_t imgBytes =
++                            static_cast<size_t>(glyph.height()) *
++                            static_cast<size_t>(glyph.rowBytes());
++                    fontations_ffi::polish_a8_mask(
++                            rust::Slice<uint8_t>(static_cast<uint8_t*>(imageBuffer), imgBytes),
++                            static_cast<size_t>(glyph.width()),
++                            static_cast<size_t>(glyph.height()),
++                            static_cast<size_t>(glyph.rowBytes()),
++                            auth);
++                }
++            }
+         } else if (format == ScalerContextBits::COLRv1 || format == ScalerContextBits::COLRv0) {
+             SkASSERT(glyph.maskFormat() == SkMask::kARGB32_Format);
+             SkBitmap dstBitmap;
+@@ -1025,6 +1064,7 @@ private:
+     SkMutex fPathMutex;
+     rust::Vec<uint8_t> fPathVerbs;
+     rust::Vec<fontations_ffi::FfiPoint> fPathPoints;
++    std::unordered_map<SkGlyphID, uint8_t> fCoverageAuth;
+ 
+     friend class sk_fontations::ColorPainter;
+ };
+diff --git i/src/ports/fontations/BUILD.bazel w/src/ports/fontations/BUILD.bazel
+index 17faefa..27c1a78 100644
+--- i/src/ports/fontations/BUILD.bazel
++++ w/src/ports/fontations/BUILD.bazel
+@@ -1,4 +1,4 @@
+-load("@rules_rust//rust:defs.bzl", "rust_static_library", "rust_test")
++load("@rules_rust//rust:defs.bzl", "rust_library", "rust_static_library", "rust_test")
+ load("//bazel:rust_cxx_bridge.bzl", "rust_cxx_bridge")
+ load(
+     "//bazel:skia_rules.bzl",
+@@ -31,6 +31,23 @@ rust_cxx_bridge(
+     deps = [":path_bridge_include"],
+ )
+ 
++rust_library(
++    name = "clearstem_optcomp",
++    srcs = [
++        "src/clearstem/darken.rs",
++        "src/clearstem/fontations_bridge.rs",
++        "src/clearstem/lib.rs",
++        "src/clearstem/mode.rs",
++        "src/clearstem/pgoc.rs",
++    ],
++    crate_root = "src/clearstem/lib.rs",
++    edition = "2021",
++    rustc_flags = ["--cfg=feature=\"skrifa\""],
++    deps = [
++        "@crates//:skrifa",
++    ],
++)
++
+ rust_static_library(
+     name = "bridge_rust_side",
+     srcs = [
+@@ -38,6 +55,7 @@ rust_static_library(
+     ],
+     crate_root = "src/ffi.rs",
+     deps = [
++        ":clearstem_optcomp",
+         "@crates//:cxx",
+         "@crates//:font-types",
+         "@crates//:read-fonts",
+diff --git i/src/ports/fontations/src/clearstem/darken.rs w/src/ports/fontations/src/clearstem/darken.rs
+new file mode 100644
+index 0000000..6b36cce
+--- /dev/null
++++ w/src/ports/fontations/src/clearstem/darken.rs
+@@ -0,0 +1,393 @@
++//! Size-, weight-, and outline-complexity-adaptive stem darkening.
++//!
++//! Uses the same piecewise-linear darkening parameter curve as FreeType's CFF / autofitter /
++//! Clearstem TrueType driver (`[x1, y1, x2, y2, x3, y3, x4, y4]`), plus pure-Rust contour
++//! normal-offset emboldening matching `FT_Outline_EmboldenXY` semantics.
++
++/// Adobe / FreeType 4-point piecewise-linear stem-darkening curve.
++///
++/// Each pair `(x_i, y_i)` maps a scaled stem width `x_i` (in 1/1000ths of a pixel, `x1 <= x2 <= x3 <= x4`)
++/// to a darkening amount `y_i` (in 1/1000ths of an em, `0..=500`).
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub struct DarkeningParams {
++    /// Piecewise-linear curve `[x1, y1, x2, y2, x3, y3, x4, y4]`.
++    pub params: [i32; 8],
++}
++
++impl DarkeningParams {
++    /// Default Clearstem curve (`500,325, 1000,250, 1667,200, 2333,0`).
++    pub const DEFAULT: Self = Self {
++        params: [500, 325, 1000, 250, 1667, 200, 2333, 0],
++    };
++
++    /// Upstream FreeType CFF default curve (`500,400, 1000,275, 1667,275, 2333,0`).
++    pub const FREETYPE_CFF: Self = Self {
++        params: [500, 400, 1000, 275, 1667, 275, 2333, 0],
++    };
++
++    /// Lighter curve tuned for 2x integer Retina displays (`500,250, 1000,175, 1667,125, 2333,0`).
++    pub const RETINA: Self = Self {
++        params: [500, 250, 1000, 175, 1667, 125, 2333, 0],
++    };
++
++    /// Validate parameters using the same monotonicity and range checks as FreeType's `ttdriver.c` / `afmodule.c`.
++    #[must_use]
++    pub const fn new(params: [i32; 8]) -> Option<Self> {
++        let [x1, y1, x2, y2, x3, y3, x4, y4] = params;
++        if x1 < 0 || x2 < 0 || x3 < 0 || x4 < 0 {
++            return None;
++        }
++        if y1 < 0 || y2 < 0 || y3 < 0 || y4 < 0 {
++            return None;
++        }
++        if x1 > x2 || x2 > x3 || x3 > x4 {
++            return None;
++        }
++        if y1 > 500 || y2 > 500 || y3 > 500 || y4 > 500 {
++            return None;
++        }
++        Some(Self { params })
++    }
++}
++
++impl Default for DarkeningParams {
++    fn default() -> Self {
++        Self::DEFAULT
++    }
++}
++
++/// Computed stem darkening shift in pixels (`sx` horizontal, `sy` vertical).
++#[derive(Debug, Default, Clone, Copy, PartialEq)]
++pub struct StemDarkening {
++    /// Horizontal outline expansion in pixels.
++    pub sx: f32,
++    /// Vertical outline expansion in pixels (`2/3 * sx`, matching Clearstem FreeType).
++    pub sy: f32,
++}
++
++impl StemDarkening {
++    /// Zero darkening (no-op).
++    pub const ZERO: Self = Self { sx: 0.0, sy: 0.0 };
++
++    /// Returns `true` if darkening is effectively zero.
++    #[must_use]
++    pub fn is_zero(self) -> bool {
++        self.sx <= 1e-4 && self.sy <= 1e-4
++    }
++
++    /// Scalar embolden strength for rasterizers that take a single `f32` strength (e.g. `swash::scale::Render::embolden`).
++    ///
++    /// Note: Swash applies emboldening symmetrically on both axes, so we return the geometric-ish
++    /// average `(sx + sy) * 0.5` (~`0.833 * sx`) to avoid over-thickening horizontal strokes.
++    #[must_use]
++    pub fn swash_strength(self) -> f32 {
++        0.5 * (self.sx + self.sy)
++    }
++}
++
++/// Estimate nominal stem width in 1/1000ths of an em from `OS/2 usWeightClass` or variable `wght` (`100..=900`).
++#[must_use]
++pub fn estimate_stem_per_1000(weight_class: f32) -> f32 {
++    let w = weight_class.clamp(100.0, 900.0);
++    if w <= 400.0 {
++        48.0 + (w - 100.0) * 27.0 / 300.0
++    } else if w <= 700.0 {
++        75.0 + (w - 400.0) * 26.0 / 300.0
++    } else {
++        101.0 + (w - 700.0) * 17.0 / 200.0
++    }
++}
++
++/// Compute adaptive stem darkening `(sx, sy)` in pixels for a glyph at `ppem` pixels-per-em,
++/// `weight_class` (`100..=900`, e.g. `400.0` for Regular), and `n_contours` (pass `0` if unknown).
++#[must_use]
++pub fn compute_darkening(
++    params: &DarkeningParams,
++    ppem: f32,
++    weight_class: f32,
++    n_contours: usize,
++) -> StemDarkening {
++    if !ppem.is_finite() || ppem < 4.0 {
++        return StemDarkening::ZERO;
++    }
++
++    let [x1, y1, x2, y2, x3, y3, x4, y4] = params.params.map(|v| v as f32);
++    let stem_per_1000 = estimate_stem_per_1000(weight_class);
++    // Scaled stem width in 1/1000ths of a pixel (matches FreeType `scaled_stem = stem * ppem`).
++    let scaled_stem = stem_per_1000 * ppem;
++
++    let y_mpx = if scaled_stem < x1 {
++        y1
++    } else if scaled_stem < x2 {
++        let dx = (x2 - x1).max(1.0);
++        y1 + (y2 - y1) * (scaled_stem - x1) / dx
++    } else if scaled_stem < x3 {
++        let dx = (x3 - x2).max(1.0);
++        y2 + (y3 - y2) * (scaled_stem - x2) / dx
++    } else if scaled_stem < x4 {
++        let dx = (x4 - x3).max(1.0);
++        y3 + (y4 - y3) * (scaled_stem - x3) / dx
++    } else {
++        y4
++    };
++
++    if y_mpx <= 0.0 {
++        return StemDarkening::ZERO;
++    }
++
++    // `y_mpx` is in 1/1000ths of a pixel (matching FreeType's `tt_compute_darkening_26_6`),
++    // capped at 1.0 px total expansion.
++    let mut sx = (y_mpx / 1000.0).min(1.0);
++
++    // Dense multi-contour attenuation (reduces counter fill-in on complex CJK/Indic glyphs)
++    if n_contours > 6 {
++        sx *= 6.0 / n_contours as f32;
++    }
++
++    let sy = sx * (2.0 / 3.0);
++    StemDarkening { sx, sy }
++}
++
++/// A single drawing command in a closed glyph contour (used by the pure-Rust emboldener).
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub enum ContourCmd {
++    /// Start contour at `(x, y)`.
++    MoveTo(f32, f32),
++    /// Line segment to `(x, y)`.
++    LineTo(f32, f32),
++    /// Quadratic Bezier with control `(cx, cy)` and end `(x, y)`.
++    QuadTo(f32, f32, f32, f32),
++    /// Cubic Bezier with controls `(c1x, c1y)`, `(c2x, c2y)` and end `(x, y)`.
++    CurveTo(f32, f32, f32, f32, f32, f32),
++    /// Close current contour.
++    Close,
++}
++
++/// Compute signed shoelace area of a polyline (used to detect glyph winding orientation).
++#[must_use]
++pub fn signed_area(pts: &[(f32, f32)]) -> f32 {
++    if pts.len() < 3 {
++        return 0.0;
++    }
++    let mut area2 = 0.0f32;
++    for i in 0..pts.len() {
++        let (x0, y0) = pts[i];
++        let (x1, y1) = pts[(i + 1) % pts.len()];
++        area2 += x0 * y1 - x1 * y0;
++    }
++    0.5 * area2
++}
++
++#[inline]
++fn normalize(dx: f32, dy: f32) -> Option<(f32, f32)> {
++    let len = dx.hypot(dy);
++    if len > 1e-6 {
++        Some((dx / len, dy / len))
++    } else {
++        None
++    }
++}
++
++/// Offset a glyph's closed contours outward by `(sx, sy)` pixels using clamped miter bisectors
++/// (pure-Rust equivalent of `FT_Outline_EmboldenXY` for `skrifa::outline::OutlinePen` / `kurbo`).
++///
++/// Automatically detects the glyph's overall winding orientation from total signed area so both
++/// TrueType (CW outer) and CFF/PostScript (CCW outer) outlines expand outward (and inner counters
++/// shrink cleanly without inverting).
++#[must_use]
++pub fn embolden_contours(contours: &[Vec<ContourCmd>], darkening: StemDarkening) -> Vec<Vec<ContourCmd>> {
++    if darkening.is_zero() || contours.is_empty() {
++        return contours.to_vec();
++    }
++
++    // Half-shift on each side of a stem expands total stroke width by `(sx, sy)`
++    let hx = 0.5 * darkening.sx;
++    let hy = 0.5 * darkening.sy;
++
++    // Determine global glyph winding from sum of signed areas across all contours
++    let mut total_area = 0.0f32;
++    let mut flat_contours: Vec<Vec<(f32, f32)>> = Vec::with_capacity(contours.len());
++    for c in contours {
++        let mut pts = Vec::new();
++        for &cmd in c {
++            match cmd {
++                ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) => pts.push((x, y)),
++                ContourCmd::QuadTo(cx, cy, x, y) => {
++                    pts.push((cx, cy));
++                    pts.push((x, y));
++                }
++                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                    pts.push((c1x, c1y));
++                    pts.push((c2x, c2y));
++                    pts.push((x, y));
++                }
++                ContourCmd::Close => {}
++            }
++        }
++        total_area += signed_area(&pts);
++        flat_contours.push(pts);
++    }
++
++    if total_area.abs() < 1e-5 {
++        return contours.to_vec();
++    }
++    // If total_area > 0 (CCW outer in Y-up, CW in Y-down), outward normal for segment (dx, dy) is (dy, -dx).
++    // If total_area < 0, outward normal is (-dy, dx).
++    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
++
++    let mut out = Vec::with_capacity(contours.len());
++    for (ci, cmds) in contours.iter().enumerate() {
++        let pts = &flat_contours[ci];
++        let n = pts.len();
++        if n < 2 {
++            out.push(cmds.clone());
++            continue;
++        }
++
++        // Compute outward offset vector at each control/on-curve point in the flattened sequence
++        let mut shifted = Vec::with_capacity(n);
++        for i in 0..n {
++            let cur = pts[i];
++            // Find previous distinct point
++            let mut prev = cur;
++            for step in 1..n {
++                let p = pts[(i + n - step) % n];
++                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    prev = p;
++                    break;
++                }
++            }
++            // Find next distinct point
++            let mut next = cur;
++            for step in 1..n {
++                let p = pts[(i + step) % n];
++                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    next = p;
++                    break;
++                }
++            }
++
++            let in_dir = normalize(cur.0 - prev.0, cur.1 - prev.1);
++            let out_dir = normalize(next.0 - cur.0, next.1 - cur.1);
++
++            let (ox, oy) = match (in_dir, out_dir) {
++                (Some((ix, iy)), Some((ox_d, oy_d))) => {
++                    let n1 = (sign * iy, -sign * ix);
++                    let n2 = (sign * oy_d, -sign * ox_d);
++                    let bx = n1.0 + n2.0;
++                    let by = n1.1 + n2.1;
++                    let blen = bx.hypot(by);
++                    if blen > 1e-4 {
++                        let ux = bx / blen;
++                        let uy = by / blen;
++                        // Miter scale = 1 / dot(u, n1), clamped to 1.5 to avoid spikes on sharp corners
++                        let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
++                        let miter = 1.0 / cos_half;
++                        (ux * miter * hx, uy * miter * hy)
++                    } else {
++                        (n1.0 * hx, n1.1 * hy)
++                    }
++                }
++                (Some((ix, iy)), None) => (sign * iy * hx, -sign * ix * hy),
++                (None, Some((ox_d, oy_d))) => (sign * oy_d * hx, -sign * ox_d * hy),
++                (None, None) => (0.0, 0.0),
++            };
++            shifted.push((cur.0 + ox, cur.1 + oy));
++        }
++
++        // Replay commands with shifted coordinates
++        let mut idx = 0usize;
++        let mut new_cmds = Vec::with_capacity(cmds.len());
++        for &cmd in cmds {
++            match cmd {
++                ContourCmd::MoveTo(_, _) => {
++                    let (x, y) = shifted[idx];
++                    idx += 1;
++                    new_cmds.push(ContourCmd::MoveTo(x, y));
++                }
++                ContourCmd::LineTo(_, _) => {
++                    let (x, y) = shifted[idx];
++                    idx += 1;
++                    new_cmds.push(ContourCmd::LineTo(x, y));
++                }
++                ContourCmd::QuadTo(_, _, _, _) => {
++                    let (cx, cy) = shifted[idx];
++                    let (x, y) = shifted[idx + 1];
++                    idx += 2;
++                    new_cmds.push(ContourCmd::QuadTo(cx, cy, x, y));
++                }
++                ContourCmd::CurveTo(_, _, _, _, _, _) => {
++                    let (c1x, c1y) = shifted[idx];
++                    let (c2x, c2y) = shifted[idx + 1];
++                    let (x, y) = shifted[idx + 2];
++                    idx += 3;
++                    new_cmds.push(ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y));
++                }
++                ContourCmd::Close => new_cmds.push(ContourCmd::Close),
++            }
++        }
++        out.push(new_cmds);
++    }
++    out
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn darkening_tapers_with_size_and_weight_and_contours() {
++        let p = DarkeningParams::DEFAULT;
++        let d14_light = compute_darkening(&p, 14.0, 200.0, 2);
++        let d14_reg = compute_darkening(&p, 14.0, 400.0, 2);
++        let d14_bold = compute_darkening(&p, 14.0, 800.0, 2);
++        let d48_reg = compute_darkening(&p, 48.0, 400.0, 2);
++        let d14_cjk = compute_darkening(&p, 14.0, 400.0, 14);
++
++        assert!(d14_reg.sx > 0.15 && d14_reg.sx <= 0.5);
++        assert!(d14_light.sx >= d14_reg.sx && d14_reg.sx > d14_bold.sx);
++        assert!(d48_reg.is_zero(), "48ppem should taper to zero, got {d48_reg:?}");
++        assert!(d14_cjk.sx < d14_reg.sx, "complex contour glyph should attenuate");
++    }
++
++    #[test]
++    fn params_validation_matches_freetype() {
++        assert!(DarkeningParams::new(DarkeningParams::DEFAULT.params).is_some());
++        assert!(DarkeningParams::new([1000, 300, 500, 200, 1500, 100, 2000, 0]).is_none());
++        assert!(DarkeningParams::new([500, 600, 1000, 200, 1500, 100, 2000, 0]).is_none());
++    }
++
++    #[test]
++    fn embolden_expands_square_outward_for_both_windings() {
++        let sq_ccw = vec![vec![
++            ContourCmd::MoveTo(0.0, 0.0),
++            ContourCmd::LineTo(10.0, 0.0),
++            ContourCmd::LineTo(10.0, 10.0),
++            ContourCmd::LineTo(0.0, 10.0),
++            ContourCmd::Close,
++        ]];
++        let emb = embolden_contours(&sq_ccw, StemDarkening { sx: 0.4, sy: 0.2 });
++        if let ContourCmd::MoveTo(x0, y0) = emb[0][0] {
++            assert!((x0 - (-0.2)).abs() < 1e-4, "x0={x0}");
++            assert!((y0 - (-0.1)).abs() < 1e-4, "y0={y0}");
++        } else {
++            panic!("expected MoveTo");
++        }
++
++        // Reversed (CW) winding should still expand outward!
++        let sq_cw = vec![vec![
++            ContourCmd::MoveTo(0.0, 0.0),
++            ContourCmd::LineTo(0.0, 10.0),
++            ContourCmd::LineTo(10.0, 10.0),
++            ContourCmd::LineTo(10.0, 0.0),
++            ContourCmd::Close,
++        ]];
++        let emb_cw = embolden_contours(&sq_cw, StemDarkening { sx: 0.4, sy: 0.2 });
++        if let ContourCmd::MoveTo(x0, y0) = emb_cw[0][0] {
++            assert!((x0 - (-0.2)).abs() < 1e-4, "CW x0={x0}");
++            assert!((y0 - (-0.1)).abs() < 1e-4, "CW y0={y0}");
++        } else {
++            panic!("expected MoveTo");
++        }
++    }
++}
+diff --git i/src/ports/fontations/src/clearstem/fontations_bridge.rs w/src/ports/fontations/src/clearstem/fontations_bridge.rs
+new file mode 100644
+index 0000000..49d6827
+--- /dev/null
++++ w/src/ports/fontations/src/clearstem/fontations_bridge.rs
+@@ -0,0 +1,468 @@
++//! Drop-in Fontations (`skrifa`) + Skia browser integration bridge for Clearstem optical
++//! compensation (`PgocMode::Auto` / `Pgoc` / `Hydraulic`).
++//!
++//! Modern Chromium/Chrome/Electron on Linux (Chromium 136+, empirically verified on Chromium 159)
++//! renders both system and web fonts exclusively through Skia's Rust Fontations backend
++//! (`SkTypeface_fontations.cpp` → `src/ports/fontations/src/ffi.rs` → `skrifa`), bypassing system
++//! `libfreetype.so.6` and `FREETYPE_PROPERTIES`.
++//!
++//! This module bridges that gap with zero `unsafe` code and zero steady-state heap allocations:
++//! 1. **Shared runtime configuration syntax:** [`parse_optcomp_spec`] and
++//!    [`FontationsOptCompConfig::from_env`] parse the exact same `CLEARSTEM_OPTCOMP` and
++//!    `FREETYPE_PROPERTIES="smooth:optical-compensation=..."` syntax as FreeType patch `0005`
++//!    (`off`, `auto`, `on`, `auto:<scale>`, `pgoc:<strength>`, `hydraulic:<strength>`).
++//! 2. **Bounded strike pixel-grid cache:** [`FontationsOptCompBridge`] caches
++//!    [`detect_face_pixel_grid`] per `(font_key, ppem_q8, coords_hash)` in a fixed-size 32-entry
++//!    table (no unbounded memory growth, no steady-state allocations).
++//! 3. **Transform-aware effective ppem:** [`effective_ppem_from_matrix`] matches FreeType's
++//!    `ft_oc_effective_ppem` (column norms of active 2×2 transform matrix) so scaled/rotated
++//!    canvas and CSS transform text tapers and bypasses cleanly at `>= 56 ppem`.
++//! 4. **Two-stage Skia hook points:**
++//!    - Stage 1 (`get_path` in Skia `src/ports/fontations/src/ffi.rs`): call
++//!      [`FontationsOptCompBridge::draw_glyph`] wrapping Skia's `PathWrapper` sink to emit the
++//!      compensated outline and receive `coverage_auth: u8`.
++//!    - Stage 2 (`generateImage` / post-`generateImageFromPath` for `SkMask::kA8_Format`): call
++//!      [`FontationsOptCompBridge::polish_a8_mask`] in-place on the 8-bit grayscale mask
++//!      (`0 px` padding, `0` atlas neighbor bleed, `1×` foreground-independent cache).
++
++use skrifa::GlyphId;
++use skrifa::instance::{LocationRef, NormalizedCoord, Size};
++use skrifa::outline::{AdjustedMetrics, DrawError, DrawSettings, OutlinePen};
++use skrifa::{FontRef, MetadataProvider};
++
++use crate::pgoc::{
++    PgocError, PgocMode, PgocParams, PgocPen, PgocResult, PgocScratch, detect_face_pixel_grid,
++    polish_grayscale_bitmap,
++};
++
++const STRIKE_CACHE_SLOTS: usize = 32;
++
++/// Parsed runtime optical-compensation policy shared between FreeType `0005` and Fontations.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct FontationsOptCompConfig {
++    /// Selected compensation mode (`Off` by default).
++    pub mode: PgocMode,
++    /// Strength / scale multiplier in `0.0..=2.0`.
++    pub strength: f64,
++}
++
++impl Default for FontationsOptCompConfig {
++    fn default() -> Self {
++        Self {
++            mode: PgocMode::Off,
++            strength: 0.0,
++        }
++    }
++}
++
++impl FontationsOptCompConfig {
++    /// Parse a single value token matching FreeType `smooth:optical-compensation=<spec>`.
++    ///
++    /// Supported values (case-insensitive):
++    /// - `"off"`, `"0"`, `"none"` → disabled
++    /// - `"auto"`, `"on"`, `"1"` → `PgocMode::Auto` at canonical scale `1.0`
++    /// - `"auto:<scale>"` → `PgocMode::Auto` at `<scale>` in `0.0..=2.0`
++    /// - `"pgoc:<strength>"` → `PgocMode::Pgoc` at `<strength>` in `0.0..=2.0`
++    /// - `"hydraulic:<strength>"` → `PgocMode::Hydraulic` at `<strength>` in `0.0..=2.0`
++    #[must_use]
++    pub fn parse_spec(raw: &str) -> Option<Self> {
++        let s = raw.trim().to_ascii_lowercase();
++        if s.is_empty() {
++            return None;
++        }
++        if matches!(s.as_str(), "off" | "0" | "none" | "false") {
++            return Some(Self::default());
++        }
++        if matches!(s.as_str(), "auto" | "on" | "1" | "true") {
++            return Some(Self {
++                mode: PgocMode::Auto,
++                strength: 1.0,
++            });
++        }
++        if let Some(rest) = s.strip_prefix("auto:") {
++            let v: f64 = rest.trim().parse().ok()?;
++            if v.is_finite() && (0.0..=2.0).contains(&v) {
++                return Some(Self {
++                    mode: if v > 0.0 { PgocMode::Auto } else { PgocMode::Off },
++                    strength: v,
++                });
++            }
++            return None;
++        }
++        if let Some(rest) = s.strip_prefix("pgoc:") {
++            let v: f64 = rest.trim().parse().ok()?;
++            if v.is_finite() && (0.0..=2.0).contains(&v) {
++                return Some(Self {
++                    mode: if v > 0.0 { PgocMode::Pgoc } else { PgocMode::Off },
++                    strength: v,
++                });
++            }
++            return None;
++        }
++        if let Some(rest) = s.strip_prefix("hydraulic:") {
++            let v: f64 = rest.trim().parse().ok()?;
++            if v.is_finite() && (0.0..=2.0).contains(&v) {
++                return Some(Self {
++                    mode: if v > 0.0 {
++                        PgocMode::Hydraulic
++                    } else {
++                        PgocMode::Off
++                    },
++                    strength: v,
++                });
++            }
++            return None;
++        }
++        None
++    }
++
++    /// Extract `smooth:optical-compensation=<spec>` from a `FREETYPE_PROPERTIES` string.
++    #[must_use]
++    pub fn parse_freetype_properties(props: &str) -> Option<Self> {
++        let mut parsed = None;
++        for token in props.split_whitespace() {
++            if let Some(val) = token.strip_prefix("smooth:optical-compensation=") {
++                if let Some(cfg) = Self::parse_spec(val) {
++                    parsed = Some(cfg);
++                }
++            }
++        }
++        parsed
++    }
++
++    /// Resolve configuration from process environment (`CLEARSTEM_OPTCOMP` overrides
++    /// `FREETYPE_PROPERTIES`; defaults to `PgocMode::Off` when unset).
++    #[must_use]
++    pub fn from_env() -> Self {
++        if let Ok(val) = std::env::var("CLEARSTEM_OPTCOMP") {
++            if let Some(cfg) = Self::parse_spec(&val) {
++                return cfg;
++            }
++        }
++        if let Ok(props) = std::env::var("FREETYPE_PROPERTIES") {
++            if let Some(cfg) = Self::parse_freetype_properties(&props) {
++                return cfg;
++            }
++        }
++        Self::default()
++    }
++
++    /// Convert to [`PgocParams`] for a given effective ppem and strike pixel-grid flag.
++    #[must_use]
++    pub fn to_pgoc_params(self, effective_ppem: f64, pixel_grid_bypass: bool) -> PgocParams {
++        let mut p = match self.mode {
++            PgocMode::Off => PgocParams::new(PgocMode::Off, 0.0),
++            PgocMode::Auto => PgocParams::auto_scaled(self.strength).with_ppem(effective_ppem),
++            PgocMode::Pgoc => PgocParams::new(PgocMode::Pgoc, self.strength),
++            PgocMode::Hydraulic => PgocParams::new(PgocMode::Hydraulic, self.strength),
++        };
++        p.pixel_grid_bypass = pixel_grid_bypass;
++        p
++    }
++}
++
++/// Compute continuous fractional transform-aware effective ppem matching FreeType's
++/// `ft_oc_effective_ppem` (`0.5 * (|col0| + |col1|)` applied to `(ppem_x, ppem_y)`).
++///
++/// `matrix` is `[xx, xy, yx, yy]` representing the linear 2×2 scale/rotation/skew transform
++/// applied on top of `ppem_x`/`ppem_y` (use `[1.0, 0.0, 0.0, 1.0]` for identity).
++#[must_use]
++pub fn effective_ppem_from_matrix(ppem_x: f64, ppem_y: f64, matrix: [f64; 4]) -> f64 {
++    if !ppem_x.is_finite() || !ppem_y.is_finite() || ppem_x <= 0.0 || ppem_y <= 0.0 {
++        return 0.0;
++    }
++    let [xx, xy, yx, yy] = matrix;
++    if !(xx.is_finite() && xy.is_finite() && yx.is_finite() && yy.is_finite()) {
++        return 0.0;
++    }
++    let sx = (xx * ppem_x).hypot(yx * ppem_x);
++    let sy = (xy * ppem_y).hypot(yy * ppem_y);
++    0.5 * (sx + sy)
++}
++
++/// Output returned by [`FontationsOptCompBridge::draw_glyph`].
++#[derive(Debug, Clone, Copy, Default)]
++pub struct FontationsGlyphOutput {
++    /// Full PGOC diagnostic and geometry result.
++    pub pgoc: PgocResult,
++    /// Quantized `0..=255` coverage-polish authority byte to pass to
++    /// [`FontationsOptCompBridge::polish_a8_mask`] after rasterizing an 8-bit grayscale mask.
++    pub coverage_auth: u8,
++    /// Whether this glyph came from a strike detected as pixel-grid-aligned.
++    pub strike_pixel_grid: bool,
++    /// Skrifa draw metrics (`has_overlaps`, hinted `advance_width`) preserved verbatim for Skia.
++    pub adjusted_metrics: Option<AdjustedMetrics>,
++}
++
++/// Error returned by [`FontationsOptCompBridge::draw_glyph`].
++#[derive(Debug)]
++pub enum FontationsBridgeError {
++    /// `skrifa` outline extraction error.
++    Draw(DrawError),
++    /// PGOC validation or coordinate error.
++    Pgoc(PgocError),
++}
++
++impl core::fmt::Display for FontationsBridgeError {
++    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
++        match self {
++            Self::Draw(e) => write!(f, "skrifa outline draw error: {e}"),
++            Self::Pgoc(e) => write!(f, "{e}"),
++        }
++    }
++}
++
++impl std::error::Error for FontationsBridgeError {}
++
++impl From<DrawError> for FontationsBridgeError {
++    fn from(e: DrawError) -> Self {
++        Self::Draw(e)
++    }
++}
++
++impl From<PgocError> for FontationsBridgeError {
++    fn from(e: PgocError) -> Self {
++        Self::Pgoc(e)
++    }
++}
++
++#[derive(Debug, Clone, Copy, Default)]
++struct StrikeCacheEntry {
++    valid: bool,
++    font_key: u64,
++    ppem_q8: u32,
++    coords_hash: u64,
++    is_pixel_grid: bool,
++}
++
++fn hash_normalized_coords(coords: &[NormalizedCoord]) -> u64 {
++    let mut h = 0xcbf2_9ce4_8422_2325u64;
++    for c in coords {
++        let bits = c.to_bits() as u16;
++        h ^= u64::from(bits);
++        h = h.wrapping_mul(0x0100_0000_01b3);
++    }
++    h
++}
++
++/// Thread-local / per-scaler-context bridge that owns reusable [`PgocScratch`] and a bounded
++/// strike-level pixel-grid cache for zero steady-state allocations in Skia/Fontations pipelines.
++#[derive(Debug)]
++pub struct FontationsOptCompBridge {
++    config: FontationsOptCompConfig,
++    scratch: PgocScratch,
++    strike_cache: [StrikeCacheEntry; STRIKE_CACHE_SLOTS],
++    next_evict: usize,
++}
++
++impl FontationsOptCompBridge {
++    /// Create a bridge with explicit configuration.
++    #[must_use]
++    pub fn new(config: FontationsOptCompConfig) -> Self {
++        Self {
++            config,
++            scratch: PgocScratch::new(),
++            strike_cache: [StrikeCacheEntry::default(); STRIKE_CACHE_SLOTS],
++            next_evict: 0,
++        }
++    }
++
++    /// Create a bridge configured from `CLEARSTEM_OPTCOMP` / `FREETYPE_PROPERTIES`.
++    #[must_use]
++    pub fn from_env() -> Self {
++        Self::new(FontationsOptCompConfig::from_env())
++    }
++
++    /// Return the active configuration.
++    #[must_use]
++    pub const fn config(&self) -> FontationsOptCompConfig {
++        self.config
++    }
++
++    /// Update the active configuration without freeing scratch buffers.
++    pub fn set_config(&mut self, config: FontationsOptCompConfig) {
++        self.config = config;
++    }
++
++    /// Query or populate the bounded strike-level pixel-grid detector cache.
++    ///
++    /// Pass a stable per-typeface `font_key` (e.g. Skia `SkTypefaceID` or hash of font data
++    /// pointer + face index).
++    pub fn is_strike_pixel_grid(
++        &mut self,
++        font_key: u64,
++        font: &FontRef<'_>,
++        ppem: f32,
++        coords: &[NormalizedCoord],
++    ) -> bool {
++        if !ppem.is_finite() || ppem <= 0.0 {
++            return false;
++        }
++        let ppem_q8 = (ppem * 256.0).round().clamp(0.0, f32::from(u16::MAX) * 256.0) as u32;
++        let coords_hash = hash_normalized_coords(coords);
++
++        for entry in &self.strike_cache {
++            if entry.valid
++                && entry.font_key == font_key
++                && entry.ppem_q8 == ppem_q8
++                && entry.coords_hash == coords_hash
++            {
++                return entry.is_pixel_grid;
++            }
++        }
++
++        let (is_grid, _) = detect_face_pixel_grid(font, ppem, coords, &mut self.scratch);
++        let slot = self.next_evict % STRIKE_CACHE_SLOTS;
++        self.next_evict = self.next_evict.wrapping_add(1);
++        self.strike_cache[slot] = StrikeCacheEntry {
++            valid: true,
++            font_key,
++            ppem_q8,
++            coords_hash,
++            is_pixel_grid: is_grid,
++        };
++        is_grid
++    }
++
++    /// Extract and optically compensate a single glyph outline from `font` into `inner_pen`.
++    ///
++    /// Drop-in replacement for `outline_glyph.draw(settings, inner_pen)` inside Skia's
++    /// `src/ports/fontations/src/ffi.rs::get_path`. When `config.mode == PgocMode::Off` or
++    /// `effective_ppem >= 56.0 - 1e-4` in `Auto` mode, streams directly into `inner_pen` with
++    /// zero outline buffering overhead and returns `coverage_auth = 0`.
++    pub fn draw_glyph<P: OutlinePen>(
++        &mut self,
++        font_key: u64,
++        font: &FontRef<'_>,
++        glyph_id: GlyphId,
++        ppem: f32,
++        effective_ppem: f64,
++        coords: &[NormalizedCoord],
++        draw_settings: DrawSettings<'_>,
++        mut inner_pen: P,
++    ) -> Result<(P, FontationsGlyphOutput), FontationsBridgeError> {
++        let Some(outline) = font.outline_glyphs().get(glyph_id) else {
++            return Ok((
++                inner_pen,
++                FontationsGlyphOutput {
++                    pgoc: PgocResult {
++                        bypassed: true,
++                        ..PgocResult::default()
++                    },
++                    coverage_auth: 0,
++                    strike_pixel_grid: false,
++                    adjusted_metrics: None,
++                },
++            ));
++        };
++
++        // Fast bypass when disabled or Auto >= 56 effective ppem: stream directly to inner_pen.
++        if self.config.mode == PgocMode::Off
++            || self.config.strength <= 0.0
++            || (self.config.mode == PgocMode::Auto
++                && effective_ppem > 0.0
++                && effective_ppem >= 56.0 - 1e-4)
++        {
++            let adjusted = outline.draw(draw_settings, &mut inner_pen)?;
++            return Ok((
++                inner_pen,
++                FontationsGlyphOutput {
++                    pgoc: PgocResult {
++                        bypassed: true,
++                        ..PgocResult::default()
++                    },
++                    coverage_auth: 0,
++                    strike_pixel_grid: false,
++                    adjusted_metrics: Some(adjusted),
++                },
++            ));
++        }
++
++        let strike_pixel_grid = self.is_strike_pixel_grid(font_key, font, ppem, coords);
++        if strike_pixel_grid {
++            let adjusted = outline.draw(draw_settings, &mut inner_pen)?;
++            return Ok((
++                inner_pen,
++                FontationsGlyphOutput {
++                    pgoc: PgocResult {
++                        bypassed: true,
++                        ..PgocResult::default()
++                    },
++                    coverage_auth: 0,
++                    strike_pixel_grid: true,
++                    adjusted_metrics: Some(adjusted),
++                },
++            ));
++        }
++
++        let params = self.config.to_pgoc_params(effective_ppem, false);
++        let mut pen = PgocPen::new(inner_pen, params, &mut self.scratch);
++        let adjusted = outline.draw(draw_settings, &mut pen)?;
++        let (inner, pgoc) = pen.finish()?;
++        let coverage_auth = if pgoc.bypassed || self.config.mode != PgocMode::Auto {
++            0
++        } else {
++            pgoc.coverage_auth
++        };
++        Ok((
++            inner,
++            FontationsGlyphOutput {
++                pgoc,
++                coverage_auth,
++                strike_pixel_grid: false,
++                adjusted_metrics: Some(adjusted),
++            },
++        ))
++    }
++
++    /// Convenience helper using unhinted `DrawSettings::unhinted(Size::new(ppem), coords)`
++    /// and identity transform (`effective_ppem == ppem`).
++    pub fn draw_glyph_unhinted<P: OutlinePen>(
++        &mut self,
++        font_key: u64,
++        font: &FontRef<'_>,
++        glyph_id: GlyphId,
++        ppem: f32,
++        coords: &[NormalizedCoord],
++        inner_pen: P,
++    ) -> Result<(P, FontationsGlyphOutput), FontationsBridgeError> {
++        let settings = DrawSettings::unhinted(Size::new(ppem), LocationRef::new(coords));
++        self.draw_glyph(
++            font_key,
++            font,
++            glyph_id,
++            ppem,
++            f64::from(ppem),
++            coords,
++            settings,
++            inner_pen,
++        )
++    }
++
++    /// Stage 2 hook for Skia's 8-bit grayscale mask (`SkMask::kA8_Format`): applies strictly
++    /// support-preserving PGOC-gated coverage polish in place (`0 px` padding, `0` allocs).
++    ///
++    /// Call ONLY for 8-bit grayscale masks (`kA8_Format`); skip for BW, LCD16, and ARGB32 masks.
++    pub fn polish_a8_mask(
++        &mut self,
++        pixels: &mut [u8],
++        width: usize,
++        height: usize,
++        row_bytes: usize,
++        coverage_auth: u8,
++    ) {
++        if self.config.mode != PgocMode::Auto || coverage_auth == 0 {
++            return;
++        }
++        let params = PgocParams::auto_scaled(self.config.strength);
++        polish_grayscale_bitmap(
++            pixels,
++            width,
++            height,
++            row_bytes,
++            &params,
++            coverage_auth,
++            &mut self.scratch,
++        );
++    }
++}
+diff --git i/src/ports/fontations/src/clearstem/lib.rs w/src/ports/fontations/src/clearstem/lib.rs
+new file mode 100644
+index 0000000..d777cc8
+--- /dev/null
++++ w/src/ports/fontations/src/clearstem/lib.rs
+@@ -0,0 +1,7 @@
++#![forbid(unsafe_code)]
++#![allow(dead_code)]
++
++pub mod darken;
++pub mod fontations_bridge;
++pub mod mode;
++pub mod pgoc;
+diff --git i/src/ports/fontations/src/clearstem/mode.rs w/src/ports/fontations/src/clearstem/mode.rs
+new file mode 100644
+index 0000000..3ac5e1a
+--- /dev/null
++++ w/src/ports/fontations/src/clearstem/mode.rs
+@@ -0,0 +1,419 @@
++//! Linear-light coverage approximation, true per-channel linear blending, and perceptual OLED modes.
++//!
++//! Matches Clearstem v2.1's Cairo and GTK4 GSK mathematics exactly, and additionally provides
++//! [`blend_srgb_true_linear`] for Rust renderers (Vello, `tiny-skia`, `wgpu`) that have access
++//! to the real destination pixel.
++
++/// Number of foreground luminance buckets in [`CoverageLut`] (4 KiB static table).
++pub const LUMA_BUCKETS: usize = 16;
++
++/// Clearstem coverage compositing mode.
++///
++/// Strictly opt-in: [`Mode::default`] is [`Mode::Stock`] (unmodified sRGB coverage).
++#[derive(Debug, Default, Clone, Copy, PartialEq)]
++pub enum Mode {
++    /// Unmodified sRGB alpha compositing (`out = src * a + dst * (1 - a)`).
++    #[default]
++    Stock,
++    /// Skia-style foreground-aware IEC 61966-2-1 linear-light coverage approximation
++    /// (`gamma = sRGB`, `contrast = 0.0`). Exact for black-on-white and white-on-black;
++    /// cacheable approximation for colored text and arbitrary backgrounds.
++    Accurate,
++    /// CoreText-inspired linear-light coverage (`gamma = 1.8`, `contrast = 0.25`),
++    /// intended to be paired with stem darkening.
++    CoreText,
++    /// Perceptual OLED / QD-OLED contrast enhancement (`dark = 1.45`, `light = 0.90` anti-bloom),
++    /// intended to be paired with stem darkening.
++    Oled,
++    /// Lighter perceptual curve tuned for 2x integer Retina panels (`dark = 1.35`, `light = 0.92`).
++    Retina,
++    /// Custom Skia `SkMaskGamma` linear-light curve (`gamma <= 0.0` selects exact IEC sRGB).
++    Linear {
++        /// Transfer gamma (`0.0` = exact IEC 61966-2-1 sRGB, otherwise `1.0..=3.0`).
++        gamma: f64,
++        /// Contrast boost (`0.0..=1.0`).
++        contrast: f64,
++    },
++    /// Custom perceptual contrast curve (`alpha^(1 / g(luma))`).
++    Perceptual {
++        /// Exponent for black-on-white (`0.5..=2.5`, >1 darkens edges).
++        dark: f64,
++        /// Exponent for white-on-black (`0.5..=2.5`, <1 reduces OLED bloom).
++        light: f64,
++    },
++}
++
++impl Mode {
++    /// Parse a Clearstem mode string (`stock`, `accurate`, `coretext`, `oled`, `balanced`,
++    /// `retina`, `linear:<gamma>,<contrast>`, `perceptual:<dark>,<light>`, or legacy `<dark>,<light>`).
++    ///
++    /// Parsing is locale-independent (always expects `.` as decimal separator).
++    #[must_use]
++    pub fn parse(spec: &str) -> Self {
++        let s = spec.trim();
++        match s {
++            "" | "0" | "off" | "stock" | "none" => Self::Stock,
++            "accurate" | "linear" => Self::Accurate,
++            "coretext" => Self::CoreText,
++            "oled" | "balanced" | "1" => Self::Oled,
++            "retina" => Self::Retina,
++            _ => {
++                if let Some(rest) = s.strip_prefix("linear:") {
++                    let mut parts = rest.split([',', ':', ' ']);
++                    let first = parts.next().unwrap_or("srgb");
++                    let gamma = if first == "srgb" {
++                        0.0
++                    } else {
++                        match first.parse::<f64>() {
++                            Ok(v) if v <= 0.0 => 0.0,
++                            Ok(v) => v.clamp(1.0, 3.0),
++                            Err(_) => 0.0,
++                        }
++                    };
++                    let contrast = parts
++                        .next()
++                        .and_then(|p| p.parse::<f64>().ok())
++                        .map_or(0.0, |v| v.clamp(0.0, 1.0));
++                    Self::Linear { gamma, contrast }
++                } else {
++                    let body = s.strip_prefix("perceptual:").unwrap_or(s);
++                    let mut parts = body.split([',', ':', ' ']);
++                    let Some(d1) = parts.next().and_then(|p| p.parse::<f64>().ok()) else {
++                        return Self::Stock;
++                    };
++                    if d1 <= 0.0 {
++                        return Self::Stock;
++                    }
++                    let d2 = parts
++                        .next()
++                        .and_then(|p| p.parse::<f64>().ok())
++                        .filter(|&v| v > 0.0)
++                        .unwrap_or(d1);
++                    let dark = d1.clamp(0.5, 2.5);
++                    let light = d2.clamp(0.5, 2.5);
++                    if (dark - 1.0).abs() < 0.005 && (light - 1.0).abs() < 0.005 {
++                        Self::Stock
++                    } else {
++                        Self::Perceptual { dark, light }
++                    }
++                }
++            }
++        }
++    }
++
++    /// Read Clearstem mode from the environment (`CLEARSTEM_MODE`, falling back to
++    /// `CLEARSTEM_GTK_GAMMA` / `CLEARSTEM_CAIRO_GAMMA`). Defaults to [`Mode::Stock`] when unset.
++    #[cfg(feature = "std")]
++    #[must_use]
++    pub fn from_env() -> Self {
++        for key in ["CLEARSTEM_MODE", "CLEARSTEM_GTK_GAMMA", "CLEARSTEM_CAIRO_GAMMA"] {
++            if let Ok(val) = std::env::var(key) {
++                if !val.trim().is_empty() {
++                    return Self::parse(&val);
++                }
++            }
++        }
++        Self::Stock
++    }
++
++    /// Returns `true` if this mode is enabled (i.e. not [`Mode::Stock`]).
++    #[must_use]
++    pub const fn is_active(self) -> bool {
++        !matches!(self, Self::Stock)
++    }
++
++    /// Returns `true` if stem darkening is recommended alongside this mode (`CoreText`, `Oled`, `Retina`).
++    #[must_use]
++    pub const fn recommends_stem_darkening(self) -> bool {
++        matches!(self, Self::CoreText | Self::Oled | Self::Retina)
++    }
++
++    /// Compute the exact adjusted coverage in `[0.0, 1.0]` for raw coverage `alpha` (`0..=1`)
++    /// and perceptual sRGB foreground luminance `luma` (`0..=1`, from [`srgb_luma_rec709`]).
++    #[must_use]
++    pub fn adjust_coverage(self, alpha: f64, luma: f64) -> f64 {
++        if alpha <= 0.0 {
++            return 0.0;
++        }
++        if alpha >= 1.0 {
++            return 1.0;
++        }
++        let luma = luma.clamp(0.0, 1.0);
++        match self {
++            Self::Stock => alpha,
++            Self::Accurate => skia_mask_gamma(alpha, luma, 0.0, 0.0),
++            Self::CoreText => skia_mask_gamma(alpha, luma, 1.8, 0.25),
++            Self::Linear { gamma, contrast } => skia_mask_gamma(alpha, luma, gamma, contrast),
++            Self::Oled => perceptual_coverage(alpha, luma, 1.45, 0.90),
++            Self::Retina => perceptual_coverage(alpha, luma, 1.35, 0.92),
++            Self::Perceptual { dark, light } => perceptual_coverage(alpha, luma, dark, light),
++        }
++    }
++}
++
++/// Exact IEC 61966-2-1 sRGB EOTF (sRGB `[0, 1]` -> linear light `[0, 1]`).
++#[inline]
++#[must_use]
++pub fn srgb_to_linear(c: f64) -> f64 {
++    if c <= 0.0 {
++        0.0
++    } else if c >= 1.0 {
++        1.0
++    } else if c <= 0.04045 {
++        c / 12.92
++    } else {
++        ((c + 0.055) / 1.055).powf(2.4)
++    }
++}
++
++/// Exact IEC 61966-2-1 sRGB OETF (linear light `[0, 1]` -> sRGB `[0, 1]`).
++#[inline]
++#[must_use]
++pub fn srgb_from_linear(y: f64) -> f64 {
++    if y <= 0.0 {
++        0.0
++    } else if y >= 1.0 {
++        1.0
++    } else if y <= 0.0031308 {
++        y * 12.92
++    } else {
++        1.055 * y.powf(1.0 / 2.4) - 0.055
++    }
++}
++
++/// Rec. 709 linear luminance re-encoded to perceptual sRGB `[0, 1]`
++/// (identical to Skia `SkColorSpaceLuminance` and Clearstem's Cairo/GTK4 patches).
++#[inline]
++#[must_use]
++pub fn srgb_luma_rec709(r: f64, g: f64, b: f64) -> f64 {
++    let y_lin = 0.2126 * srgb_to_linear(r) + 0.7152 * srgb_to_linear(g) + 0.0722 * srgb_to_linear(b);
++    srgb_from_linear(y_lin)
++}
++
++#[inline]
++fn to_linear(gamma: f64, c: f64) -> f64 {
++    if gamma <= 0.0 {
++        srgb_to_linear(c)
++    } else {
++        c.clamp(0.0, 1.0).powf(gamma)
++    }
++}
++
++#[inline]
++fn from_linear(gamma: f64, y: f64) -> f64 {
++    if gamma <= 0.0 {
++        srgb_from_linear(y)
++    } else {
++        y.clamp(0.0, 1.0).powf(1.0 / gamma)
++    }
++}
++
++/// Exact Skia `SkTMaskGamma_build_correcting_lut` foreground-aware linear-light approximation.
++#[must_use]
++fn skia_mask_gamma(alpha: f64, src_luma: f64, gamma: f64, contrast: f64) -> f64 {
++    let src = src_luma.clamp(0.0, 1.0);
++    let dst = 1.0 - src;
++    let lin_src = to_linear(gamma, src);
++    let lin_dst = to_linear(gamma, dst);
++    let adj_contrast = contrast * lin_dst;
++    let srca = alpha + ((1.0 - alpha) * adj_contrast * alpha);
++
++    if (src - dst).abs() < (1.0 / 256.0) {
++        return srca.clamp(0.0, 1.0);
++    }
++
++    let lin_out = lin_src * srca + (1.0 - srca) * lin_dst;
++    let srgb_out = from_linear(gamma, lin_out);
++    ((srgb_out - dst) / (src - dst)).clamp(0.0, 1.0)
++}
++
++/// Perceptual contrast curve: `alpha^(1 / g(luma))`.
++#[must_use]
++fn perceptual_coverage(alpha: f64, luma: f64, dark: f64, light: f64) -> f64 {
++    let g = dark * (1.0 - luma) + light * luma;
++    alpha.powf(1.0 / g).clamp(0.0, 1.0)
++}
++
++/// Precomputed 16-bucket coverage LUT (`4 KiB`) + zero-`pow()` sRGB luminance lookup tables,
++/// matching Clearstem v2.1's Cairo hot path bit-for-bit.
++#[derive(Debug, Clone)]
++pub struct CoverageLut {
++    mode: Mode,
++    lut: [[u8; 256]; LUMA_BUCKETS],
++    srgb8_to_lin: [f32; 256],
++    lin_to_bucket: [u8; 4097],
++}
++
++impl CoverageLut {
++    /// Build a [`CoverageLut`] for `mode`.
++    #[must_use]
++    pub fn new(mode: Mode) -> Self {
++        let mut lut = [[0u8; 256]; LUMA_BUCKETS];
++        let mut srgb8_to_lin = [0.0f32; 256];
++        let mut lin_to_bucket = [0u8; 4097];
++
++        for (i, slot) in srgb8_to_lin.iter_mut().enumerate() {
++            *slot = srgb_to_linear(i as f64 / 255.0) as f32;
++        }
++        for (i, slot) in lin_to_bucket.iter_mut().enumerate() {
++            let luma = srgb_from_linear(i as f64 / 4096.0);
++            let b = (luma * (LUMA_BUCKETS - 1) as f64 + 0.5) as usize;
++            *slot = b.min(LUMA_BUCKETS - 1) as u8;
++        }
++
++        for (b, table) in lut.iter_mut().enumerate() {
++            let src_luma = b as f64 / (LUMA_BUCKETS - 1) as f64;
++            table[0] = 0;
++            table[255] = 255;
++            for (i, slot) in table.iter_mut().enumerate().take(255).skip(1) {
++                let raw = i as f64 / 255.0;
++                let adj = mode.adjust_coverage(raw, src_luma);
++                let out = (adj * 255.0 + 0.5) as i32;
++                *slot = out.clamp(1, 255) as u8;
++            }
++        }
++
++        Self {
++            mode,
++            lut,
++            srgb8_to_lin,
++            lin_to_bucket,
++        }
++    }
++
++    /// Return the configured [`Mode`].
++    #[must_use]
++    pub const fn mode(&self) -> Mode {
++        self.mode
++    }
++
++    /// Quantize an 8-bit sRGB foreground color `(r, g, b)` to its Rec. 709 luminance bucket (`0..16`)
++    /// with zero `pow()` calls.
++    #[inline]
++    #[must_use]
++    pub fn bucket_for_srgb(&self, rgb: [u8; 3]) -> usize {
++        let y_lin = 0.2126 * self.srgb8_to_lin[rgb[0] as usize]
++            + 0.7152 * self.srgb8_to_lin[rgb[1] as usize]
++            + 0.0722 * self.srgb8_to_lin[rgb[2] as usize];
++        let idx = ((y_lin * 4096.0 + 0.5) as i32).clamp(0, 4096) as usize;
++        self.lin_to_bucket[idx] as usize
++    }
++
++    /// Return the 256-entry coverage mapping table for an 8-bit sRGB foreground color.
++    #[inline]
++    #[must_use]
++    pub fn table_for_srgb(&self, rgb: [u8; 3]) -> &[u8; 256] {
++        &self.lut[self.bucket_for_srgb(rgb)]
++    }
++
++    /// Map a single 8-bit coverage value for an 8-bit sRGB foreground color.
++    #[inline]
++    #[must_use]
++    pub fn map_alpha(&self, rgb: [u8; 3], alpha: u8) -> u8 {
++        if !self.mode.is_active() {
++            return alpha;
++        }
++        self.table_for_srgb(rgb)[alpha as usize]
++    }
++}
++
++/// True per-channel IEC 61966-2-1 linear-light compositing of foreground `fg` over actual
++/// destination pixel `bg` at coverage `alpha` (`0..=255`).
++///
++/// Unlike Skia's foreground-only approximation (`dst = 1 - src`), this is physically exact for
++/// arbitrary colored text, colored backgrounds, and gradients whenever the renderer has access
++/// to the real destination pixel (e.g. `vello`, `tiny-skia`, `wgpu`).
++#[inline]
++#[must_use]
++pub fn blend_srgb_true_linear(fg: [u8; 3], bg: [u8; 3], alpha: u8) -> [u8; 3] {
++    if alpha == 0 {
++        return bg;
++    }
++    if alpha == 255 {
++        return fg;
++    }
++    let a = alpha as f64 / 255.0;
++    let inv = 1.0 - a;
++    [0, 1, 2].map(|c| {
++        let lin = srgb_to_linear(fg[c] as f64 / 255.0) * a
++            + srgb_to_linear(bg[c] as f64 / 255.0) * inv;
++        (srgb_from_linear(lin) * 255.0 + 0.5).clamp(0.0, 255.0) as u8
++    })
++}
++
++/// Composite 8-bit sRGB foreground `fg` over `bg` at coverage `alpha` (`0..=255`) using `lut`.
++#[inline]
++#[must_use]
++pub fn blend_srgb_with_mode(lut: &CoverageLut, fg: [u8; 3], bg: [u8; 3], alpha: u8) -> [u8; 3] {
++    if alpha == 0 {
++        return bg;
++    }
++    if alpha == 255 {
++        return fg;
++    }
++    let a = lut.map_alpha(fg, alpha) as u32;
++    let inv = 255 - a;
++    [0, 1, 2].map(|c| ((fg[c] as u32 * a + bg[c] as u32 * inv + 127) / 255) as u8)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn canonical_50pct_coverage_matches_c_suite() {
++        let cases = [
++            (Mode::Stock, 128u8, 128u8),
++            (Mode::Accurate, 188, 188),
++            (Mode::CoreText, 161, 174),
++            (Mode::Oled, 97, 118),
++        ];
++        for (mode, exp_bow, exp_wob) in cases {
++            let lut = CoverageLut::new(mode);
++            let bow = blend_srgb_with_mode(&lut, [0, 0, 0], [255, 255, 255], 128)[0];
++            let wob = blend_srgb_with_mode(&lut, [255, 255, 255], [0, 0, 0], 128)[0];
++            assert!(
++                bow.abs_diff(exp_bow) <= 1,
++                "{mode:?} BoW={bow}, expected {exp_bow}"
++            );
++            assert!(
++                wob.abs_diff(exp_wob) <= 1,
++                "{mode:?} WoB={wob}, expected {exp_wob}"
++            );
++        }
++    }
++
++    #[test]
++    fn true_linear_matches_exact_iec_srgb_on_colored_text() {
++        // #007AFF over white at 50% coverage: red channel goes from 0 -> 1 in linear light -> 188 sRGB
++        let out = blend_srgb_true_linear([0, 122, 255], [255, 255, 255], 128);
++        assert!(out[0].abs_diff(188) <= 1, "R={}", out[0]);
++        assert_eq!(out[2], 255);
++    }
++
++    #[test]
++    fn parser_handles_all_specs_and_is_opt_in() {
++        assert_eq!(Mode::default(), Mode::Stock);
++        assert_eq!(Mode::parse("accurate"), Mode::Accurate);
++        assert_eq!(Mode::parse("coretext"), Mode::CoreText);
++        assert_eq!(Mode::parse("oled"), Mode::Oled);
++        assert_eq!(Mode::parse("balanced"), Mode::Oled);
++        assert_eq!(Mode::parse("retina"), Mode::Retina);
++        assert_eq!(
++            Mode::parse("linear:1.8,0.25"),
++            Mode::Linear {
++                gamma: 1.8,
++                contrast: 0.25
++            }
++        );
++        assert_eq!(
++            Mode::parse("1.45,0.90"),
++            Mode::Perceptual {
++                dark: 1.45,
++                light: 0.90
++            }
++        );
++        assert_eq!(Mode::parse("1.0,1.0"), Mode::Stock);
++        assert_eq!(Mode::parse("garbage"), Mode::Stock);
++    }
++}
+diff --git i/src/ports/fontations/src/clearstem/pgoc.rs w/src/ports/fontations/src/clearstem/pgoc.rs
+new file mode 100644
+index 0000000..6ced336
+--- /dev/null
++++ w/src/ports/fontations/src/clearstem/pgoc.rs
+@@ -0,0 +1,1494 @@
++//! Experimental, foreground-agnostic optical stem compensation (PGOC & Hydraulic).
++//!
++//! Implements full **PGOC** (Principled Geometry-Aware Optical Compensation) and the
++//! simpler **Hydraulic** (`2|A|/P`) comparison mode operating strictly on scaled outline
++//! geometry.
++//!
++//! # Design invariants
++//! - **Disabled by default** (`PgocMode::Off`); does not alter shipping Clearstem defaults.
++//! - **Foreground-agnostic**: preserves `1x` glyph cache semantics (zero color/compositor coupling).
++//! - **Display-agnostic**: depends solely on rasterized glyph geometry, never monitor PPI/EDID/panel type.
++//! - **Hinting-orthogonal**: applies identically to unhinted or hinted outlines (`DrawSettings::unhinted`
++//!   or `DrawSettings::hinted`).
++//! - **Zero steady-state allocations** in [`PgocPen`] and [`detect_face_pixel_grid`] via caller-reusable
++//!   [`PgocScratch`] (which owns reusable flat outline, analysis, and emboldening buffers).
++//!   Note: the slice-returning convenience function [`compensate_contours`] allocates its returned
++//!   `Vec<Vec<ContourCmd>>`; prefer [`PgocPen`] or [`compensate_in_scratch`] for allocation-free hot loops.
++//! - **Hardened overflow & validation**: explicit parameter bounds, finite-coordinate guards,
++//!   safe no-op on point/contour scratch overflow, and graceful hydraulic fallback on segment overflow.
++
++use core::fmt;
++
++use crate::darken::{ContourCmd, signed_area};
++
++/// Maximum flattened vertices held in [`PgocScratch`] before triggering safe no-op.
++pub const PGOC_MAX_FLAT_PTS: usize = 4096;
++/// Maximum contours held in [`PgocScratch`] before triggering safe no-op.
++pub const PGOC_MAX_CONTOURS: usize = 256;
++/// Maximum vertical or horizontal segments tracked per glyph before falling back to hydraulic width.
++pub const PGOC_MAX_SEGS: usize = 128;
++/// Maximum absolute coordinate magnitude (pixels) accepted before rejecting an outline.
++pub const PGOC_MAX_COORD_PX: f64 = 8_000_000.0;
++
++/// Promising experimentally selected operating point for stock sRGB compositing (`pgoc:0.35`).
++///
++/// Treated explicitly as an experimental candidate, **not** a universally validated optimum.
++pub const PGOC_WEAK_SRGB_CANDIDATE_STRENGTH: f64 = 0.35;
++
++/// Canonical unified automatic transition width (`auto` mode; matches FreeType `140902` in 16.16).
++pub const PGOC_AUTO_W0_PX: f64 = 2.15;
++/// Canonical unified automatic per-edge offset ceiling (`auto` mode; matches FreeType `6226` in 16.16).
++pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.095;
++/// Canonical unified automatic thin-stem ramp scale (`auto` mode; matches FreeType `36045` in 16.16).
++pub const PGOC_AUTO_W_MIN_PX: f64 = 0.55;
++/// Canonical unified automatic proportional thin-stem cap (`auto` mode; matches FreeType `7209` in 16.16).
++pub const PGOC_AUTO_RHO_THIN: f64 = 0.11;
++/// Canonical unified automatic counter/aperture clearance cap (`auto` mode; matches FreeType `8520` in 16.16).
++pub const PGOC_AUTO_BETA_CLEAR: f64 = 0.13;
++/// Canonical unified automatic PGOC-gated concave coverage polish weight (`auto` mode; matches FreeType `27525` in 16.16).
++pub const PGOC_AUTO_COVERAGE_BETA: f64 = 0.42;
++
++/// Optical compensation algorithm selection.
++#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
++pub enum PgocMode {
++    /// No outline modification (default).
++    #[default]
++    Off,
++    /// Full PGOC: anisotropic H/V stem pairing + hydraulic fallback + clearance cap (geometry-only).
++    Pgoc,
++    /// Simpler comparison model: isotropic hydraulic width `2|A|/P` + clearance cap.
++    Hydraulic,
++    /// Unified automatic Font Smoothing: PGOC v2 geometry authority (open-aperture clearance,
++    /// per-contour detached-dot attenuation, large-size taper) + PGOC-gated strictly
++    /// support-preserving local coverage polish.
++    Auto,
++}
++
++/// Validation or outline error returned by PGOC entry points.
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++pub enum PgocError {
++    /// A parameter in [`PgocParams`] was non-finite or out of its valid range.
++    InvalidParam(&'static str),
++    /// An outline contained non-finite or overflow coordinates.
++    InvalidOutline(&'static str),
++}
++
++impl fmt::Display for PgocError {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        match self {
++            Self::InvalidParam(msg) => write!(f, "invalid PGOC parameter: {msg}"),
++            Self::InvalidOutline(msg) => write!(f, "invalid PGOC outline: {msg}"),
++        }
++    }
++}
++
++impl std::error::Error for PgocError {}
++
++/// Tunable parameters for PGOC / Hydraulic optical compensation.
++#[derive(Debug, Clone, Copy, PartialEq)]
++pub struct PgocParams {
++    /// Selected compensation mode (`Off` by default).
++    pub mode: PgocMode,
++    /// User-adjustable compensation strength in `0.0..=2.0` (recommended UI range `0.0..=1.5`).
++    pub strength: f64,
++    /// Nyquist decay transition width in pixels (`0.25..=16.0`, default `1.80`).
++    pub w0_px: f64,
++    /// Per-edge offset ceiling in pixels (`0.0..=1.0`, default `0.16`).
++    pub delta_max_px: f64,
++    /// Thin-stem ramp scale in pixels (`0.05..=4.0`, default `0.55`).
++    pub w_min_px: f64,
++    /// Proportional thin-stem cap fraction (`0.0..=0.5`, default `0.14`).
++    pub rho_thin: f64,
++    /// Counter / inter-stroke clearance cap fraction (`0.0..=0.5`, default `0.16`).
++    pub beta_clear: f64,
++    /// PGOC-gated strictly support-preserving local coverage polish weight (`0.0..=1.0`, `0.42` in `Auto`).
++    pub coverage_beta: f64,
++    /// Optional rasterization ppem for `Auto` smooth large-size taper (`32..56 ppem`; `0.0` disables taper).
++    pub ppem: f64,
++    /// Explicit per-font or per-strike opt-out.
++    pub force_bypass: bool,
++    /// Strike-level pixel-grid detection bypass flag.
++    pub pixel_grid_bypass: bool,
++}
++
++impl Default for PgocParams {
++    fn default() -> Self {
++        Self::new(PgocMode::Off, 0.0)
++    }
++}
++
++impl PgocParams {
++    /// Construct validated defaults for `mode` and `strength` (non-finite strength clamps to `0.0`).
++    #[must_use]
++    pub fn new(mode: PgocMode, strength: f64) -> Self {
++        let s = if strength.is_finite() {
++            strength.clamp(0.0, 2.0)
++        } else {
++            0.0
++        };
++        let is_auto = mode == PgocMode::Auto;
++        Self {
++            mode,
++            strength: s,
++            w0_px: if is_auto { PGOC_AUTO_W0_PX } else { 1.80 },
++            delta_max_px: if is_auto { PGOC_AUTO_DELTA_MAX_PX } else { 0.16 },
++            w_min_px: if is_auto { PGOC_AUTO_W_MIN_PX } else { 0.55 },
++            rho_thin: if is_auto { PGOC_AUTO_RHO_THIN } else { 0.14 },
++            beta_clear: if is_auto { PGOC_AUTO_BETA_CLEAR } else { 0.16 },
++            coverage_beta: if is_auto { PGOC_AUTO_COVERAGE_BETA } else { 0.0 },
++            ppem: 0.0,
++            force_bypass: false,
++            pixel_grid_bypass: false,
++        }
++    }
++
++    /// Unified automatic stock-sRGB Font Smoothing matching FreeType `smooth:optical-compensation=auto`.
++    #[must_use]
++    pub fn auto() -> Self {
++        Self::auto_scaled(1.0)
++    }
++
++    /// Unified automatic smoothing with an optional advanced strength multiplier in `0.0..=2.0`.
++    #[must_use]
++    pub fn auto_scaled(scale: f64) -> Self {
++        Self::new(PgocMode::Auto, scale)
++    }
++
++    /// Attach rasterization ppem to enable smooth `32..56 ppem` display taper and `>= 56 ppem` early exit.
++    #[must_use]
++    pub fn with_ppem(mut self, ppem: f64) -> Self {
++        self.ppem = if ppem.is_finite() && ppem > 0.0 {
++            ppem
++        } else {
++            0.0
++        };
++        self
++    }
++
++    /// Experimentally selected weak sRGB candidate (`PgocMode::Pgoc`, `strength = 0.35`).
++    ///
++    /// Treated as a promising experimentally selected operating point, not a universally
++    /// validated optimum.
++    #[must_use]
++    pub fn weak_srgb_candidate() -> Self {
++        Self::new(PgocMode::Pgoc, PGOC_WEAK_SRGB_CANDIDATE_STRENGTH)
++    }
++
++    /// Simpler hydraulic-only comparison configuration at the requested strength.
++    #[must_use]
++    pub fn hydraulic(strength: f64) -> Self {
++        Self::new(PgocMode::Hydraulic, strength)
++    }
++
++    /// Strictly validate all numeric parameter bounds.
++    pub fn validate(&self) -> Result<(), PgocError> {
++        if !self.strength.is_finite() || !(0.0..=2.0).contains(&self.strength) {
++            return Err(PgocError::InvalidParam("strength must be finite in [0.0, 2.0]"));
++        }
++        if !self.w0_px.is_finite() || !(0.25..=16.0).contains(&self.w0_px) {
++            return Err(PgocError::InvalidParam("w0_px must be finite in [0.25, 16.0]"));
++        }
++        if !self.delta_max_px.is_finite() || !(0.0..=1.0).contains(&self.delta_max_px) {
++            return Err(PgocError::InvalidParam("delta_max_px must be finite in [0.0, 1.0]"));
++        }
++        if !self.w_min_px.is_finite() || !(0.05..=4.0).contains(&self.w_min_px) {
++            return Err(PgocError::InvalidParam("w_min_px must be finite in [0.05, 4.0]"));
++        }
++        if !self.rho_thin.is_finite() || !(0.0..=0.5).contains(&self.rho_thin) {
++            return Err(PgocError::InvalidParam("rho_thin must be finite in [0.0, 0.5]"));
++        }
++        if !self.beta_clear.is_finite() || !(0.0..=0.5).contains(&self.beta_clear) {
++            return Err(PgocError::InvalidParam("beta_clear must be finite in [0.0, 0.5]"));
++        }
++        if !self.coverage_beta.is_finite() || !(0.0..=1.0).contains(&self.coverage_beta) {
++            return Err(PgocError::InvalidParam("coverage_beta must be finite in [0.0, 1.0]"));
++        }
++        if !self.ppem.is_finite() || self.ppem < 0.0 {
++            return Err(PgocError::InvalidParam("ppem must be finite and >= 0.0"));
++        }
++        Ok(())
++    }
++}
++
++/// Diagnostic and applied-shift result for a single glyph compensation call.
++#[derive(Debug, Default, Clone, Copy, PartialEq)]
++pub struct PgocResult {
++    /// Applied total horizontal outline expansion in pixels.
++    pub dx_px: f64,
++    /// Applied total vertical outline expansion in pixels.
++    pub dy_px: f64,
++    /// Measured vertical stem width in pixels.
++    pub w_x: f64,
++    /// Measured horizontal stem width in pixels.
++    pub w_y: f64,
++    /// Hydraulic stem width `2|A|/P` in pixels.
++    pub w_hyd: f64,
++    /// Effective interior / inter-stroke clearance bound in pixels.
++    pub c_eff: f64,
++    /// Measured pixel-grid alignment fraction in `0.0..=1.0`.
++    pub f_grid: f64,
++    /// PGOC-derived local coverage polish authority (`0..=255`; non-zero only in `PgocMode::Auto`).
++    pub coverage_auth: u8,
++    /// `true` if compensation was bypassed (opt-out, pixel-grid, degenerate, or scratch overflow).
++    pub bypassed: bool,
++    /// `true` if outline exceeded scratch point/contour capacity (safe no-op applied).
++    pub scratch_overflow: bool,
++    /// `true` if H/V segment table filled and PGOC fell back gracefully to hydraulic width.
++    pub fallback_hydraulic: bool,
++}
++
++#[derive(Debug, Default, Clone, Copy)]
++struct Seg {
++    coord: f64,
++    lo: f64,
++    hi: f64,
++    dir: i8,
++}
++
++/// Caller-owned reusable workspace eliminating steady-state heap allocations across glyph
++/// collection, geometry analysis, and miter-bisector emboldening.
++#[derive(Debug, Clone)]
++pub struct PgocScratch {
++    // Reusable input/output flat outline storage
++    in_cmds: Vec<ContourCmd>,
++    in_contours: Vec<(usize, usize)>,
++    out_cmds: Vec<ContourCmd>,
++    // Reusable embolden scratch
++    emb_pts: Vec<(f32, f32)>,
++    emb_pt_ranges: Vec<(usize, usize)>,
++    emb_shifted: Vec<(f32, f32)>,
++    // Reusable geometry analysis workspace
++    pts: Vec<(f64, f64)>,
++    c_ranges: Vec<(usize, usize)>,
++    vsegs: Vec<Seg>,
++    hsegs: Vec<Seg>,
++    c_area: Vec<f64>,
++    c_perim: Vec<f64>,
++    c_bbox: Vec<(f64, f64, f64, f64)>,
++    c_scale: Vec<f32>,
++    vw_samples: Vec<f64>,
++    hw_samples: Vec<f64>,
++    polish_row_prev: Vec<u8>,
++    polish_row_cur: Vec<u8>,
++    overflow_pts: bool,
++    overflow_contours: bool,
++    overflow_segs: bool,
++}
++
++impl Default for PgocScratch {
++    fn default() -> Self {
++        Self::new()
++    }
++}
++
++impl PgocScratch {
++    /// Pre-allocate reusable outline, analysis, and emboldening buffers once for steady-state reuse.
++    #[must_use]
++    pub fn new() -> Self {
++        Self {
++            in_cmds: Vec::with_capacity(256),
++            in_contours: Vec::with_capacity(32),
++            out_cmds: Vec::with_capacity(256),
++            emb_pts: Vec::with_capacity(512),
++            emb_pt_ranges: Vec::with_capacity(32),
++            emb_shifted: Vec::with_capacity(256),
++            pts: Vec::with_capacity(512),
++            c_ranges: Vec::with_capacity(32),
++            vsegs: Vec::with_capacity(64),
++            hsegs: Vec::with_capacity(64),
++            c_area: Vec::with_capacity(32),
++            c_perim: Vec::with_capacity(32),
++            c_bbox: Vec::with_capacity(32),
++            c_scale: Vec::with_capacity(32),
++            vw_samples: Vec::with_capacity(64),
++            hw_samples: Vec::with_capacity(64),
++            polish_row_prev: Vec::with_capacity(256),
++            polish_row_cur: Vec::with_capacity(256),
++            overflow_pts: false,
++            overflow_contours: false,
++            overflow_segs: false,
++        }
++    }
++
++    fn clear_input(&mut self) {
++        self.in_cmds.clear();
++        self.in_contours.clear();
++    }
++
++    fn clear_analysis(&mut self) {
++        self.pts.clear();
++        self.c_ranges.clear();
++        self.vsegs.clear();
++        self.hsegs.clear();
++        self.c_area.clear();
++        self.c_perim.clear();
++        self.c_bbox.clear();
++        self.c_scale.clear();
++        self.vw_samples.clear();
++        self.hw_samples.clear();
++        self.overflow_pts = false;
++        self.overflow_contours = false;
++        self.overflow_segs = false;
++    }
++
++    /// Borrow the flat compensated output commands produced by [`compensate_in_scratch`].
++    #[must_use]
++    pub fn output_commands(&self) -> &[ContourCmd] {
++        &self.out_cmds
++    }
++
++    fn flat_push(&mut self, c_start: usize, x: f64, y: f64) {
++        if self.overflow_pts || self.overflow_contours {
++            return;
++        }
++        if self.pts.len() >= PGOC_MAX_FLAT_PTS {
++            self.overflow_pts = true;
++            return;
++        }
++        if self.pts.len() > c_start {
++            let (px, py) = self.pts[self.pts.len() - 1];
++            if (px - x).abs() < 1e-6 && (py - y).abs() < 1e-6 {
++                return;
++            }
++        }
++        self.pts.push((x, y));
++    }
++
++    fn flat_quad(
++        &mut self,
++        c_start: usize,
++        p0: (f64, f64),
++        p1: (f64, f64),
++        p2: (f64, f64),
++        tol: f64,
++        depth: u8,
++    ) {
++        if self.overflow_pts || self.overflow_contours {
++            return;
++        }
++        let mx = 0.25 * p0.0 + 0.5 * p1.0 + 0.25 * p2.0;
++        let my = 0.25 * p0.1 + 0.5 * p1.1 + 0.25 * p2.1;
++        let lx = 0.5 * (p0.0 + p2.0);
++        let ly = 0.5 * (p0.1 + p2.1);
++        if depth >= 7 || (mx - lx).hypot(my - ly) <= tol {
++            self.flat_push(c_start, p2.0, p2.1);
++            return;
++        }
++        let q0 = (0.5 * (p0.0 + p1.0), 0.5 * (p0.1 + p1.1));
++        let q1 = (0.5 * (p1.0 + p2.0), 0.5 * (p1.1 + p2.1));
++        let m = (mx, my);
++        self.flat_quad(c_start, p0, q0, m, tol, depth + 1);
++        self.flat_quad(c_start, m, q1, p2, tol, depth + 1);
++    }
++
++    #[allow(clippy::too_many_arguments)]
++    fn flat_cubic(
++        &mut self,
++        c_start: usize,
++        p0: (f64, f64),
++        p1: (f64, f64),
++        p2: (f64, f64),
++        p3: (f64, f64),
++        tol: f64,
++        depth: u8,
++    ) {
++        if self.overflow_pts || self.overflow_contours {
++            return;
++        }
++        let dx = p3.0 - p0.0;
++        let dy = p3.1 - p0.1;
++        let len = dx.hypot(dy);
++        let (d1, d2) = if len < 1e-6 {
++            ((p1.0 - p0.0).hypot(p1.1 - p0.1), (p2.0 - p0.0).hypot(p2.1 - p0.1))
++        } else {
++            (
++                ((p1.0 - p0.0) * dy - (p1.1 - p0.1) * dx).abs() / len,
++                ((p2.0 - p0.0) * dy - (p2.1 - p0.1) * dx).abs() / len,
++            )
++        };
++        if depth >= 7 || d1.max(d2) <= tol {
++            self.flat_push(c_start, p3.0, p3.1);
++            return;
++        }
++        let p01 = (0.5 * (p0.0 + p1.0), 0.5 * (p0.1 + p1.1));
++        let p12 = (0.5 * (p1.0 + p2.0), 0.5 * (p1.1 + p2.1));
++        let p23 = (0.5 * (p2.0 + p3.0), 0.5 * (p2.1 + p3.1));
++        let p012 = (0.5 * (p01.0 + p12.0), 0.5 * (p01.1 + p12.1));
++        let p123 = (0.5 * (p12.0 + p23.0), 0.5 * (p12.1 + p23.1));
++        let p0123 = (0.5 * (p012.0 + p123.0), 0.5 * (p012.1 + p123.1));
++        self.flat_cubic(c_start, p0, p01, p012, p0123, tol, depth + 1);
++        self.flat_cubic(c_start, p0123, p123, p23, p3, tol, depth + 1);
++    }
++
++    fn load_slice_contours(&mut self, contours: &[Vec<ContourCmd>]) {
++        self.clear_input();
++        for c in contours {
++            if c.is_empty() {
++                continue;
++            }
++            let start = self.in_cmds.len();
++            self.in_cmds.extend_from_slice(c);
++            self.in_contours.push((start, self.in_cmds.len()));
++        }
++    }
++}
++
++fn check_coord(x: f32, y: f32) -> Result<(f64, f64), PgocError> {
++    let xd = f64::from(x);
++    let yd = f64::from(y);
++    if !xd.is_finite() || !yd.is_finite() || xd.abs() > PGOC_MAX_COORD_PX || yd.abs() > PGOC_MAX_COORD_PX {
++        return Err(PgocError::InvalidOutline("non-finite or out-of-range coordinate"));
++    }
++    Ok((xd, yd))
++}
++
++#[inline]
++fn normalize_f32(dx: f32, dy: f32) -> Option<(f32, f32)> {
++    let len = dx.hypot(dy);
++    if len > 1e-6 {
++        Some((dx / len, dy / len))
++    } else {
++        None
++    }
++}
++
++#[derive(Debug, Default, Clone, Copy)]
++struct OutlineStats {
++    w_x: f64,
++    w_y: f64,
++    w_x_min: f64,
++    w_y_min: f64,
++    w_hyd: f64,
++    c_eff: f64,
++    c_eff_x: f64,
++    c_eff_y: f64,
++    f_grid: f64,
++    degenerate: bool,
++    scratch_overflow: bool,
++    fallback_hydraulic: bool,
++}
++
++fn analyze_scratch_input(
++    compute_hv_pairs: bool,
++    unified_auto: bool,
++    sc: &mut PgocScratch,
++) -> Result<OutlineStats, PgocError> {
++    sc.clear_analysis();
++    let mut st = OutlineStats {
++        w_x: 1.5,
++        w_y: 1.5,
++        w_x_min: 1.5,
++        w_y_min: 1.5,
++        w_hyd: 1.5,
++        c_eff: 100.0,
++        c_eff_x: 100.0,
++        c_eff_y: 100.0,
++        ..OutlineStats::default()
++    };
++
++    const FLAT_TOL: f64 = 0.15;
++    let n_in_contours = sc.in_contours.len();
++
++    for ci in 0..n_in_contours {
++        let (cmd_s, cmd_e) = sc.in_contours[ci];
++        if cmd_s == cmd_e {
++            continue;
++        }
++        if sc.c_ranges.len() >= PGOC_MAX_CONTOURS {
++            sc.overflow_contours = true;
++            break;
++        }
++        let c_start = sc.pts.len();
++        let mut cur = (0.0f64, 0.0f64);
++        let mut started = false;
++
++        for idx in cmd_s..cmd_e {
++            let cmd = sc.in_cmds[idx];
++            match cmd {
++                ContourCmd::MoveTo(x, y) => {
++                    let p = check_coord(x, y)?;
++                    cur = p;
++                    started = true;
++                    sc.flat_push(c_start, p.0, p.1);
++                }
++                ContourCmd::LineTo(x, y) => {
++                    let p = check_coord(x, y)?;
++                    if started {
++                        cur = p;
++                        sc.flat_push(c_start, p.0, p.1);
++                    }
++                }
++                ContourCmd::QuadTo(cx, cy, x, y) => {
++                    let p1 = check_coord(cx, cy)?;
++                    let p2 = check_coord(x, y)?;
++                    if started {
++                        sc.flat_quad(c_start, cur, p1, p2, FLAT_TOL, 0);
++                        cur = p2;
++                    }
++                }
++                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                    let p1 = check_coord(c1x, c1y)?;
++                    let p2 = check_coord(c2x, c2y)?;
++                    let p3 = check_coord(x, y)?;
++                    if started {
++                        sc.flat_cubic(c_start, cur, p1, p2, p3, FLAT_TOL, 0);
++                        cur = p3;
++                    }
++                }
++                ContourCmd::Close => {}
++            }
++            if sc.overflow_pts || sc.overflow_contours {
++                break;
++            }
++        }
++        if sc.overflow_pts || sc.overflow_contours {
++            break;
++        }
++        if started && sc.pts.len() > c_start {
++            sc.c_ranges.push((c_start, sc.pts.len()));
++        }
++    }
++
++    if sc.overflow_pts || sc.overflow_contours {
++        st.scratch_overflow = true;
++        return Ok(st);
++    }
++
++    if sc.c_ranges.is_empty() || sc.pts.len() < 3 {
++        st.degenerate = true;
++        return Ok(st);
++    }
++
++    let mut total_signed_area = 0.0f64;
++    let mut total_perim = 0.0f64;
++    let mut gx0 = 1e12f64;
++    let mut gy0 = 1e12f64;
++    let mut gx1 = -1e12f64;
++    let mut gy1 = -1e12f64;
++    let mut grid_aligned_len = 0.0f64;
++    let mut total_edge_len = 0.0f64;
++
++    for ci in 0..sc.c_ranges.len() {
++        let (s, e) = sc.c_ranges[ci];
++        let n = e - s;
++        if n < 2 {
++            sc.c_area.push(0.0);
++            sc.c_perim.push(0.0);
++            sc.c_bbox.push((0.0, 0.0, 0.0, 0.0));
++            continue;
++        }
++        let mut a = 0.0f64;
++        let mut p = 0.0f64;
++        let mut mx0 = 1e12f64;
++        let mut my0 = 1e12f64;
++        let mut mx1 = -1e12f64;
++        let mut my1 = -1e12f64;
++
++        for k in 0..n {
++            let p0 = sc.pts[s + k];
++            let p1 = sc.pts[s + ((k + 1) % n)];
++            a += p0.0 * p1.1 - p1.0 * p0.1;
++            let dx = p1.0 - p0.0;
++            let dy = p1.1 - p0.1;
++            let len = dx.hypot(dy);
++            p += len;
++            total_edge_len += len;
++
++            mx0 = mx0.min(p0.0);
++            mx1 = mx1.max(p0.0);
++            my0 = my0.min(p0.1);
++            my1 = my1.max(p0.1);
++
++            let seg_min_len = if unified_auto { 0.35 } else { 0.40 };
++            if len >= seg_min_len {
++                if dx.abs() < 0.06 * len {
++                    if (p0.0 - p0.0.round()).abs() < 1.0 / 32.0 {
++                        grid_aligned_len += len;
++                    }
++                    if compute_hv_pairs {
++                        if sc.vsegs.len() < PGOC_MAX_SEGS {
++                            sc.vsegs.push(Seg {
++                                coord: 0.5 * (p0.0 + p1.0),
++                                lo: p0.1.min(p1.1),
++                                hi: p0.1.max(p1.1),
++                                dir: if dy > 0.0 { 1 } else { -1 },
++                            });
++                        } else {
++                            sc.overflow_segs = true;
++                        }
++                    }
++                } else if dy.abs() < 0.06 * len {
++                    if (p0.1 - p0.1.round()).abs() < 1.0 / 32.0 {
++                        grid_aligned_len += len;
++                    }
++                    if compute_hv_pairs {
++                        if sc.hsegs.len() < PGOC_MAX_SEGS {
++                            sc.hsegs.push(Seg {
++                                coord: 0.5 * (p0.1 + p1.1),
++                                lo: p0.0.min(p1.0),
++                                hi: p0.0.max(p1.0),
++                                dir: if dx > 0.0 { 1 } else { -1 },
++                            });
++                        } else {
++                            sc.overflow_segs = true;
++                        }
++                    }
++                }
++            }
++        }
++
++        let area_c = 0.5 * a;
++        sc.c_area.push(area_c);
++        sc.c_perim.push(p);
++        sc.c_bbox.push((mx0, my0, mx1, my1));
++        gx0 = gx0.min(mx0);
++        gx1 = gx1.max(mx1);
++        gy0 = gy0.min(my0);
++        gy1 = gy1.max(my1);
++        total_signed_area += area_c;
++        total_perim += p;
++    }
++
++    let abs_area = total_signed_area.abs();
++    if abs_area < 1e-4 || total_perim < 1e-4 || gx1 <= gx0 || gy1 <= gy0 {
++        st.degenerate = true;
++        return Ok(st);
++    }
++
++    let bbox_w = gx1 - gx0;
++    let bbox_h = gy1 - gy0;
++    st.f_grid = if total_edge_len > 1e-6 {
++        grid_aligned_len / total_edge_len
++    } else {
++        0.0
++    };
++    st.w_hyd = 2.0 * abs_area / total_perim;
++    let main_sign = if total_signed_area >= 0.0 { 1.0 } else { -1.0 };
++
++    let mut min_hole = 100.0f64;
++    let mut max_pos_area = 0.0f64;
++    for ci in 0..sc.c_area.len() {
++        if sc.c_area[ci] * main_sign > 0.0 {
++            max_pos_area = max_pos_area.max(sc.c_area[ci].abs());
++        } else if sc.c_area[ci] * main_sign < -0.02 && sc.c_perim[ci] > 1e-3 {
++            let (x0, y0, x1, y1) = sc.c_bbox[ci];
++            let hw = x1 - x0;
++            let hh = y1 - y0;
++            let hd = 4.0 * sc.c_area[ci].abs() / sc.c_perim[ci];
++            let cl = hw.min(hh).min(hd);
++            if cl > 0.05 && cl < min_hole {
++                min_hole = cl;
++            }
++        }
++    }
++
++    // Per-contour detached-dot / diacritic attenuation factors for `Auto`.
++    let n_contours = sc.c_area.len();
++    for ci in 0..n_contours {
++        let mut cs = 1.0f64;
++        if unified_auto && sc.c_area[ci] * main_sign > 0.0 {
++            let (x0, y0, x1, y1) = sc.c_bbox[ci];
++            let cw = x1 - x0;
++            let ch = y1 - y0;
++            let ca = sc.c_area[ci].abs();
++            let cdim = cw.max(ch);
++            if n_contours >= 2 && max_pos_area > 1e-4 && (ca < 0.14 * max_pos_area || cdim < 2.2) {
++                cs = (cdim / 3.0).clamp(0.20, 0.45);
++            } else if n_contours == 1 && cdim < 2.0 {
++                cs = (cdim / 2.5).clamp(0.25, 0.65);
++            }
++        }
++        sc.c_scale.push(cs as f32);
++    }
++
++    let mut c_fill = 100.0f64;
++    if sc.c_ranges.len() >= 3 && bbox_w > 1.0 && bbox_h > 1.0 {
++        let white_area = (bbox_w * bbox_h - abs_area).max(0.0);
++        c_fill = (2.0 * white_area / total_perim).max(0.25);
++    }
++    st.c_eff = min_hole.min(c_fill);
++    st.c_eff_x = st.c_eff;
++    st.c_eff_y = st.c_eff;
++
++    if !compute_hv_pairs || sc.overflow_segs {
++        st.w_x = st.w_hyd;
++        st.w_y = st.w_hyd;
++        st.w_x_min = st.w_hyd;
++        st.w_y_min = st.w_hyd;
++        if compute_hv_pairs && sc.overflow_segs {
++            st.fallback_hydraulic = true;
++        }
++        return Ok(st);
++    }
++
++    let ov_v_min = if unified_auto { (0.10 * bbox_h).max(0.25) } else { 0.25 };
++    let ov_h_min = if unified_auto { (0.10 * bbox_w).max(0.25) } else { 0.25 };
++    let mut min_gap_x = 100.0f64;
++    let mut min_gap_y = 100.0f64;
++
++    for i in 0..sc.vsegs.len() {
++        let si = sc.vsegs[i];
++        let mut best_in = 1e9f64;
++        let mut best_out = 1e9f64;
++        let in_dir = -main_sign * f64::from(si.dir);
++        for (j, &sj) in sc.vsegs.iter().enumerate() {
++            if i == j || si.dir == sj.dir {
++                continue;
++            }
++            let ov = si.hi.min(sj.hi) - si.lo.max(sj.lo);
++            let diff = sj.coord - si.coord;
++            let signed = diff * in_dir;
++            if signed > 0.15 {
++                if ov > ov_v_min && signed < best_in {
++                    best_in = signed;
++                }
++            } else if unified_auto && signed < -0.12 && ov > 0.12 {
++                let ad = -signed;
++                if ad < best_out {
++                    best_out = ad;
++                }
++            }
++        }
++        if best_in < 1e8 && best_in < 0.65 * bbox_w.max(1.0) {
++            sc.vw_samples.push(best_in);
++        }
++        if best_out < min_gap_x {
++            min_gap_x = best_out;
++        }
++    }
++
++    for i in 0..sc.hsegs.len() {
++        let si = sc.hsegs[i];
++        let mut best_in = 1e9f64;
++        let mut best_out = 1e9f64;
++        let in_dir = main_sign * f64::from(si.dir);
++        for (j, &sj) in sc.hsegs.iter().enumerate() {
++            if i == j || si.dir == sj.dir {
++                continue;
++            }
++            let ov = si.hi.min(sj.hi) - si.lo.max(sj.lo);
++            let diff = sj.coord - si.coord;
++            let signed = diff * in_dir;
++            if signed > 0.15 {
++                if ov > ov_h_min && signed < best_in {
++                    best_in = signed;
++                }
++            } else if unified_auto && signed < -0.12 && ov > 0.12 {
++                let ad = -signed;
++                if ad < best_out {
++                    best_out = ad;
++                }
++            }
++        }
++        if best_in < 1e8 && best_in < 0.65 * bbox_h.max(1.0) {
++            sc.hw_samples.push(best_in);
++        }
++        if best_out < min_gap_y {
++            min_gap_y = best_out;
++        }
++    }
++
++    if sc.vw_samples.len() >= 2 {
++        sc.vw_samples.sort_by(f64::total_cmp);
++        st.w_x = sc.vw_samples[sc.vw_samples.len() / 2];
++        st.w_x_min = sc.vw_samples[0];
++        if unified_auto && n_contours == 1 && st.w_x < 0.55 * st.w_hyd {
++            st.w_x = st.w_hyd;
++            st.w_x_min = st.w_hyd;
++        }
++    } else {
++        st.w_x = st.w_hyd;
++        st.w_x_min = st.w_hyd;
++    }
++
++    if sc.hw_samples.len() >= 2 {
++        sc.hw_samples.sort_by(f64::total_cmp);
++        st.w_y = sc.hw_samples[sc.hw_samples.len() / 2];
++        st.w_y_min = sc.hw_samples[0];
++        if unified_auto && n_contours == 1 && st.w_y < 0.55 * st.w_hyd {
++            st.w_y = st.w_hyd;
++            st.w_y_min = st.w_hyd;
++        }
++    } else {
++        st.w_y = st.w_hyd;
++        st.w_y_min = st.w_hyd;
++    }
++
++    if unified_auto {
++        st.c_eff_x = st.c_eff.min(min_gap_x);
++        st.c_eff_y = st.c_eff.min(min_gap_y);
++        st.c_eff = st.c_eff_x.min(st.c_eff_y);
++    }
++
++    Ok(st)
++}
++
++/// Zero-allocation-in-steady-state centered miter-bisector emboldener operating on
++/// `sc.in_cmds` / `sc.in_contours` and writing shifted commands into `sc.out_cmds`.
++fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32, per_contour_scale: bool) {
++    sc.out_cmds.clear();
++    if (sx <= 0.0 && sy <= 0.0) || sc.in_contours.is_empty() {
++        sc.out_cmds.extend_from_slice(&sc.in_cmds);
++        return;
++    }
++
++    let base_hx = 0.5 * sx;
++    let base_hy = 0.5 * sy;
++
++    sc.emb_pts.clear();
++    sc.emb_pt_ranges.clear();
++
++    let mut total_area = 0.0f32;
++    for &(cmd_s, cmd_e) in &sc.in_contours {
++        let p_start = sc.emb_pts.len();
++        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
++            match cmd {
++                ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) => sc.emb_pts.push((x, y)),
++                ContourCmd::QuadTo(cx, cy, x, y) => {
++                    sc.emb_pts.push((cx, cy));
++                    sc.emb_pts.push((x, y));
++                }
++                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                    sc.emb_pts.push((c1x, c1y));
++                    sc.emb_pts.push((c2x, c2y));
++                    sc.emb_pts.push((x, y));
++                }
++                ContourCmd::Close => {}
++            }
++        }
++        let p_end = sc.emb_pts.len();
++        total_area += signed_area(&sc.emb_pts[p_start..p_end]);
++        sc.emb_pt_ranges.push((p_start, p_end));
++    }
++
++    if total_area.abs() < 1e-5 {
++        sc.out_cmds.extend_from_slice(&sc.in_cmds);
++        return;
++    }
++    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
++
++    let n_contours = sc.in_contours.len();
++    for ci in 0..n_contours {
++        let (cmd_s, cmd_e) = sc.in_contours[ci];
++        let (p_start, p_end) = sc.emb_pt_ranges[ci];
++        let n = p_end - p_start;
++        if n < 2 {
++            sc.out_cmds.extend_from_slice(&sc.in_cmds[cmd_s..cmd_e]);
++            continue;
++        }
++        let cs = if per_contour_scale {
++            sc.c_scale.get(ci).copied().unwrap_or(1.0)
++        } else {
++            1.0
++        };
++        let hx = base_hx * cs;
++        let hy = base_hy * cs;
++
++        sc.emb_shifted.clear();
++        for i in 0..n {
++            let cur = sc.emb_pts[p_start + i];
++            let mut prev = cur;
++            for step in 1..n {
++                let p = sc.emb_pts[p_start + ((i + n - step) % n)];
++                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    prev = p;
++                    break;
++                }
++            }
++            let mut next = cur;
++            for step in 1..n {
++                let p = sc.emb_pts[p_start + ((i + step) % n)];
++                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    next = p;
++                    break;
++                }
++            }
++
++            let in_dir = normalize_f32(cur.0 - prev.0, cur.1 - prev.1);
++            let out_dir = normalize_f32(next.0 - cur.0, next.1 - cur.1);
++
++            let (ox, oy) = match (in_dir, out_dir) {
++                (Some((ix, iy)), Some((ox_d, oy_d))) => {
++                    let n1 = (sign * iy, -sign * ix);
++                    let n2 = (sign * oy_d, -sign * ox_d);
++                    let bx = n1.0 + n2.0;
++                    let by = n1.1 + n2.1;
++                    let blen = bx.hypot(by);
++                    if blen > 1e-4 {
++                        let ux = bx / blen;
++                        let uy = by / blen;
++                        let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
++                        let miter = 1.0 / cos_half;
++                        (ux * miter * hx, uy * miter * hy)
++                    } else {
++                        (n1.0 * hx, n1.1 * hy)
++                    }
++                }
++                (Some((ix, iy)), None) => (sign * iy * hx, -sign * ix * hy),
++                (None, Some((ox_d, oy_d))) => (sign * oy_d * hx, -sign * ox_d * hy),
++                (None, None) => (0.0, 0.0),
++            };
++            sc.emb_shifted.push((cur.0 + ox, cur.1 + oy));
++        }
++
++        let mut idx = 0usize;
++        for ci_cmd in cmd_s..cmd_e {
++            let cmd = sc.in_cmds[ci_cmd];
++            let new_cmd = match cmd {
++                ContourCmd::MoveTo(_, _) => {
++                    let (x, y) = sc.emb_shifted[idx];
++                    idx += 1;
++                    ContourCmd::MoveTo(x, y)
++                }
++                ContourCmd::LineTo(_, _) => {
++                    let (x, y) = sc.emb_shifted[idx];
++                    idx += 1;
++                    ContourCmd::LineTo(x, y)
++                }
++                ContourCmd::QuadTo(_, _, _, _) => {
++                    let (cx, cy) = sc.emb_shifted[idx];
++                    let (x, y) = sc.emb_shifted[idx + 1];
++                    idx += 2;
++                    ContourCmd::QuadTo(cx, cy, x, y)
++                }
++                ContourCmd::CurveTo(_, _, _, _, _, _) => {
++                    let (c1x, c1y) = sc.emb_shifted[idx];
++                    let (c2x, c2y) = sc.emb_shifted[idx + 1];
++                    let (x, y) = sc.emb_shifted[idx + 2];
++                    idx += 3;
++                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y)
++                }
++                ContourCmd::Close => ContourCmd::Close,
++            };
++            sc.out_cmds.push(new_cmd);
++        }
++    }
++}
++
++fn delta_opt(w_px: f64, p: &PgocParams) -> f64 {
++    if p.strength <= 0.0 || !w_px.is_finite() || w_px <= 1e-4 {
++        return 0.0;
++    }
++    let r = w_px / p.w0_px;
++    let thin_ramp = 1.0 - (-(w_px * w_px) / (p.w_min_px * p.w_min_px)).exp();
++    let mut raw = p.strength * (p.delta_max_px / (1.0 + r * r)) * thin_ramp;
++    let rel_cap = p.strength * p.rho_thin * w_px;
++    if rel_cap > 1e-6 {
++        raw = rel_cap * (raw / rel_cap).tanh();
++    }
++    if raw.is_finite() && raw > 0.0 { raw } else { 0.0 }
++}
++
++fn compute_result_from_scratch(
++    params: &PgocParams,
++    scratch: &mut PgocScratch,
++) -> Result<PgocResult, PgocError> {
++    params.validate()?;
++
++    if scratch.in_contours.is_empty() {
++        return Ok(PgocResult {
++            bypassed: true,
++            ..PgocResult::default()
++        });
++    }
++
++    if params.mode == PgocMode::Off
++        || params.strength <= 0.0
++        || params.force_bypass
++        || params.pixel_grid_bypass
++    {
++        return Ok(PgocResult {
++            bypassed: params.force_bypass || params.pixel_grid_bypass,
++            ..PgocResult::default()
++        });
++    }
++
++    let unified_auto = params.mode == PgocMode::Auto;
++
++    if unified_auto && params.ppem >= 56.0 - 1e-4 {
++        return Ok(PgocResult {
++            bypassed: true,
++            ..PgocResult::default()
++        });
++    }
++
++    let st = analyze_scratch_input(
++        params.mode == PgocMode::Pgoc || unified_auto,
++        unified_auto,
++        scratch,
++    )?;
++    if st.scratch_overflow || st.degenerate {
++        return Ok(PgocResult {
++            bypassed: true,
++            scratch_overflow: st.scratch_overflow,
++            ..PgocResult::default()
++        });
++    }
++
++    let (dx_edge, dy_edge, coverage_auth) = if unified_auto {
++        let size_taper = if params.ppem > 32.0 {
++            let t = ((params.ppem - 32.0) / 24.0).clamp(0.0, 1.0);
++            1.0 - t * t * (3.0 - 2.0 * t)
++        } else {
++            1.0
++        };
++        let (wx, wy, wxmin, wymin) = if st.fallback_hydraulic {
++            (st.w_hyd, st.w_hyd, st.w_hyd, st.w_hyd)
++        } else {
++            (st.w_x, st.w_y, st.w_x_min, st.w_y_min)
++        };
++        let raw_x = params.strength
++            * (params.delta_max_px / (1.0 + (wx / params.w0_px).powi(2)))
++            * (1.0 - (-(wx * wx) / (params.w_min_px * params.w_min_px)).exp())
++            * size_taper;
++        let raw_y = params.strength
++            * (params.delta_max_px / (1.0 + (wy / params.w0_px).powi(2)))
++            * (1.0 - (-(wy * wy) / (params.w_min_px * params.w_min_px)).exp())
++            * size_taper;
++        let cap_x = params.strength * params.rho_thin * wx.min(1.6 * wxmin);
++        let cap_y = params.strength * params.rho_thin * wy.min(1.6 * wymin);
++        let mut dx = if cap_x > 1e-6 {
++            cap_x * (raw_x / cap_x).tanh()
++        } else {
++            0.0
++        };
++        let mut dy = if cap_y > 1e-6 {
++            cap_y * (raw_y / cap_y).tanh()
++        } else {
++            0.0
++        };
++        dx = dx.min(params.beta_clear * st.c_eff_x);
++        dy = dy.min(params.beta_clear * st.c_eff_y);
++        let avg = 0.5 * (dx + dy);
++        dx = dx.min(1.8 * avg + 0.015);
++        dy = dy.min(1.8 * avg + 0.015);
++        if dx < 0.008 && dy < 0.008 {
++            dx = 0.0;
++            dy = 0.0;
++        }
++
++        let clear_auth = ((st.c_eff - 0.55) / 0.85).clamp(0.0, 1.0);
++        let thin_auth = ((wx.min(wy) - 0.40) / 0.70).clamp(0.25, 1.0);
++        let thick_auth = 1.0 / (1.0 + (st.w_hyd / 2.8).powi(2));
++        let auth = (size_taper * clear_auth * thin_auth * (thick_auth * 1.4).min(1.0)).clamp(0.0, 1.0);
++        (dx, dy, (auth * 255.0).round() as u8)
++    } else {
++        let (dx_raw, dy_raw) = if params.mode == PgocMode::Hydraulic || st.fallback_hydraulic {
++            let d = delta_opt(st.w_hyd, params);
++            (d, d)
++        } else {
++            let dx = delta_opt(st.w_x, params);
++            let mut dy = delta_opt(st.w_y, params);
++            if st.w_x > 1e-3 && st.w_y > 1e-3 {
++                let dom = delta_opt(st.w_x.max(st.w_y), params);
++                let ratio = (st.w_y / st.w_x).clamp(0.35, 1.15);
++                let y_cap = dx.max(dom) * ratio;
++                if dy > y_cap {
++                    dy = y_cap;
++                }
++            }
++            (dx, dy)
++        };
++
++        let c_cap = params.beta_clear * st.c_eff;
++        let dx_e = if c_cap > 1e-4 {
++            c_cap * (dx_raw / c_cap).tanh()
++        } else {
++            0.0
++        };
++        let dy_e = if c_cap > 1e-4 {
++            c_cap * (dy_raw / c_cap).tanh()
++        } else {
++            0.0
++        };
++        (dx_e, dy_e, 0u8)
++    };
++
++    // Match FreeType 26.6 quantization (1/64 px steps) for cross-engine consistency.
++    let dx_px = (2.0 * dx_edge * 64.0).round() / 64.0;
++    let dy_px = (2.0 * dy_edge * 64.0).round() / 64.0;
++
++    Ok(PgocResult {
++        dx_px,
++        dy_px,
++        w_x: st.w_x,
++        w_y: st.w_y,
++        w_hyd: st.w_hyd,
++        c_eff: st.c_eff,
++        f_grid: st.f_grid,
++        coverage_auth,
++        bypassed: false,
++        scratch_overflow: false,
++        fallback_hydraulic: st.fallback_hydraulic,
++    })
++}
++
++/// Apply the PGOC-gated, strictly support-preserving, valley- and core-support-guarded
++/// local coverage polish to an 8-bit grayscale rasterized glyph bitmap in-place.
++///
++/// Matches FreeType `ft_optcomp_polish_bitmap` bit-for-bit:
++/// - **0 px atlas padding & 0 neighbor bleed**: pixels with `c == 0` or `c == 255` are never altered.
++/// - **Valley guard**: suppresses boost inside 1-px counters and open apertures.
++/// - **Core-support ridge guard**: requires `max(L, R, T, B) > 140` (~0.55) so subpixel hairlines
++///   and detached dots/diacritics receive zero extra coverage bloat.
++/// - **Zero steady-state heap allocations** via reusable `scratch` row buffers.
++pub fn polish_grayscale_bitmap(
++    buf: &mut [u8],
++    width: usize,
++    rows: usize,
++    stride: usize,
++    params: &PgocParams,
++    auth: u8,
++    scratch: &mut PgocScratch,
++) {
++    if params.mode != PgocMode::Auto
++        || params.coverage_beta <= 0.0
++        || params.strength <= 0.0
++        || auth == 0
++        || width == 0
++        || rows == 0
++        || stride < width
++        || buf.len() < (rows - 1) * stride + width
++    {
++        return;
++    }
++
++    let beta_s = (params.coverage_beta * params.strength).clamp(0.0, 1.0);
++    let eff_q8 = (beta_s * f64::from(auth) * (256.0 / 255.0)).round() as i32;
++    if eff_q8 <= 0 {
++        return;
++    }
++
++    scratch.polish_row_prev.clear();
++    scratch.polish_row_prev.resize(width, 0u8);
++    scratch.polish_row_cur.clear();
++    scratch.polish_row_cur.extend_from_slice(&buf[..width]);
++
++    for y in 0..rows {
++        let next_start = (y + 1) * stride;
++        let has_next = y + 1 < rows;
++        let dst_start = y * stride;
++
++        for x in 0..width {
++            let c = i32::from(scratch.polish_row_cur[x]);
++            if c == 0 || c == 255 {
++                continue;
++            }
++            let l = if x > 0 { i32::from(scratch.polish_row_cur[x - 1]) } else { 0 };
++            let r = if x + 1 < width { i32::from(scratch.polish_row_cur[x + 1]) } else { 0 };
++            let t = i32::from(scratch.polish_row_prev[x]);
++            let b = if has_next { i32::from(buf[next_start + x]) } else { 0 };
++
++            let m4 = l.max(r).max(t).max(b);
++            if m4 <= 140 {
++                continue;
++            }
++            let gc = if m4 >= 230 { 256 } else { ((m4 - 140) * 256) / 90 };
++
++            let v = (l.min(r) - c).max(t.min(b) - c);
++            let gv = if v > 0 {
++                let g = 256 - ((v * 230_272) >> 16);
++                if g <= 0 {
++                    continue;
++                }
++                g
++            } else {
++                256
++            };
++
++            let conc = (c * (255 - c) + 127) / 255;
++            let boost = (eff_q8 * ((gv * gc) >> 8) * conc + 32_768) >> 16;
++            buf[dst_start + x] = (c + boost).min(255) as u8;
++        }
++
++        core::mem::swap(&mut scratch.polish_row_prev, &mut scratch.polish_row_cur);
++        if has_next {
++            scratch.polish_row_cur.clear();
++            scratch
++                .polish_row_cur
++                .extend_from_slice(&buf[next_start..next_start + width]);
++        }
++    }
++}
++
++/// Measure the pixel-grid alignment fraction `f_grid` (`0.0..=1.0`) of a scaled outline.
++pub fn measure_contours_grid_fraction(
++    contours: &[Vec<ContourCmd>],
++    scratch: &mut PgocScratch,
++) -> Result<f64, PgocError> {
++    scratch.load_slice_contours(contours);
++    let st = analyze_scratch_input(false, false, scratch)?;
++    if st.scratch_overflow || st.degenerate {
++        return Ok(0.0);
++    }
++    Ok(st.f_grid)
++}
++
++/// Compute optical compensation `(dx_px, dy_px)` for scaled glyph contours without modifying them.
++pub fn compute_pgoc_result(
++    contours: &[Vec<ContourCmd>],
++    params: &PgocParams,
++    scratch: &mut PgocScratch,
++) -> Result<PgocResult, PgocError> {
++    scratch.load_slice_contours(contours);
++    compute_result_from_scratch(params, scratch)
++}
++
++/// Apply centered PGOC / Hydraulic / Auto optical compensation directly into
++/// `scratch.output_commands()`, performing zero heap allocations in steady state.
++pub fn compensate_in_scratch(
++    contours: &[Vec<ContourCmd>],
++    params: &PgocParams,
++    scratch: &mut PgocScratch,
++) -> Result<PgocResult, PgocError> {
++    scratch.load_slice_contours(contours);
++    let res = compute_result_from_scratch(params, scratch)?;
++    if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
++        scratch.out_cmds.clear();
++        scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
++    } else {
++        embolden_scratch_in_place(
++            scratch,
++            res.dx_px as f32,
++            res.dy_px as f32,
++            params.mode == PgocMode::Auto,
++        );
++    }
++    Ok(res)
++}
++
++/// Apply centered PGOC / Hydraulic optical compensation and return owned per-contour command lists.
++///
++/// Note: allocates the returned `Vec<Vec<ContourCmd>>`. For allocation-free steady-state loops,
++/// use [`PgocPen`] (with `skrifa`) or [`compensate_in_scratch`].
++pub fn compensate_contours(
++    contours: &[Vec<ContourCmd>],
++    params: &PgocParams,
++    scratch: &mut PgocScratch,
++) -> Result<(Vec<Vec<ContourCmd>>, PgocResult), PgocError> {
++    let res = compensate_in_scratch(contours, params, scratch)?;
++    if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
++        return Ok((contours.to_vec(), res));
++    }
++    let mut out = Vec::with_capacity(scratch.in_contours.len());
++    for &(s, e) in &scratch.in_contours {
++        out.push(scratch.out_cmds[s..e].to_vec());
++    }
++    Ok((out, res))
++}
++
++#[cfg(feature = "skrifa")]
++mod skrifa_pgoc {
++    use skrifa::instance::{LocationRef, NormalizedCoord, Size};
++    use skrifa::outline::{DrawSettings, OutlinePen};
++    use skrifa::{FontRef, MetadataProvider};
++
++    use super::{
++        PgocError, PgocParams, PgocResult, PgocScratch, analyze_scratch_input,
++        compute_result_from_scratch, embolden_scratch_in_place,
++    };
++    use crate::darken::ContourCmd;
++
++    /// Collect contours directly into `scratch.in_cmds` / `scratch.in_contours` with zero allocations.
++    struct ScratchCollectPen<'a> {
++        scratch: &'a mut PgocScratch,
++        cur_start: usize,
++    }
++
++    impl<'a> ScratchCollectPen<'a> {
++        fn new(scratch: &'a mut PgocScratch) -> Self {
++            scratch.clear_input();
++            Self {
++                scratch,
++                cur_start: 0,
++            }
++        }
++
++        fn flush_open_contour(&mut self) {
++            let end = self.scratch.in_cmds.len();
++            if end > self.cur_start {
++                self.scratch.in_contours.push((self.cur_start, end));
++                self.cur_start = end;
++            }
++        }
++    }
++
++    impl OutlinePen for ScratchCollectPen<'_> {
++        fn move_to(&mut self, x: f32, y: f32) {
++            self.flush_open_contour();
++            self.cur_start = self.scratch.in_cmds.len();
++            self.scratch.in_cmds.push(ContourCmd::MoveTo(x, y));
++        }
++        fn line_to(&mut self, x: f32, y: f32) {
++            self.scratch.in_cmds.push(ContourCmd::LineTo(x, y));
++        }
++        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
++            self.scratch.in_cmds.push(ContourCmd::QuadTo(cx0, cy0, x, y));
++        }
++        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
++            self.scratch
++                .in_cmds
++                .push(ContourCmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
++        }
++        fn close(&mut self) {
++            self.scratch.in_cmds.push(ContourCmd::Close);
++            self.flush_open_contour();
++        }
++    }
++
++    /// Face/strike-level pixel-grid detector matching FreeType's `ft_oc_is_strike_pixel_grid`.
++    ///
++    /// Samples representative unhinted outlines at `ppem` directly into `scratch` (zero steady-state
++    /// allocations) and returns `(is_pixel_grid, mean_f_grid)`. Cache this result per
++    /// `(font, ppem, coords)` strike so single rectangular glyphs never toggle compensation off.
++    #[must_use]
++    pub fn detect_face_pixel_grid(
++        font: &FontRef<'_>,
++        ppem: f32,
++        coords: &[NormalizedCoord],
++        scratch: &mut PgocScratch,
++    ) -> (bool, f64) {
++        if !ppem.is_finite() || ppem <= 0.0 || ppem > 4096.0 {
++            return (false, 0.0);
++        }
++        const PROBES: [char; 14] = [
++            'o', 'e', 'a', '8', '0', 'O', 'm', 'n', 'H', 'E', 'F', 'L', 'T', 'I',
++        ];
++        let charmap = font.charmap();
++        let outlines = font.outline_glyphs();
++        let size = Size::new(ppem);
++        let loc = LocationRef::new(coords);
++
++        let mut sum_f = 0.0f64;
++        let mut counted = 0usize;
++
++        for (i, ch) in PROBES.iter().copied().enumerate() {
++            let Some(gid) = charmap.map(ch) else {
++                continue;
++            };
++            let Some(og) = outlines.get(gid) else {
++                continue;
++            };
++            {
++                let mut pen = ScratchCollectPen::new(scratch);
++                if og.draw(DrawSettings::unhinted(size, loc), &mut pen).is_err() {
++                    continue;
++                }
++                pen.flush_open_contour();
++            }
++            if let Ok(st) = analyze_scratch_input(false, false, scratch) {
++                if !st.scratch_overflow && !st.degenerate {
++                    sum_f += st.f_grid;
++                    counted += 1;
++                    let rem = PROBES.len() - 1 - i;
++                    if counted >= 3 && (sum_f + rem as f64) < 0.85 * (counted + rem) as f64 {
++                        return (false, sum_f / counted as f64);
++                    }
++                }
++            }
++        }
++
++        if counted < 3 {
++            return (false, 0.0);
++        }
++        let mean_f = sum_f / counted as f64;
++        (mean_f >= 0.85, mean_f)
++    }
++
++    /// Drop-in [`OutlinePen`] adapter applying foreground-agnostic PGOC or Hydraulic optical
++    /// compensation before replaying the compensated outline into `inner`.
++    ///
++    /// Uses `scratch`'s reusable flat input/analysis/output buffers for genuinely zero
++    /// steady-state heap allocations per glyph.
++    ///
++    /// Hinting-orthogonal: works identically with `DrawSettings::unhinted(...)` and
++    /// `DrawSettings::hinted(...)`.
++    #[derive(Debug)]
++    pub struct PgocPen<'a, P: OutlinePen> {
++        inner: P,
++        params: PgocParams,
++        scratch: &'a mut PgocScratch,
++        cur_start: usize,
++    }
++
++    impl<'a, P: OutlinePen> PgocPen<'a, P> {
++        /// Create a new [`PgocPen`] wrapping `inner` and borrowing a reusable [`PgocScratch`].
++        #[must_use]
++        pub fn new(inner: P, params: PgocParams, scratch: &'a mut PgocScratch) -> Self {
++            scratch.clear_input();
++            Self {
++                inner,
++                params,
++                scratch,
++                cur_start: 0,
++            }
++        }
++
++        fn flush_open_contour(&mut self) {
++            let end = self.scratch.in_cmds.len();
++            if end > self.cur_start {
++                self.scratch.in_contours.push((self.cur_start, end));
++                self.cur_start = end;
++            }
++        }
++
++        /// Finalize outline collection, apply validated PGOC/Hydraulic compensation in-place
++        /// inside `scratch`, and replay the resulting outline into `inner`.
++        ///
++        /// On invalid parameters or corrupted coordinates, returns `Err(PgocError)` without
++        /// emitting half-mutated commands into `inner`.
++        pub fn finish(mut self) -> Result<(P, PgocResult), PgocError> {
++            self.flush_open_contour();
++            let res = compute_result_from_scratch(&self.params, self.scratch)?;
++            let cmds: &[ContourCmd] = if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
++                &self.scratch.in_cmds
++            } else {
++                embolden_scratch_in_place(
++                    self.scratch,
++                    res.dx_px as f32,
++                    res.dy_px as f32,
++                    self.params.mode == super::PgocMode::Auto,
++                );
++                &self.scratch.out_cmds
++            };
++            for &cmd in cmds {
++                match cmd {
++                    ContourCmd::MoveTo(x, y) => self.inner.move_to(x, y),
++                    ContourCmd::LineTo(x, y) => self.inner.line_to(x, y),
++                    ContourCmd::QuadTo(cx, cy, x, y) => self.inner.quad_to(cx, cy, x, y),
++                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
++                        self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
++                    }
++                    ContourCmd::Close => self.inner.close(),
++                }
++            }
++            Ok((self.inner, res))
++        }
++    }
++
++    impl<P: OutlinePen> OutlinePen for PgocPen<'_, P> {
++        fn move_to(&mut self, x: f32, y: f32) {
++            self.flush_open_contour();
++            self.cur_start = self.scratch.in_cmds.len();
++            self.scratch.in_cmds.push(ContourCmd::MoveTo(x, y));
++        }
++        fn line_to(&mut self, x: f32, y: f32) {
++            self.scratch.in_cmds.push(ContourCmd::LineTo(x, y));
++        }
++        fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
++            self.scratch.in_cmds.push(ContourCmd::QuadTo(cx0, cy0, x, y));
++        }
++        fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
++            self.scratch
++                .in_cmds
++                .push(ContourCmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
++        }
++        fn close(&mut self) {
++            self.scratch.in_cmds.push(ContourCmd::Close);
++            self.flush_open_contour();
++        }
++    }
++}
++
++#[cfg(feature = "skrifa")]
++pub use skrifa_pgoc::{PgocPen, detect_face_pixel_grid};
+diff --git i/src/ports/fontations/src/ffi.rs w/src/ports/fontations/src/ffi.rs
+index 7217657..6096a8e 100644
+--- i/src/ports/fontations/src/ffi.rs
++++ w/src/ports/fontations/src/ffi.rs
+@@ -45,7 +45,7 @@ use crate::{
+         family_name, get_localized_strings, localized_name_next, postscript_name,
+         BridgeLocalizedStrings,
+     },
+-    verbs_points_pen::{get_path_verbs_points, shrink_verbs_points_if_needed},
++    verbs_points_pen::{get_path_verbs_points, polish_a8_mask, shrink_verbs_points_if_needed},
+ };
+ 
+ #[cxx::bridge(namespace = "fontations_ffi")]
+@@ -96,6 +96,7 @@ pub mod ffi {
+         has_overlaps: bool,
+         has_adjusted_advance: bool,
+         adjusted_advance: f32,
++        coverage_auth: u8,
+     }
+ 
+     pub struct PaletteOverride {
+@@ -259,9 +260,12 @@ pub mod ffi {
+         fn outline_format(outlines: &BridgeOutlineCollection) -> OutlineFormat;
+ 
+         fn get_path_verbs_points(
++            font_ref: &BridgeFontRef,
+             outlines: &BridgeOutlineCollection,
++            font_key: u64,
+             glyph_id: u16,
+             size: f32,
++            effective_ppem: f32,
+             coords: &BridgeNormalizedCoords,
+             hinting_instance: &BridgeHintingInstance,
+             verbs: &mut Vec<u8>,
+@@ -269,6 +273,14 @@ pub mod ffi {
+             scaler_metrics: &mut BridgeScalerMetrics,
+         ) -> bool;
+ 
++        fn polish_a8_mask(
++            pixels: &mut [u8],
++            width: usize,
++            height: usize,
++            row_bytes: usize,
++            coverage_auth: u8,
++        );
++
+         fn shrink_verbs_points_if_needed(verbs: &mut Vec<u8>, points: &mut Vec<FfiPoint>);
+ 
+         type BridgeGlyphMetrics<'a>;
+diff --git i/src/ports/fontations/src/verbs_points_pen.rs w/src/ports/fontations/src/verbs_points_pen.rs
+index fe792b9..f6dab3e 100644
+--- i/src/ports/fontations/src/verbs_points_pen.rs
++++ w/src/ports/fontations/src/verbs_points_pen.rs
+@@ -2,6 +2,12 @@
+ // Use of this source code is governed by a BSD-style license that can be found
+ // in the LICENSE file.
+ 
++use std::cell::RefCell;
++
++use clearstem_optcomp::{
++    fontations_bridge::FontationsOptCompBridge,
++    pgoc::PgocMode,
++};
+ use skrifa::{
+     outline::{DrawSettings, OutlinePen},
+     prelude::Size,
+@@ -11,9 +17,14 @@ use skrifa::{
+ use crate::{
+     ffi::{BridgeScalerMetrics, FfiPoint},
+     hinting::BridgeHintingInstance,
+-    BridgeNormalizedCoords, BridgeOutlineCollection,
++    BridgeFontRef, BridgeNormalizedCoords, BridgeOutlineCollection,
+ };
+ 
++thread_local! {
++    static OPTCOMP_BRIDGE: RefCell<FontationsOptCompBridge> =
++        RefCell::new(FontationsOptCompBridge::from_env());
++}
++
+ const PATH_EXTRACTION_RESERVE: usize = 150;
+ 
+ pub struct VerbsPointsPen<'a> {
+@@ -124,15 +135,65 @@ impl<'a> OutlinePen for VerbsPointsPen<'a> {
+ }
+ 
+ pub fn get_path_verbs_points(
++    font_ref: &BridgeFontRef,
+     outlines: &BridgeOutlineCollection,
++    font_key: u64,
+     glyph_id: u16,
+     size: f32,
++    effective_ppem: f32,
+     coords: &BridgeNormalizedCoords,
+     hinting_instance: &BridgeHintingInstance,
+     verbs: &mut Vec<u8>,
+     points: &mut Vec<FfiPoint>,
+     scaler_metrics: &mut BridgeScalerMetrics,
+ ) -> bool {
++    scaler_metrics.coverage_auth = 0;
++
++    let optcomp_active = OPTCOMP_BRIDGE.with(|b| b.borrow().config().mode != PgocMode::Off);
++    if optcomp_active {
++        let draw_settings = match &hinting_instance.0 {
++            Some(instance) => DrawSettings::hinted(instance, false),
++            _ => DrawSettings::unhinted(Size::new(size), &coords.normalized_coords),
++        };
++        let verbs_points_pen = VerbsPointsPen::new(verbs, points);
++        let eff = if effective_ppem.is_finite() && effective_ppem > 0.0 {
++            f64::from(effective_ppem)
++        } else {
++            f64::from(size)
++        };
++        let ok = font_ref.with_font(|f| {
++            OPTCOMP_BRIDGE.with(|b| {
++                let mut bridge = b.borrow_mut();
++                match bridge.draw_glyph(
++                    font_key,
++                    f,
++                    GlyphId::from(glyph_id),
++                    size,
++                    eff,
++                    coords.normalized_coords.coords(),
++                    draw_settings,
++                    verbs_points_pen,
++                ) {
++                    Ok((_pen, out)) => {
++                        if let Some(metrics) = out.adjusted_metrics {
++                            scaler_metrics.has_overlaps = metrics.has_overlaps;
++                            (
++                                scaler_metrics.has_adjusted_advance,
++                                scaler_metrics.adjusted_advance,
++                            ) = metrics.advance_width.map_or((false, 0.0), |a| (true, a));
++                        } else {
++                            return None;
++                        }
++                        scaler_metrics.coverage_auth = out.coverage_auth;
++                        Some(())
++                    }
++                    Err(_) => None,
++                }
++            })
++        });
++        return ok.is_some();
++    }
++
+     outlines
+         .0
+         .as_ref()
+@@ -160,6 +221,22 @@ pub fn get_path_verbs_points(
+         .is_some()
+ }
+ 
++pub fn polish_a8_mask(
++    pixels: &mut [u8],
++    width: usize,
++    height: usize,
++    row_bytes: usize,
++    coverage_auth: u8,
++) {
++    if coverage_auth == 0 || width == 0 || height == 0 {
++        return;
++    }
++    OPTCOMP_BRIDGE.with(|b| {
++        b.borrow_mut()
++            .polish_a8_mask(pixels, width, height, row_bytes, coverage_auth);
++    });
++}
++
+ pub fn shrink_verbs_points_if_needed(verbs: &mut Vec<u8>, points: &mut Vec<FfiPoint>) {
+     verbs.shrink_to(PATH_EXTRACTION_RESERVE);
+     points.shrink_to(PATH_EXTRACTION_RESERVE);

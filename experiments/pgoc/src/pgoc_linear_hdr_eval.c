@@ -1,15 +1,22 @@
 /*
  * pgoc_linear_hdr_eval.c — Quantitative & visual evaluation of Linear-Light / HDR
- * optical compensation against Stock sRGB, Unified Auto sRGB, Stock Linear,
- * and Unified Auto Linear across:
- *   1) Unseen 24-face corpus (10..32 ppem + 56 ppem bypass): BoW/GT, WoB/GT,
- *      WoB/BoW ratio, Phase CV, GeomDest%, OptWallBrk%, Edge concentration E.
- *   2) Chromatic fringe fidelity (Red/Green, Blue/White, Yellow/Blue, Cyan/Red)
- *      in CIE76 Delta-E against 4x supersampled true linear-light ground truth.
- *   3) Transparent offscreen FBO consistency (Tr vs Opq max Delta-E).
- *   4) HDR extended dynamic range (scRGB / BT.2408 SDR-white-normalized peaks
+ * optical compensation (using PGOC v2 geometry safeguards in Stage 1) against
+ * Stock sRGB, Unified Auto sRGB, Stock Linear, and Unified Auto Linear across:
+ *   1) Unseen 24-face corpus (10..32 ppem + 44 ppem taper + 56 ppem bypass):
+ *      BoW/GT, WoB/GT, WoB/BoW ratio, Phase CV, GeomDest%, OptWallBrk%, Edge E.
+ *   2) Caching architecture comparison: DrawTimeShader (5-bucket Stage 1 +
+ *      continuous Stage 2 shader) vs Cached5Bucket (both stages quantized to
+ *      the same 5 perceptual lightness buckets, <= 5x total mask cache),
+ *      including worst-case mid-bucket quantization drift at Lp={0.125,0.375,0.625,0.875}.
+ *   3) End-to-end multi-glyph chromatic accuracy (including Stage 1 modified
+ *      geometry + Stage 2 coverage conditioning + compositing) measured in
+ *      CIE76 Delta-E (mean & P95 over active glyph pixels) against 4x supersampled
+ *      true linear-light ground truth across Red/Green, Blue/White, Cyan/Red,
+ *      Yellow/Blue, and MidGray/White.
+ *   4) Transparent offscreen FBO associativity (Tr vs Opq max Delta-E).
+ *   5) HDR extended dynamic range (scRGB / BT.2408 SDR-white-normalized peaks
  *      1.0x, 2.0x, 4.0x SDR paper white = 203, 406, 812 nits).
- *   5) Native 1x visual comparison PNG sheet for direct inspection.
+ *   6) Native 1x visual comparison PNG sheet for direct inspection.
  */
 
 #define _POSIX_C_SOURCE 200809L
@@ -26,6 +33,25 @@
 #include FT_OUTLINE_H
 
 #include <png.h>
+
+/* Exact ABI match to FT_OptCompConfigRec in FreeType patch 0005 */
+typedef enum {
+    EVAL_FT_OPTCOMP_OFF       = 0,
+    EVAL_FT_OPTCOMP_PGOC      = 1,
+    EVAL_FT_OPTCOMP_HYDRAULIC = 2,
+    EVAL_FT_OPTCOMP_AUTO      = 3
+} EvalFtOptCompMode;
+
+typedef struct {
+    EvalFtOptCompMode mode;
+    FT_Fixed          strength;
+    FT_Fixed          w0_px;
+    FT_Fixed          delta_max_px;
+    FT_Fixed          w_min_px;
+    FT_Fixed          rho_thin;
+    FT_Fixed          beta_clear;
+    FT_Fixed          coverage_beta;
+} EvalFtOptCompConfig;
 
 /* ---- sRGB <-> Linear & CIE Lab Delta-E ---- */
 static inline double srgb_to_lin(double c) {
@@ -54,18 +80,23 @@ static void lin_rgb_to_lab(double r, double g, double b, double *L, double *a, d
     *bb = 200.0 * (fy - fz);
 }
 
-static double delta_e_srgb(double r1, double g1, double b1, double r2, double g2, double b2) {
-    double L1, a1, b1l, L2, a2, b2l;
-    lin_rgb_to_lab(srgb_to_lin(r1), srgb_to_lin(g1), srgb_to_lin(b1), &L1, &a1, &b1l);
-    lin_rgb_to_lab(srgb_to_lin(r2), srgb_to_lin(g2), srgb_to_lin(b2), &L2, &a2, &b2l);
-    double dL = L1 - L2, da = a1 - a2, db = b1l - b2l;
+static double delta_e_lin(const double a_lin[3], const double b_lin[3]) {
+    double L1, a1, b1, L2, a2, b2;
+    lin_rgb_to_lab(a_lin[0], a_lin[1], a_lin[2], &L1, &a1, &b1);
+    lin_rgb_to_lab(b_lin[0], b_lin[1], b_lin[2], &L2, &a2, &b2);
+    double dL = L1 - L2, da = a1 - a2, db = b1 - b2;
     return sqrt(dL * dL + da * da + db * db);
+}
+
+static int cmp_double(const void *a, const void *b) {
+    double da = *(const double *)a, db = *(const double *)b;
+    return (da < db) ? -1 : (da > db ? 1 : 0);
 }
 
 /* ---- Linear-Light / HDR Foreground-Luminance-Adaptive Compensation ---- */
 typedef struct {
-    double s_dark_geom;     /* PGOC auto outline scale at Y_rel = 0 (black ink) */
-    double dark_gamma_pow;  /* Darkness curve exponent on Y_rel */
+    double s_dark_geom;     /* PGOC v2 (Auto) outline scale at Y_rel = 0 (black ink) */
+    double dark_gamma_pow;  /* Darkness curve exponent on quantized Y_rel */
     double beta_dark_cov;   /* Guarded concave lift for dark ink (Lp < 0.5) */
     double gamma_dark_cov;  /* Gentle power lift exponent at Lp = 0 (<= 1.0 lifts coverage) */
     double beta_light_cov;  /* Guarded concave anti-bloom for bright/HDR ink (Lp > 0.5) */
@@ -81,42 +112,51 @@ static const LinearHdrParams LINEAR_HDR_DEFAULT = {
     .gamma_light_cov = 1.55,
 };
 
-/* Quantize Y_rel into 5 cacheable buckets matching SkMaskGamma/Apple-style cache economy. */
-static double quantize_y_rel(double y_fg_lin, double y_sdr_white) {
+static int luma_bucket_5(double y_fg_lin, double y_sdr_white) {
     double y_rel = (y_sdr_white > 1e-6) ? (y_fg_lin / y_sdr_white) : y_fg_lin;
     if (y_rel < 0.0) y_rel = 0.0;
     if (y_rel > 1.0) y_rel = 1.0;
     double lp = lin_to_srgb(y_rel);
-    /* 5 perceptual lightness buckets: 0.0, 0.25, 0.50, 0.75, 1.0 */
-    double q_lp = floor(lp * 4.0 + 0.5) * 0.25;
-    return srgb_to_lin(q_lp);
+    int b = (int)floor(lp * 4.0 + 0.5);
+    if (b < 0) b = 0;
+    if (b > 4) b = 4;
+    return b;
 }
 
 static double linear_hdr_geom_scale(double y_fg_lin, double y_sdr_white, const LinearHdrParams *p) {
-    double yq = quantize_y_rel(y_fg_lin, y_sdr_white);
+    int b = luma_bucket_5(y_fg_lin, y_sdr_white);
+    double yq = srgb_to_lin(b * 0.25);
     double d = 1.0 - pow(yq, p->dark_gamma_pow);
     if (d < 0.02) return 0.0;
-    return p->s_dark_geom * d;
+    double s = p->s_dark_geom * d;
+    if (s > 2.0) s = 2.0;
+    return s;
 }
 
 /*
- * Guarded, strictly support-preserving (c==0 -> 0, c==255 -> 255) linear-light
- * coverage conditioning. Depends ONLY on mask geometry and foreground Y_rel
- * (never on destination bg) => 0.00 Delta-E transparent offscreen FBO drift!
+ * Stage 2: Guarded, strictly support-preserving (0->0, 255->255) linear-light
+ * coverage conditioning.
+ *   quantize_5bucket == 0 -> DrawTimeShader (continuous Lp, matching WGSL shader)
+ *   quantize_5bucket == 1 -> Cached5Bucket (same 5 perceptual lightness buckets as Stage 1)
  */
 static void condition_linear_hdr_mask(
     const uint8_t *src, uint8_t *dst, int w, int h, int pitch,
-    double y_fg_lin, double y_sdr_white, const LinearHdrParams *p, int is_bypassed)
+    double y_fg_lin, double y_sdr_white, const LinearHdrParams *p,
+    int quantize_5bucket, int is_bypassed)
 {
     memcpy(dst, src, (size_t)h * (size_t)pitch);
     if (is_bypassed || w <= 0 || h <= 0) return;
 
-    double y_rel = (y_sdr_white > 1e-6) ? (y_fg_lin / y_sdr_white) : y_fg_lin;
-    if (y_rel < 0.0) y_rel = 0.0;
-    if (y_rel > 1.0) y_rel = 1.0;
-    double lp = lin_to_srgb(y_rel);
+    double lp;
+    if (quantize_5bucket) {
+        lp = luma_bucket_5(y_fg_lin, y_sdr_white) * 0.25;
+    } else {
+        double y_rel = (y_sdr_white > 1e-6) ? (y_fg_lin / y_sdr_white) : y_fg_lin;
+        if (y_rel < 0.0) y_rel = 0.0;
+        if (y_rel > 1.0) y_rel = 1.0;
+        lp = lin_to_srgb(y_rel);
+    }
 
-    /* Zero at perceptual mid-gray (Lp == 0.50 -> preserves Red/Green chromatic accuracy!) */
     double t_dark  = (lp < 0.5) ? (1.0 - 2.0 * lp) : 0.0;
     double t_light = (lp > 0.5) ? (2.0 * lp - 1.0) : 0.0;
     if (t_dark < 1e-4 && t_light < 1e-4) return;
@@ -132,13 +172,11 @@ static void condition_linear_hdr_mask(
             double T = (y > 0) ? (src[(y - 1) * pitch + x] / 255.0) : 0.0;
             double B = (y + 1 < h) ? (src[(y + 1) * pitch + x] / 255.0) : 0.0;
 
-            /* Valley/counter guard: protects 1-px counters and open apertures */
             double hmin = fmin(L, R), vmin = fmin(T, B);
             double vdepth = fmax(hmin - c, vmin - c);
             double gv = 1.0 - 3.5 * fmax(0.0, vdepth);
             if (gv < 0.0) gv = 0.0;
 
-            /* Core-support ridge guard: protects hairlines from bloat (dark) or erosion (light) */
             double nmax = fmax(fmax(L, R), fmax(T, B));
             double gc = (nmax - 0.55) / 0.35;
             if (gc < 0.0) gc = 0.0;
@@ -146,15 +184,12 @@ static void condition_linear_hdr_mask(
 
             double out = c;
             if (t_dark > 0.0) {
-                /* Blend power lift (gentle dark-on-light linear compensation) + guarded concave polish */
                 double gpow = 1.0 + t_dark * (p->gamma_dark_cov - 1.0);
                 double c_pow = pow(c, gpow);
                 double lift = (c_pow - c) * gv * (0.65 + 0.35 * gc);
                 double conc = p->beta_dark_cov * t_dark * gv * gc * c * (1.0 - c);
                 out = c + lift + conc;
             } else if (t_light > 0.0) {
-                /* Gentle anti-bloom for bright/HDR ink: guarded by core support so isolated
-                   1-px thin white stems are NEVER eroded while thick-core fringes trim bloom */
                 double gpow = 1.0 + t_light * (p->gamma_light_cov - 1.0);
                 double c_pow = pow(c, gpow);
                 double trim = (c - c_pow) * (0.35 + 0.65 * gc);
@@ -164,14 +199,66 @@ static void condition_linear_hdr_mask(
             if (out < 0.0) out = 0.0;
             if (out > 1.0) out = 1.0;
             int iv = (int)(out * 255.0 + 0.5);
-            if (iv < 1 && cu > 0) iv = 1; /* strictly support-preserving */
+            if (iv < 1 && cu > 0) iv = 1;
             if (iv > 255) iv = 255;
             dst[y * pitch + x] = (uint8_t)iv;
         }
     }
 }
 
-/* ---- 4-connected hole counter for GeomDest vs OptWallBrk ---- */
+/* ---- FreeType configuration helpers ---- */
+static void set_ft_optcomp_off(FT_Library lib) {
+    EvalFtOptCompConfig cfg = {
+        .mode = EVAL_FT_OPTCOMP_OFF,
+        .strength = 0,
+        .w0_px = 117965L,
+        .delta_max_px = 10486L,
+        .w_min_px = 36045L,
+        .rho_thin = 9175L,
+        .beta_clear = 10486L,
+        .coverage_beta = 0,
+    };
+    FT_Error err = FT_Property_Set(lib, "smooth", "optical-compensation", &cfg);
+    if (err) { fprintf(stderr, "FT_Property_Set(off) failed: %d\n", err); exit(2); }
+}
+
+static void set_ft_optcomp_auto_srgb(FT_Library lib) {
+    EvalFtOptCompConfig cfg = {
+        .mode = EVAL_FT_OPTCOMP_AUTO,
+        .strength = 65536L,
+        .w0_px = 140902L,       /* 2.15 */
+        .delta_max_px = 6226L,  /* 0.095 */
+        .w_min_px = 36045L,     /* 0.55 */
+        .rho_thin = 7209L,      /* 0.11 */
+        .beta_clear = 8520L,    /* 0.13 */
+        .coverage_beta = 27525L /* 0.42 */
+    };
+    FT_Error err = FT_Property_Set(lib, "smooth", "optical-compensation", &cfg);
+    if (err) { fprintf(stderr, "FT_Property_Set(auto) failed: %d\n", err); exit(2); }
+}
+
+/* Stage 1 PGOC v2 (Auto geometry authority with coverage_beta = 0) */
+static void set_ft_optcomp_pgoc_v2_geom_only(FT_Library lib, double scale) {
+    if (scale <= 0.01) {
+        set_ft_optcomp_off(lib);
+        return;
+    }
+    if (scale > 2.0) scale = 2.0;
+    EvalFtOptCompConfig cfg = {
+        .mode = EVAL_FT_OPTCOMP_AUTO,
+        .strength = (FT_Fixed)llround(scale * 65536.0),
+        .w0_px = 140902L,       /* 2.15 */
+        .delta_max_px = 6226L,  /* 0.095 */
+        .w_min_px = 36045L,     /* 0.55 */
+        .rho_thin = 7209L,      /* 0.11 */
+        .beta_clear = 8520L,    /* 0.13 */
+        .coverage_beta = 0,     /* Stage 2 handled by linear_hdr */
+    };
+    FT_Error err = FT_Property_Set(lib, "smooth", "optical-compensation", &cfg);
+    if (err) { fprintf(stderr, "FT_Property_Set(pgoc_v2=%.3f) failed: %d\n", scale, err); exit(2); }
+}
+
+/* ---- 4-connected hole counter ---- */
 static int count_holes(const uint8_t *bin, int w, int h) {
     if (w <= 0 || h <= 0) return 0;
     int bw = w + 2, bh = h + 2;
@@ -213,6 +300,7 @@ typedef enum {
     PIPE_AUTO_LINEAR,
     PIPE_LINEAR_GEOM_ONLY,
     PIPE_LINEAR_HDR_UNIFIED,
+    PIPE_LINEAR_HDR_5BUCKET,
     PIPE_COUNT
 } PipeId;
 
@@ -223,6 +311,7 @@ static const char *PIPE_NAMES[PIPE_COUNT] = {
     "Unified_Auto_Linear",
     "Linear_FG_GeomOnly",
     "Linear_HDR_Unified",
+    "Linear_HDR_5Bucket",
 };
 
 typedef struct {
@@ -233,49 +322,41 @@ typedef struct {
     double edge_e_bow_sum, edge_e_wob_sum;
     int edge_n;
     int gt_holes, geom_lost, opt_lost;
-    int bypass56_checked, bypass56_exact;
 } PipeStats;
 
-/* Composite scalar alpha over BoW (0 on 1) or WoB (1 on 0) and return perceptual ink [0,1]. */
 static double perceptual_ink(double alpha, int is_linear, int is_wob) {
-    if (!is_linear) {
-        return alpha; /* in sRGB encoded space, ink on 0-on-1 or 1-on-0 equals alpha */
-    }
-    if (!is_wob) {
-        double y_out = 1.0 - alpha; /* fg=0, bg=1 in linear */
-        return 1.0 - lin_to_srgb(y_out);
+    if (!is_linear) return alpha;
+    if (!is_wob) return 1.0 - lin_to_srgb(1.0 - alpha);
+    return lin_to_srgb(alpha);
+}
+
+static void configure_pipe_ft(FT_Library lib, PipeId pipe, double y_fg, double y_sdr_white) {
+    if (pipe == PIPE_STOCK_SRGB || pipe == PIPE_STOCK_LINEAR) {
+        set_ft_optcomp_off(lib);
+    } else if (pipe == PIPE_AUTO_SRGB || pipe == PIPE_AUTO_LINEAR) {
+        set_ft_optcomp_auto_srgb(lib);
     } else {
-        double y_out = alpha; /* fg=1, bg=0 in linear */
-        return lin_to_srgb(y_out);
+        double sc = linear_hdr_geom_scale(y_fg, y_sdr_white, &LINEAR_HDR_DEFAULT);
+        set_ft_optcomp_pgoc_v2_geom_only(lib, sc);
     }
 }
 
-static void set_ft_optcomp(FT_Library lib, const char *spec) {
-    char buf[128];
-    snprintf(buf, sizeof(buf), "smooth:optical-compensation=%s", spec);
-    setenv("FREETYPE_PROPERTIES", buf, 1);
-    FT_Set_Default_Properties(lib);
-    unsetenv("FREETYPE_PROPERTIES");
-}
-
-/* Render a glyph into a 4x supersampled GT or 1x mask via FreeType */
 static uint8_t *render_glyph_mask(
-    FT_Face face, FT_UInt gid, int ppem, double sub_x, int *ow, int *oh, int *opitch)
+    FT_Face face, FT_UInt gid, int ppem, double sub_x, int *ow, int *oh)
 {
     FT_Set_Pixel_Sizes(face, 0, (FT_UInt)ppem);
     FT_Vector delta = { (FT_Pos)llround(sub_x * 64.0), 0 };
     FT_Set_Transform(face, NULL, &delta);
     FT_Error err = FT_Load_Glyph(face, gid, FT_LOAD_NO_HINTING | FT_LOAD_RENDER);
     FT_Set_Transform(face, NULL, NULL);
-    if (err) { *ow = *oh = *opitch = 0; return NULL; }
+    if (err) { *ow = *oh = 0; return NULL; }
     FT_Bitmap *bm = &face->glyph->bitmap;
     int w = (int)bm->width, h = (int)bm->rows, p = abs(bm->pitch);
-    *ow = w; *oh = h; *opitch = w;
+    *ow = w; *oh = h;
     if (w == 0 || h == 0) return NULL;
     uint8_t *buf = malloc((size_t)w * (size_t)h);
-    for (int y = 0; y < h; y++) {
+    for (int y = 0; y < h; y++)
         memcpy(buf + (size_t)y * (size_t)w, bm->buffer + (size_t)y * (size_t)p, (size_t)w);
-    }
     return buf;
 }
 
@@ -295,6 +376,187 @@ static void save_png_rgb(const char *path, const uint8_t *rgb, int w, int h) {
     fclose(fp);
 }
 
+/*
+ * Render a text string into a linear-RGB float canvas (w x h x 3) at scale_factor
+ * (1 for candidate pipelines, 4 for supersampled true linear GT).
+ * For non-linear pipes (sRGB), blending happens in sRGB and converts back to linear
+ * so CIE76 Lab comparison against linear GT is physically exact.
+ */
+static void render_text_linear_buf(
+    FT_Library lib, FT_Face face, int ppem, int scale_factor,
+    const char *text, PipeId pipe, int is_gt,
+    const double fg_srgb[3], const double bg_srgb[3],
+    double *lin_canvas, int cw, int ch, int ox, int oy,
+    double *out_tr_fbo_max_de)
+{
+    double fg_lin[3] = { srgb_to_lin(fg_srgb[0]), srgb_to_lin(fg_srgb[1]), srgb_to_lin(fg_srgb[2]) };
+    double bg_lin[3] = { srgb_to_lin(bg_srgb[0]), srgb_to_lin(bg_srgb[1]), srgb_to_lin(bg_srgb[2]) };
+    double y_fg = lin_luma(fg_lin[0], fg_lin[1], fg_lin[2]);
+    int is_linear = is_gt || (pipe != PIPE_STOCK_SRGB && pipe != PIPE_AUTO_SRGB);
+
+    /* Fill background */
+    for (int i = 0; i < cw * ch; i++) {
+        lin_canvas[i * 3 + 0] = bg_lin[0];
+        lin_canvas[i * 3 + 1] = bg_lin[1];
+        lin_canvas[i * 3 + 2] = bg_lin[2];
+    }
+
+    if (is_gt) set_ft_optcomp_off(lib);
+    else configure_pipe_ft(lib, pipe, y_fg, 1.0);
+
+    FT_Set_Pixel_Sizes(face, 0, (FT_UInt)(ppem * scale_factor));
+    double pen_x = (double)ox * scale_factor;
+    double base_y = (double)oy * scale_factor;
+    double tr_max = 0.0;
+
+    for (const char *p = text; *p; p++) {
+        FT_UInt gid = FT_Get_Char_Index(face, (FT_ULong)(unsigned char)*p);
+        int ix = (int)floor(pen_x);
+        double frac = pen_x - ix;
+        FT_Vector delta = { (FT_Pos)llround(frac * 64.0), 0 };
+        FT_Set_Transform(face, NULL, &delta);
+        if (FT_Load_Glyph(face, gid, FT_LOAD_NO_HINTING | FT_LOAD_RENDER) == 0) {
+            FT_GlyphSlot sl = face->glyph;
+            int w = (int)sl->bitmap.width, h = (int)sl->bitmap.rows;
+            int pitch = abs(sl->bitmap.pitch);
+            if (w > 0 && h > 0) {
+                uint8_t *raw = malloc((size_t)w * (size_t)h);
+                uint8_t *mask = malloc((size_t)w * (size_t)h);
+                for (int y = 0; y < h; y++)
+                    memcpy(raw + (size_t)y * (size_t)w, sl->bitmap.buffer + (size_t)y * (size_t)pitch, (size_t)w);
+                if (!is_gt && (pipe == PIPE_LINEAR_HDR_UNIFIED || pipe == PIPE_LINEAR_HDR_5BUCKET) && ppem < 56) {
+                    int q5 = (pipe == PIPE_LINEAR_HDR_5BUCKET) ? 1 : 0;
+                    condition_linear_hdr_mask(raw, mask, w, h, w, y_fg, 1.0, &LINEAR_HDR_DEFAULT, q5, 0);
+                } else {
+                    memcpy(mask, raw, (size_t)w * (size_t)h);
+                }
+                int bx = ix + sl->bitmap_left;
+                int by = (int)llround(base_y) - sl->bitmap_top;
+                for (int y = 0; y < h; y++) {
+                    int py = by + y;
+                    if (py < 0 || py >= ch) continue;
+                    for (int x = 0; x < w; x++) {
+                        int px = bx + x;
+                        if (px < 0 || px >= cw) continue;
+                        double a = mask[y * w + x] / 255.0;
+                        if (a <= 0.0) continue;
+                        double *dst = lin_canvas + ((size_t)py * (size_t)cw + (size_t)px) * 3;
+                        if (!is_linear) {
+                            double bs[3] = { lin_to_srgb(dst[0]), lin_to_srgb(dst[1]), lin_to_srgb(dst[2]) };
+                            double os[3] = {
+                                a * fg_srgb[0] + (1.0 - a) * bs[0],
+                                a * fg_srgb[1] + (1.0 - a) * bs[1],
+                                a * fg_srgb[2] + (1.0 - a) * bs[2],
+                            };
+                            dst[0] = srgb_to_lin(os[0]);
+                            dst[1] = srgb_to_lin(os[1]);
+                            dst[2] = srgb_to_lin(os[2]);
+                        } else {
+                            double direct[3] = {
+                                a * fg_lin[0] + (1.0 - a) * dst[0],
+                                a * fg_lin[1] + (1.0 - a) * dst[1],
+                                a * fg_lin[2] + (1.0 - a) * dst[2],
+                            };
+                            /* Check transparent FBO associativity against direct blend */
+                            if (out_tr_fbo_max_de) {
+                                double fbo[3] = { a * fg_lin[0], a * fg_lin[1], a * fg_lin[2] };
+                                double via_fbo[3] = {
+                                    fbo[0] + (1.0 - a) * dst[0],
+                                    fbo[1] + (1.0 - a) * dst[1],
+                                    fbo[2] + (1.0 - a) * dst[2],
+                                };
+                                double de = delta_e_lin(direct, via_fbo);
+                                if (de > tr_max) tr_max = de;
+                            }
+                            dst[0] = direct[0];
+                            dst[1] = direct[1];
+                            dst[2] = direct[2];
+                        }
+                    }
+                }
+                free(raw); free(mask);
+            }
+            pen_x += sl->advance.x / 64.0;
+        }
+    }
+    FT_Set_Transform(face, NULL, NULL);
+    if (out_tr_fbo_max_de && tr_max > *out_tr_fbo_max_de) *out_tr_fbo_max_de = tr_max;
+}
+
+typedef struct {
+    double mean_de;
+    double p95_de;
+} ChromaScore;
+
+static ChromaScore evaluate_e2e_chroma(
+    FT_Library lib, FT_Face *faces, int n_faces,
+    const int *ppems, int n_ppems,
+    PipeId pipe, const double fg_srgb[3], const double bg_srgb[3],
+    double *out_tr_max_de)
+{
+    const char *sample = "Hamburgefonstiv 012345";
+    const int cw = 360, ch = 48, ox = 10, oy = 34;
+    double *gt4 = malloc((size_t)(cw * 4) * (size_t)(ch * 4) * 3 * sizeof(double));
+    double *gt1 = malloc((size_t)cw * (size_t)ch * 3 * sizeof(double));
+    double *cand = malloc((size_t)cw * (size_t)ch * 3 * sizeof(double));
+
+    double bg_lin[3] = { srgb_to_lin(bg_srgb[0]), srgb_to_lin(bg_srgb[1]), srgb_to_lin(bg_srgb[2]) };
+
+    size_t cap = (size_t)cw * (size_t)ch * (size_t)n_faces * (size_t)n_ppems;
+    double *des = malloc(cap * sizeof(double));
+    size_t n_active = 0;
+    double sum_de = 0.0;
+
+    for (int fi = 0; fi < n_faces; fi++) {
+        for (int si = 0; si < n_ppems; si++) {
+            int ppem = ppems[si];
+            render_text_linear_buf(lib, faces[fi], ppem, 4, sample, PIPE_STOCK_LINEAR, 1,
+                                   fg_srgb, bg_srgb, gt4, cw * 4, ch * 4, ox, oy, NULL);
+            /* Box-downsample 4x4 in exact physical linear light */
+            for (int y = 0; y < ch; y++) {
+                for (int x = 0; x < cw; x++) {
+                    double acc[3] = {0, 0, 0};
+                    for (int dy = 0; dy < 4; dy++) {
+                        for (int dx = 0; dx < 4; dx++) {
+                            const double *s = gt4 + ((size_t)(y * 4 + dy) * (size_t)(cw * 4) + (size_t)(x * 4 + dx)) * 3;
+                            acc[0] += s[0]; acc[1] += s[1]; acc[2] += s[2];
+                        }
+                    }
+                    double *d = gt1 + ((size_t)y * (size_t)cw + (size_t)x) * 3;
+                    d[0] = acc[0] / 16.0; d[1] = acc[1] / 16.0; d[2] = acc[2] / 16.0;
+                }
+            }
+
+            render_text_linear_buf(lib, faces[fi], ppem, 1, sample, pipe, 0,
+                                   fg_srgb, bg_srgb, cand, cw, ch, ox, oy, out_tr_max_de);
+
+            for (int i = 0; i < cw * ch; i++) {
+                const double *g = gt1 + (size_t)i * 3;
+                const double *c = cand + (size_t)i * 3;
+                /* Active glyph pixel: differs from pure background in either GT or candidate */
+                double dg = fabs(g[0] - bg_lin[0]) + fabs(g[1] - bg_lin[1]) + fabs(g[2] - bg_lin[2]);
+                double dc = fabs(c[0] - bg_lin[0]) + fabs(c[1] - bg_lin[1]) + fabs(c[2] - bg_lin[2]);
+                if (dg > 1e-4 || dc > 1e-4) {
+                    double de = delta_e_lin(c, g);
+                    des[n_active++] = de;
+                    sum_de += de;
+                }
+            }
+        }
+    }
+
+    ChromaScore sc = {0.0, 0.0};
+    if (n_active > 0) {
+        qsort(des, n_active, sizeof(double), cmp_double);
+        sc.mean_de = sum_de / (double)n_active;
+        size_t p95_idx = (size_t)(0.95 * (double)(n_active - 1));
+        sc.p95_de = des[p95_idx];
+    }
+
+    free(gt4); free(gt1); free(cand); free(des);
+    return sc;
+}
+
 static void draw_text_strip(
     FT_Library lib, FT_Face face, int ppem, const char *text,
     PipeId pipe, double fg_r_srgb, double fg_g_srgb, double fg_b_srgb,
@@ -307,22 +569,11 @@ static void draw_text_strip(
         srgb_to_lin(fg_g_srgb) * hdr_gain,
         srgb_to_lin(fg_b_srgb) * hdr_gain
     };
-    double bg_lin[3] = { srgb_to_lin(bg_r_srgb), srgb_to_lin(bg_g_srgb), srgb_to_lin(bg_b_srgb) };
     double y_fg = lin_luma(fg_lin[0], fg_lin[1], fg_lin[2]);
     int is_linear = (pipe != PIPE_STOCK_SRGB && pipe != PIPE_AUTO_SRGB);
+    (void)bg_r_srgb; (void)bg_g_srgb; (void)bg_b_srgb;
 
-    char spec[64];
-    if (pipe == PIPE_STOCK_SRGB || pipe == PIPE_STOCK_LINEAR) {
-        strcpy(spec, "off");
-    } else if (pipe == PIPE_AUTO_SRGB || pipe == PIPE_AUTO_LINEAR) {
-        strcpy(spec, "auto");
-    } else if (pipe == PIPE_LINEAR_GEOM_ONLY || pipe == PIPE_LINEAR_HDR_UNIFIED) {
-        double sc = linear_hdr_geom_scale(y_fg, y_sdr_white, &LINEAR_HDR_DEFAULT);
-        if (sc <= 0.01) strcpy(spec, "off");
-        else snprintf(spec, sizeof(spec), "pgoc:%.3f", sc * 0.60);
-    }
-    set_ft_optcomp(lib, spec);
-
+    configure_pipe_ft(lib, pipe, y_fg, y_sdr_white);
     FT_Set_Pixel_Sizes(face, 0, (FT_UInt)ppem);
     double pen_x = ox;
     for (const char *p = text; *p; p++) {
@@ -340,8 +591,9 @@ static void draw_text_strip(
                 uint8_t *mask = malloc((size_t)w * (size_t)h);
                 for (int y = 0; y < h; y++)
                     memcpy(raw + (size_t)y * (size_t)w, sl->bitmap.buffer + (size_t)y * (size_t)pitch, (size_t)w);
-                if (pipe == PIPE_LINEAR_HDR_UNIFIED && ppem < 56) {
-                    condition_linear_hdr_mask(raw, mask, w, h, w, y_fg, y_sdr_white, &LINEAR_HDR_DEFAULT, 0);
+                if ((pipe == PIPE_LINEAR_HDR_UNIFIED || pipe == PIPE_LINEAR_HDR_5BUCKET) && ppem < 56) {
+                    int q5 = (pipe == PIPE_LINEAR_HDR_5BUCKET) ? 1 : 0;
+                    condition_linear_hdr_mask(raw, mask, w, h, w, y_fg, y_sdr_white, &LINEAR_HDR_DEFAULT, q5, 0);
                 } else {
                     memcpy(mask, raw, (size_t)w * (size_t)h);
                 }
@@ -365,7 +617,6 @@ static void draw_text_strip(
                             double br = srgb_to_lin(dst[0] / 255.0);
                             double bg = srgb_to_lin(dst[1] / 255.0);
                             double bb = srgb_to_lin(dst[2] / 255.0);
-                            /* Clamp post-blend linear display tone-map to SDR display peak 1.0 for PNG preview */
                             double or_l = a * fg_lin[0] + (1.0 - a) * br;
                             double og_l = a * fg_lin[1] + (1.0 - a) * bg;
                             double ob_l = a * fg_lin[2] + (1.0 - a) * bb;
@@ -381,7 +632,6 @@ static void draw_text_strip(
         }
     }
     FT_Set_Transform(face, NULL, NULL);
-    (void)bg_lin;
 }
 
 int main(int argc, char **argv) {
@@ -403,7 +653,7 @@ int main(int argc, char **argv) {
     const int nsizes = 7;
 
     char line[1024];
-    fgets(line, sizeof(line), mf); /* header */
+    if (!fgets(line, sizeof(line), mf)) { fclose(mf); return 1; }
     int n_faces = 0;
 
     while (fgets(line, sizeof(line), mf)) {
@@ -433,10 +683,9 @@ int main(int argc, char **argv) {
                 FT_UInt gid = FT_Get_Char_Index(face, (FT_ULong)(unsigned char)*gp);
                 if (!gid) continue;
 
-                /* 4x supersampled analytical coverage GT */
-                set_ft_optcomp(lib, "off");
-                int gw4, gh4, gp4;
-                uint8_t *gt4 = render_glyph_mask(face, gid, ppem * 4, 0.0, &gw4, &gh4, &gp4);
+                set_ft_optcomp_off(lib);
+                int gw4, gh4;
+                uint8_t *gt4 = render_glyph_mask(face, gid, ppem * 4, 0.0, &gw4, &gh4);
                 if (!gt4) continue;
                 double gt_ink = 0.0;
                 for (int i = 0; i < gw4 * gh4; i++) gt_ink += gt4[i] / 255.0;
@@ -444,9 +693,8 @@ int main(int argc, char **argv) {
                 free(gt4);
                 if (gt_ink < 1.0) continue;
 
-                /* Stock 1x holes reference */
-                int sw, sh, sp;
-                uint8_t *sm = render_glyph_mask(face, gid, ppem, 0.0, &sw, &sh, &sp);
+                int sw, sh;
+                uint8_t *sm = render_glyph_mask(face, gid, ppem, 0.0, &sw, &sh);
                 if (!sm) continue;
                 uint8_t *sbin = malloc((size_t)sw * (size_t)sh);
                 for (int i = 0; i < sw * sh; i++) sbin[i] = (sm[i] >= 128) ? 1 : 0;
@@ -455,31 +703,23 @@ int main(int argc, char **argv) {
 
                 for (int pi = 0; pi < PIPE_COUNT; pi++) {
                     int is_lin = (pi != PIPE_STOCK_SRGB && pi != PIPE_AUTO_SRGB);
-                    /* BoW (Y_fg = 0.0) & WoB (Y_fg = 1.0) */
                     double phase_bow[4] = {0};
                     double bow_ink = 0.0, wob_ink = 0.0;
                     double e_num_b = 0.0, e_den_b = 0.0, e_num_w = 0.0, e_den_w = 0.0;
 
                     for (int pol = 0; pol < 2; pol++) {
                         double y_fg = (pol == 0) ? 0.0 : 1.0;
-                        char spec[64];
-                        if (pi == PIPE_STOCK_SRGB || pi == PIPE_STOCK_LINEAR) strcpy(spec, "off");
-                        else if (pi == PIPE_AUTO_SRGB || pi == PIPE_AUTO_LINEAR) strcpy(spec, "auto");
-                        else {
-                            double sc = linear_hdr_geom_scale(y_fg, 1.0, &LINEAR_HDR_DEFAULT);
-                            if (sc <= 0.01) strcpy(spec, "off");
-                            else snprintf(spec, sizeof(spec), "pgoc:%.3f", sc * 0.60);
-                        }
-                        set_ft_optcomp(lib, spec);
+                        configure_pipe_ft(lib, (PipeId)pi, y_fg, 1.0);
 
                         int nph = (pol == 0) ? 4 : 1;
                         for (int ph = 0; ph < nph; ph++) {
-                            int w, h, p;
-                            uint8_t *raw = render_glyph_mask(face, gid, ppem, ph * 0.25, &w, &h, &p);
+                            int w, h;
+                            uint8_t *raw = render_glyph_mask(face, gid, ppem, ph * 0.25, &w, &h);
                             if (!raw) continue;
                             uint8_t *m = malloc((size_t)w * (size_t)h);
-                            if (pi == PIPE_LINEAR_HDR_UNIFIED) {
-                                condition_linear_hdr_mask(raw, m, w, h, w, y_fg, 1.0, &LINEAR_HDR_DEFAULT, 0);
+                            if (pi == PIPE_LINEAR_HDR_UNIFIED || pi == PIPE_LINEAR_HDR_5BUCKET) {
+                                int q5 = (pi == PIPE_LINEAR_HDR_5BUCKET) ? 1 : 0;
+                                condition_linear_hdr_mask(raw, m, w, h, w, y_fg, 1.0, &LINEAR_HDR_DEFAULT, q5, 0);
                             } else {
                                 memcpy(m, raw, (size_t)w * (size_t)h);
                             }
@@ -544,22 +784,52 @@ int main(int argc, char **argv) {
     }
     fclose(mf);
 
-    /* ---- Chromatic Fringe & Transparent Offscreen FBO Exactness Audit ---- */
-    struct { const char *name; double fr, fg, fb, br, bg, bb; } chroma_cases[] = {
-        { "BoW_0_on_1",    0.0, 0.0, 0.0, 1.0, 1.0, 1.0 },
-        { "WoB_1_on_0",    1.0, 1.0, 1.0, 0.0, 0.0, 0.0 },
-        { "Red_on_Green",  1.0, 0.0, 0.0, 0.0, 1.0, 0.0 },
-        { "Blue_on_White", 0.0, 0.0, 1.0, 1.0, 1.0, 1.0 },
-        { "Cyan_on_Red",   0.0, 1.0, 1.0, 1.0, 0.0, 0.0 },
+    /* ---- End-to-End Multi-Glyph Chromatic Accuracy (Including Stage 1 Geometry!) ---- */
+    FT_Face e2e_faces[2];
+    int n_e2e_faces = 0;
+    const char *e2e_paths[2] = {
+        "/usr/share/fonts/inter/InterVariable.ttf",
+        "/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf",
+    };
+    for (int i = 0; i < 2; i++) {
+        if (FT_New_Face(lib, e2e_paths[i], 0, &e2e_faces[n_e2e_faces]) == 0)
+            n_e2e_faces++;
+    }
+    if (n_e2e_faces == 0) {
+        fprintf(stderr, "No fonts available for E2E chromatic evaluation\n");
+        return 1;
+    }
+
+    const int e2e_ppems[2] = { 14, 20 };
+    struct { const char *name; double fg[3]; double bg[3]; } chroma_pairs[5] = {
+        { "Red_on_Green",     {1.0, 0.0, 0.0}, {0.0, 1.0, 0.0} },
+        { "Blue_on_White",    {0.0, 0.0, 1.0}, {1.0, 1.0, 1.0} },
+        { "Cyan_on_Red",      {0.0, 1.0, 1.0}, {1.0, 0.0, 0.0} },
+        { "Yellow_on_Blue",   {1.0, 1.0, 0.0}, {0.0, 0.0, 1.0} },
+        { "MidGray_on_White", {0.5, 0.5, 0.5}, {1.0, 1.0, 1.0} },
     };
 
-    printf("=== UNSEEN %d-FACE LINEAR-LIGHT & HDR EVALUATION (10..32 ppem) ===\n", n_faces);
+    ChromaScore e2e_scores[PIPE_COUNT][5];
+    double tr_fbo_max[PIPE_COUNT];
+    for (int pi = 0; pi < PIPE_COUNT; pi++) {
+        tr_fbo_max[pi] = 0.0;
+        for (int ci = 0; ci < 5; ci++) {
+            e2e_scores[pi][ci] = evaluate_e2e_chroma(
+                lib, e2e_faces, n_e2e_faces, e2e_ppems, 2,
+                (PipeId)pi, chroma_pairs[ci].fg, chroma_pairs[ci].bg, &tr_fbo_max[pi]);
+        }
+    }
+
+    printf("=== UNSEEN %d-FACE LINEAR-LIGHT & HDR EVALUATION (PGOC v2 STAGE 1, 10..32 ppem) ===\n", n_faces);
     printf("%-22s | %7s | %7s | %7s | %7s | %7s | %7s | %7s | %7s\n",
            "Pipeline", "BoW/GT", "WoB/GT", "WoB/BoW", "PhCV%", "E_BoW", "E_WoB", "GeomD%", "OptBrk%");
     printf("-----------------------+---------+---------+---------+---------+---------+---------+---------+---------\n");
 
     FILE *csv = fopen(out_csv, "w");
-    fprintf(csv, "pipeline,bow_gt,wob_gt,wob_bow_ratio,phcv_pct,edge_e_bow,edge_e_wob,geom_dest_pct,opt_wall_brk_pct,red_green_de,blue_white_de,tr_fbo_max_de\n");
+    fprintf(csv, "pipeline,bow_gt,wob_gt,wob_bow_ratio,phcv_pct,edge_e_bow,edge_e_wob,geom_dest_pct,opt_wall_brk_pct,"
+                 "e2e_red_green_mean_de,e2e_red_green_p95_de,e2e_blue_white_mean_de,e2e_blue_white_p95_de,"
+                 "e2e_cyan_red_mean_de,e2e_cyan_red_p95_de,e2e_yellow_blue_mean_de,e2e_yellow_blue_p95_de,"
+                 "e2e_midgray_white_mean_de,e2e_midgray_white_p95_de,tr_fbo_max_de\n");
 
     for (int pi = 0; pi < PIPE_COUNT; pi++) {
         double bow = stats[pi].bow_gt_sum / stats[pi].ink_n;
@@ -571,63 +841,92 @@ int main(int argc, char **argv) {
         double gd = 100.0 * stats[pi].geom_lost / (stats[pi].gt_holes > 0 ? stats[pi].gt_holes : 1);
         double ob = 100.0 * stats[pi].opt_lost / (stats[pi].gt_holes > 0 ? stats[pi].gt_holes : 1);
 
-        /* Compute chromatic mean Delta-E over ramp a=1..254 vs exact linear GT AND transparent FBO drift */
-        int is_lin = (pi != PIPE_STOCK_SRGB && pi != PIPE_AUTO_SRGB);
-        double rg_de = 0.0, bw_de = 0.0, max_tr_de = 0.0;
-        for (int ci = 0; ci < 5; ci++) {
-            double fr = chroma_cases[ci].fr, fg = chroma_cases[ci].fg, fb = chroma_cases[ci].fb;
-            double br = chroma_cases[ci].br, bg = chroma_cases[ci].bg, bb = chroma_cases[ci].bb;
-            double flr = srgb_to_lin(fr), flg = srgb_to_lin(fg), flb = srgb_to_lin(fb);
-            double blr = srgb_to_lin(br), blg = srgb_to_lin(bg), blb = srgb_to_lin(bb);
-            double y_fg = lin_luma(flr, flg, flb);
-            double sum_de = 0.0;
-            for (int ai = 1; ai <= 254; ai++) {
-                double a = ai / 255.0;
-                /* Exact linear GT */
-                double gtr = lin_to_srgb(a * flr + (1.0 - a) * blr);
-                double gtg = lin_to_srgb(a * flg + (1.0 - a) * blg);
-                double gtb = lin_to_srgb(a * flb + (1.0 - a) * blb);
-
-                /* Conditioned alpha (for PIPE_LINEAR_HDR_UNIFIED using 3x3 solid-core neighbor) */
-                double ac = a;
-                if (pi == PIPE_LINEAR_HDR_UNIFIED) {
-                    uint8_t patch[9] = { 255, 255, 255, 255, (uint8_t)ai, 0, 0, 0, 0 };
-                    uint8_t outp[9];
-                    condition_linear_hdr_mask(patch, outp, 3, 3, 3, y_fg, 1.0, &LINEAR_HDR_DEFAULT, 0);
-                    ac = outp[4] / 255.0;
-                }
-                double or_s, og_s, ob_s;
-                double tr_r, tr_g, tr_b;
-                if (!is_lin) {
-                    or_s = ac * fr + (1.0 - ac) * br;
-                    og_s = ac * fg + (1.0 - ac) * bg;
-                    ob_s = ac * fb + (1.0 - ac) * bb;
-                    /* Transparent FBO: premultiply fg*ac, then composite over bg in sRGB -> exact */
-                    tr_r = or_s; tr_g = og_s; tr_b = ob_s;
-                } else {
-                    or_s = lin_to_srgb(ac * flr + (1.0 - ac) * blr);
-                    og_s = lin_to_srgb(ac * flg + (1.0 - ac) * blg);
-                    ob_s = lin_to_srgb(ac * flb + (1.0 - ac) * blb);
-                    /* Transparent linear FBO: store (ac*flr, ac), then linear-over bg -> exact! */
-                    double fbo_r = ac * flr, fbo_g = ac * flg, fbo_b = ac * flb;
-                    tr_r = lin_to_srgb(fbo_r + (1.0 - ac) * blr);
-                    tr_g = lin_to_srgb(fbo_g + (1.0 - ac) * blg);
-                    tr_b = lin_to_srgb(fbo_b + (1.0 - ac) * blb);
-                }
-                sum_de += delta_e_srgb(or_s, og_s, ob_s, gtr, gtg, gtb);
-                double tr_de = delta_e_srgb(or_s, og_s, ob_s, tr_r, tr_g, tr_b);
-                if (tr_de > max_tr_de) max_tr_de = tr_de;
-            }
-            if (ci == 2) rg_de = sum_de / 254.0;
-            if (ci == 3) bw_de = sum_de / 254.0;
-        }
-
         printf("%-22s | %7.3f | %7.3f | %7.3f | %6.2f%% | %7.3f | %7.3f | %6.2f%% | %6.2f%%\n",
                PIPE_NAMES[pi], bow, wob, ratio, phcv, eb, ew, gd, ob);
-        fprintf(csv, "%s,%.4f,%.4f,%.4f,%.3f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.4f\n",
-                PIPE_NAMES[pi], bow, wob, ratio, phcv, eb, ew, gd, ob, rg_de, bw_de, max_tr_de);
+        fprintf(csv, "%s,%.4f,%.4f,%.4f,%.3f,%.4f,%.4f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.4f\n",
+                PIPE_NAMES[pi], bow, wob, ratio, phcv, eb, ew, gd, ob,
+                e2e_scores[pi][0].mean_de, e2e_scores[pi][0].p95_de,
+                e2e_scores[pi][1].mean_de, e2e_scores[pi][1].p95_de,
+                e2e_scores[pi][2].mean_de, e2e_scores[pi][2].p95_de,
+                e2e_scores[pi][3].mean_de, e2e_scores[pi][3].p95_de,
+                e2e_scores[pi][4].mean_de, e2e_scores[pi][4].p95_de,
+                tr_fbo_max[pi]);
     }
     fclose(csv);
+
+    printf("\n=== END-TO-END MULTI-GLYPH CHROMATIC ACCURACY (Mean / P95 CIE76 dE vs 4x Linear GT) ===\n");
+    printf("%-22s | %11s | %11s | %11s | %11s | %11s | %8s\n",
+           "Pipeline", "Red/Green", "Blue/White", "Cyan/Red", "Yell/Blue", "Gray/White", "TrFBO");
+    printf("-----------------------+-------------+-------------+-------------+-------------+-------------+---------\n");
+    for (int pi = 0; pi < PIPE_COUNT; pi++) {
+        printf("%-22s | %5.2f/%5.2f | %5.2f/%5.2f | %5.2f/%5.2f | %5.2f/%5.2f | %5.2f/%5.2f | %8.4f\n",
+               PIPE_NAMES[pi],
+               e2e_scores[pi][0].mean_de, e2e_scores[pi][0].p95_de,
+               e2e_scores[pi][1].mean_de, e2e_scores[pi][1].p95_de,
+               e2e_scores[pi][2].mean_de, e2e_scores[pi][2].p95_de,
+               e2e_scores[pi][3].mean_de, e2e_scores[pi][3].p95_de,
+               e2e_scores[pi][4].mean_de, e2e_scores[pi][4].p95_de,
+               tr_fbo_max[pi]);
+    }
+
+    /* ---- Quantify DrawTimeShader vs Cached5Bucket Worst-Case Mid-Bucket Drift ---- */
+    printf("\n=== STAGE 2 CACHING QUANTIZATION DRIFT (DrawTimeShader vs Cached5Bucket, Mid-Bucket Lp) ===\n");
+    const double mid_lps[4] = { 0.124, 0.374, 0.626, 0.876 };
+    for (int mi = 0; mi < 4; mi++) {
+        double lp = mid_lps[mi];
+        double fg[3] = { lp, lp, lp };
+        double bg[3] = { (lp < 0.5) ? 1.0 : 0.0, (lp < 0.5) ? 1.0 : 0.0, (lp < 0.5) ? 1.0 : 0.0 };
+        const int cw = 360, ch = 48;
+        double *b_cont = malloc((size_t)cw * (size_t)ch * 3 * sizeof(double));
+        double *b_5b   = malloc((size_t)cw * (size_t)ch * 3 * sizeof(double));
+        render_text_linear_buf(lib, e2e_faces[0], 14, 1, "Hamburgefonstiv 012345",
+                               PIPE_LINEAR_HDR_UNIFIED, 0, fg, bg, b_cont, cw, ch, 10, 34, NULL);
+        render_text_linear_buf(lib, e2e_faces[0], 14, 1, "Hamburgefonstiv 012345",
+                               PIPE_LINEAR_HDR_5BUCKET, 0, fg, bg, b_5b, cw, ch, 10, 34, NULL);
+        double bg_l = srgb_to_lin(bg[0]);
+        double sum_de = 0.0, max_de = 0.0;
+        int active = 0;
+        for (int i = 0; i < cw * ch; i++) {
+            const double *c1 = b_cont + (size_t)i * 3;
+            const double *c2 = b_5b + (size_t)i * 3;
+            if (fabs(c1[0] - bg_l) > 1e-4 || fabs(c2[0] - bg_l) > 1e-4) {
+                double de = delta_e_lin(c1, c2);
+                sum_de += de;
+                if (de > max_de) max_de = de;
+                active++;
+            }
+        }
+        printf("  Lp=%.3f (bucket=%d -> q_Lp=%.2f): mean_dE=%.3f, max_dE=%.3f over %d active px\n",
+               lp, luma_bucket_5(srgb_to_lin(lp), 1.0), luma_bucket_5(srgb_to_lin(lp), 1.0) * 0.25,
+               active > 0 ? sum_de / active : 0.0, max_de, active);
+        free(b_cont); free(b_5b);
+    }
+
+    /* ---- Verify PGOC v2 Taper (44 ppem) & Exact Bypass (56 ppem) in FreeType Stage 1 ---- */
+    printf("\n=== PGOC v2 STAGE 1 TAPER & BYPASS VERIFICATION (InterVariable, Black Ink) ===\n");
+    FT_UInt gH = FT_Get_Char_Index(e2e_faces[0], 'H');
+    int check_sizes[3] = { 14, 44, 56 };
+    for (int ci = 0; ci < 3; ci++) {
+        int pp = check_sizes[ci];
+        int w0, h0, w1, h1;
+        set_ft_optcomp_off(lib);
+        uint8_t *m0 = render_glyph_mask(e2e_faces[0], gH, pp, 0.0, &w0, &h0);
+        configure_pipe_ft(lib, PIPE_LINEAR_HDR_UNIFIED, 0.0, 1.0);
+        uint8_t *m1 = render_glyph_mask(e2e_faces[0], gH, pp, 0.0, &w1, &h1);
+        int diff_px = 0;
+        double sum0 = 0.0, sum1 = 0.0;
+        if (m0) for (int i = 0; i < w0 * h0; i++) sum0 += m0[i] / 255.0;
+        if (m1) for (int i = 0; i < w1 * h1; i++) sum1 += m1[i] / 255.0;
+        if (m0 && m1 && w0 == w1 && h0 == h1) {
+            for (int i = 0; i < w0 * h0; i++)
+                if (m0[i] != m1[i]) diff_px++;
+        } else {
+            diff_px = -1; /* bbox changed due to active outline dilation */
+        }
+        printf("  %2d ppem: %dx%d -> %dx%d, diff_px=%d, mask_ink_ratio=%.4f\n",
+               pp, w0, h0, w1, h1, diff_px, sum0 > 0 ? sum1 / sum0 : 1.0);
+        free(m0); free(m1);
+    }
 
     /* ---- HDR Extended Dynamic Range Verification (1.0x, 2.0x, 4.0x SDR paper white) ---- */
     printf("\n=== HDR PEAK LUMINANCE NORMALIZATION (BT.2408 SDR White = 203 nits) ===\n");
@@ -637,46 +936,42 @@ int main(int argc, char **argv) {
         double sc_dark = linear_hdr_geom_scale(0.0, 1.0, &LINEAR_HDR_DEFAULT);
         double sc_sdrw = linear_hdr_geom_scale(1.0, 1.0, &LINEAR_HDR_DEFAULT);
         double sc_hdrp = linear_hdr_geom_scale(peak, 1.0, &LINEAR_HDR_DEFAULT);
-        printf("  HDR %.1fx SDR white (%.0f nits): dark_geom=%.3f, sdr_white_geom=%.3f, hdr_peak_geom=%.3f (clamped cleanly to 0)\n",
+        printf("  HDR %.1fx SDR white (%.0f nits): dark_geom=%.3f, sdr_white_geom=%.3f, hdr_peak_geom=%.3f\n",
                peak, peak * 203.0, sc_dark, sc_sdrw, sc_hdrp);
     }
 
     /* ---- Render Native 1x Visual Comparison Contact Sheet ---- */
-    FT_Face ui_face;
-    if (FT_New_Face(lib, "/usr/share/fonts/inter/InterVariable.ttf", 0, &ui_face) == 0) {
-        int cw = 960, row_h = 34, ch = PIPE_COUNT * row_h * 3 + 40;
-        uint8_t *img = calloc((size_t)cw * (size_t)ch * 3, 1);
-        /* Light top block, Dark middle block, Chromatic bottom block */
-        int sec_h = PIPE_COUNT * row_h + 12;
-        for (int y = 0; y < ch; y++) {
-            uint8_t r = 255, g = 255, b = 255;
-            if (y >= sec_h && y < 2 * sec_h) { r = 20; g = 22; b = 26; }
-            else if (y >= 2 * sec_h) { r = 0; g = 180; b = 0; }
-            for (int x = 0; x < cw; x++) {
-                uint8_t *d = img + ((size_t)y * (size_t)cw + (size_t)x) * 3;
-                d[0] = r; d[1] = g; d[2] = b;
-            }
+    int cw = 960, row_h = 34, ch = PIPE_COUNT * row_h * 3 + 40;
+    uint8_t *img = calloc((size_t)cw * (size_t)ch * 3, 1);
+    int sec_h = PIPE_COUNT * row_h + 12;
+    for (int y = 0; y < ch; y++) {
+        uint8_t r = 255, g = 255, b = 255;
+        if (y >= sec_h && y < 2 * sec_h) { r = 20; g = 22; b = 26; }
+        else if (y >= 2 * sec_h) { r = 0; g = 180; b = 0; }
+        for (int x = 0; x < cw; x++) {
+            uint8_t *d = img + ((size_t)y * (size_t)cw + (size_t)x) * 3;
+            d[0] = r; d[1] = g; d[2] = b;
         }
-        const char *sample = "The quick brown fox jumps over the lazy dog - 0123456789 (14 ppem)";
-        for (int pi = 0; pi < PIPE_COUNT; pi++) {
-            char line_txt[160];
-            snprintf(line_txt, sizeof(line_txt), "[%-20s]  %s", PIPE_NAMES[pi], sample);
-            draw_text_strip(lib, ui_face, 14, line_txt, (PipeId)pi,
-                            0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0,
-                            img, cw, ch, 16, 24 + pi * row_h);
-            draw_text_strip(lib, ui_face, 14, line_txt, (PipeId)pi,
-                            1.0, 1.0, 1.0, 20.0/255.0, 22.0/255.0, 26.0/255.0, 1.0, 1.0,
-                            img, cw, ch, 16, sec_h + 24 + pi * row_h);
-            draw_text_strip(lib, ui_face, 14, line_txt, (PipeId)pi,
-                            1.0, 0.0, 0.0, 0.0, 180.0/255.0, 0.0, 1.0, 1.0,
-                            img, cw, ch, 16, 2 * sec_h + 24 + pi * row_h);
-        }
-        save_png_rgb(out_png, img, cw, ch);
-        free(img);
-        FT_Done_Face(ui_face);
-        printf("Saved visual comparison PNG: %s\n", out_png);
     }
+    const char *sample = "The quick brown fox jumps over the lazy dog - 0123456789 (14 ppem)";
+    for (int pi = 0; pi < PIPE_COUNT; pi++) {
+        char line_txt[160];
+        snprintf(line_txt, sizeof(line_txt), "[%-20s]  %s", PIPE_NAMES[pi], sample);
+        draw_text_strip(lib, e2e_faces[0], 14, line_txt, (PipeId)pi,
+                        0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0,
+                        img, cw, ch, 16, 24 + pi * row_h);
+        draw_text_strip(lib, e2e_faces[0], 14, line_txt, (PipeId)pi,
+                        1.0, 1.0, 1.0, 20.0/255.0, 22.0/255.0, 26.0/255.0, 1.0, 1.0,
+                        img, cw, ch, 16, sec_h + 24 + pi * row_h);
+        draw_text_strip(lib, e2e_faces[0], 14, line_txt, (PipeId)pi,
+                        1.0, 0.0, 0.0, 0.0, 180.0/255.0, 0.0, 1.0, 1.0,
+                        img, cw, ch, 16, 2 * sec_h + 24 + pi * row_h);
+    }
+    save_png_rgb(out_png, img, cw, ch);
+    free(img);
+    printf("Saved visual comparison PNG: %s\n", out_png);
 
+    for (int i = 0; i < n_e2e_faces; i++) FT_Done_Face(e2e_faces[i]);
     FT_Done_FreeType(lib);
     return 0;
 }

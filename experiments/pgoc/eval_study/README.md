@@ -9,17 +9,21 @@ This directory provides two strictly separated components for independent visual
 
 ---
 
-## 1. Running the Blind Human A/B Preference Study
+## 1. Running & Sharing the Blind Human A/B Preference Study
 
-1. Open [`blind_study.html`](blind_study.html) directly in any desktop browser (zero server required; all 28 active pixel-exact PNG stimuli are embedded as base64 with opaque hash IDs — zero method labels exist in the HTML/JS).
+1. Share or open [`blind_study.html`](blind_study.html) directly in any desktop browser (single self-contained ~970 KB offline HTML file — zero backend, zero CDN requests, ready for GitHub Pages or direct download; all 28 active pixel-exact PNG stimuli are embedded as base64 with opaque hash IDs and zero leaked method labels).
 2. Complete either **Full (48 trials: all 42 unique pairs across 7 scenarios + 6 hidden duplicate reliability checks)** or **Quick (24 trials)** mode using keyboard shortcuts (`A`, `B`, `T` for tie, `Z` for 2× nearest-neighbor loupe, and `Scale: 1:1 Device Px` toggle on HiDPI monitors).
-3. Export the JSON response file and analyze one or more participant sessions with:
+3. On completion, participants can either click **Download Response JSON** or **Copy GitHub Feedback Markdown** (producing a compact anonymized `<details>` JSON block ready to paste into an issue/discussion). Analyze collected sessions with:
 
 ```bash
 python3 experiments/pgoc/eval_study/analyze_study.py participant1.json participant2.json ...
 ```
 
-The analyzer automatically enforces the `>= 75%` intra-rater reliability gate on hidden duplicate pairs and outputs pairwise win rates, exact two-sided binomial p-values, and **Bradley-Terry MLE ratings with 1,000-resample bootstrap 95% confidence intervals**.
+The analyzer accounts for repeated-measures structure within each participant:
+- Enforces the `>= 75%` intra-rater reliability gate on hidden duplicate pairs.
+- Computes **Bradley-Terry MLE ratings** and pairwise win-rate **95% confidence intervals via participant-clustered bootstrap** (`2,000` resamples of whole participant sessions with replacement — never treating correlated within-participant trials as independent).
+- Computes **participant-level paired sign-flip permutation p-values** (each participant contributes one summary win-rate per method pair, flagging low statistical power when `N < 6`).
+- Always prints a side-by-side **Inclusion / Exclusion Sensitivity Analysis** comparing filtered sessions vs. all submitted sessions.
 
 ---
 

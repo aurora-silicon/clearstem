@@ -107,7 +107,12 @@ HTML_TEMPLATE = f"""<!doctype html>
     </div>
     <p class="muted">
       Detected <code>devicePixelRatio = <span id="dpr-val"></span></code>.
-      For strict 1:1 native pixel fidelity on HiDPI monitors, you can toggle <b>1:1 Device Pixel</b> mode during trials.
+      <span id="dpr-tip">Keep browser zoom at 100% for crisp 1:1 native pixels.</span>
+    </p>
+    <p class="muted" style="font-size:12px;">
+      <b>Offline &amp; Privacy-First:</b> This single HTML file contains all stimuli inline, sends zero network requests,
+      and stores zero method names. When finished, you can download your anonymized JSON or copy a compact Markdown block
+      to share in feedback threads.
     </p>
     <button class="primary" id="btn-start">Start Blind Evaluation</button>
   </div>
@@ -140,21 +145,28 @@ HTML_TEMPLATE = f"""<!doctype html>
 
   <div id="done" class="card hidden">
     <h1>Evaluation Complete</h1>
+    <p class="muted" id="done-summary"></p>
     <p class="muted">
-      Thank you! Download your anonymized response JSON below and pass it to
-      <code>python3 experiments/pgoc/eval_study/analyze_study.py &lt;responses.json&gt;</code>
-      (with <code>key_sealed.json</code>) to compute unblinded Bradley-Terry preference scores and 95% confidence intervals.
+      Thank you! Share your anonymized results using either button below (zero method labels are stored in this file;
+      maintainers unblind locally with <code>python3 analyze_study.py &lt;responses.json&gt;</code> using cluster-bootstrapped statistics).
     </p>
     <div class="row" style="margin:14px 0;">
       <button class="primary" id="btn-dl">Download Response JSON</button>
-      <button id="btn-copy">Copy JSON to Clipboard</button>
+      <button class="primary" id="btn-copy-md">Copy GitHub Feedback Markdown</button>
+      <button id="btn-copy">Copy Raw JSON</button>
     </div>
+    <p class="muted" id="copy-status" style="min-height:18px;font-size:12px;"></p>
     <pre id="out-preview" style="max-height:240px;overflow:auto;background:#0c0e12;padding:12px;border-radius:6px;font-size:12px;"></pre>
   </div>
 </div>
 <script>
 const DATA = {payload_json};
-document.getElementById("dpr-val").textContent = String(window.devicePixelRatio || 1);
+const dprInit = window.devicePixelRatio || 1;
+document.getElementById("dpr-val").textContent = String(dprInit);
+if (Math.abs(dprInit - 1) > 0.01) {{
+  document.getElementById("dpr-tip").textContent =
+    "Non-1.0x scaling detected — keep browser zoom at 100% and consider toggling 'Scale: 1:1 Device Px' during trials to avoid browser resampling.";
+}}
 
 function randInt(n) {{
   const a = new Uint32Array(1);
@@ -265,6 +277,23 @@ function record(choice) {{
 function finish() {{
   document.getElementById("trial").classList.add("hidden");
   document.getElementById("done").classList.remove("hidden");
+  // Blinded intra-rater duplicate agreement check (never reveals method identities)
+  const byPair = {{}};
+  for (const r of responses) {{
+    (byPair[r.pair_key] = byPair[r.pair_key] || []).push(r.winner);
+  }}
+  let dupChecks = 0, dupAgree = 0;
+  for (const w of Object.values(byPair)) {{
+    if (w.length >= 2) {{
+      dupChecks++;
+      if (w[0] === w[1]) dupAgree++;
+    }}
+  }}
+  const pct = dupChecks > 0 ? Math.round(100 * dupAgree / dupChecks) : 100;
+  document.getElementById("done-summary").textContent =
+    `Completed ${{responses.length}} blinded trials (${{sessionMeta.panel}}, ${{sessionMeta.os}}, DPR ${{sessionMeta.dpr}}). ` +
+    `Blinded repeat-pair consistency: ${{dupAgree}}/${{dupChecks}} (${{pct}}%).`;
+
   const out = {{
     study_version: "clearstem-blind-study-v1",
     completed_utc: new Date().toISOString(),
@@ -272,15 +301,33 @@ function finish() {{
     responses: responses
   }};
   const txt = JSON.stringify(out, null, 2);
+  const compact = JSON.stringify(out);
+  const mdBlock =
+    `### Clearstem Blind Typography Study Submission\\n` +
+    `- **Reviewer:** \\`${{sessionMeta.reviewer}}\\` | **Panel:** \\`${{sessionMeta.panel}}\\` | **OS:** \\`${{sessionMeta.os}}\\` | **DPR:** \\`${{sessionMeta.dpr}}\\` | **Mode:** \\`${{sessionMeta.mode}}\\` | **Repeat consistency:** \\`${{dupAgree}}/${{dupChecks}} (${{pct}}%)\\`\\n\\n` +
+    `<details><summary>Anonymized Response JSON (${{responses.length}} trials)</summary>\\n\\n\\`\\`\\`json\\n${{compact}}\\n\\`\\`\\`\\n</details>\\n`;
   document.getElementById("out-preview").textContent = txt;
+  const setStatus = msg => {{ document.getElementById("copy-status").textContent = msg; }};
   document.getElementById("btn-dl").onclick = () => {{
     const blob = new Blob([txt], {{type: "application/json"}});
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `clearstem_blind_response_${{Date.now()}}.json`;
     a.click();
+    setStatus("Downloaded anonymized response JSON.");
   }};
-  document.getElementById("btn-copy").onclick = () => navigator.clipboard.writeText(txt);
+  document.getElementById("btn-copy-md").onclick = () => {{
+    navigator.clipboard.writeText(mdBlock).then(
+      () => setStatus("Copied GitHub Markdown feedback block to clipboard — paste directly into an issue or PR comment."),
+      () => setStatus("Clipboard copy blocked by browser; please use Download Response JSON.")
+    );
+  }};
+  document.getElementById("btn-copy").onclick = () => {{
+    navigator.clipboard.writeText(txt).then(
+      () => setStatus("Copied raw JSON to clipboard."),
+      () => setStatus("Clipboard copy blocked by browser; please use Download Response JSON.")
+    );
+  }};
 }}
 
 document.getElementById("btn-start").onclick = () => {{
