@@ -126,6 +126,9 @@ clearstem set 1.0 1.0 perceptual:1.45,0.90
 
 *(Legacy aliases `balanced` → `oled`, `crisp`, and `heavy` remain supported for backwards compatibility.)*
 
+`stock` also removes Clearstem's Qt Quick rendering and scale-rounding overrides.
+Log out and back in if your compositor still holds the previous session environment.
+
 Revert completely on Arch:
 
 ```bash
