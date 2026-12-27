@@ -1,46 +1,66 @@
 #!/usr/bin/env python3
-"""Build self-contained, neutral Public 3-Way Blind Typography Study HTML.
+"""Build neutral Public 3-Way Blind Typography Study HTML (Schema v2, Stimuli v2).
 
-Reads experiments/pgoc/human_eval/cells_manifest.json and embeds all 51
-deduplicated lossless PNGs (17 cells x 3 frozen modes: Stock, Unified Auto,
-AutoNeedV2) into a single frictionless, cross-platform HTML study that:
-  - Uses a short, strictly neutral introduction (zero mention of Clearstem
-    or smoothing prior to unblinding).
-  - Lets participants filter by Language (Latin / Japanese / Chinese / CJK / All),
-    Font Size / Display Scale (Auto-match screen / All / 1x / 2x / 3x), and
-    Theme (Both / Light / Dark), plus optional anonymous reader background.
-  - Generates balanced 3-way randomized trials across Stock vs Auto, Stock vs V2,
-    and Auto vs V2 using crypto.getRandomValues().
-  - Renders specimens at crisp native 1:1 physical pixels across macOS, Linux,
-    and Windows (including dynamic 2x Retina DPR changes) and flags fractional
-    display scaling cleanly without failing.
-  - Submits anonymized session payloads automatically via POST /api/submit
-    with offline localStorage retry queue + backup JSON/Markdown download.
+Reads experiments/pgoc/human_eval/cells_manifest_v2.json (37 natural-reading
+3-5 line cells x 3 frozen modes = 111 lossless PNGs; 12 cells / 36 unique pairs
+each for 1x, 2x, and native 3x mobile) and generates a fast, mobile-first
+interactive survey HTML that:
+  - Uses a short, strictly neutral introduction disclosing anonymous telemetry
+    without biasing participants toward Clearstem.
+  - Defaults to 24 balanced trials (8 Stock vs Auto, 8 Stock vs V2, 8 Auto vs V2)
+    with a +12 continuation option, cryptographically randomized order & A/B sides,
+    and strict exclusion of previously evaluated pairs.
+  - Serves versioned stimuli PNGs from ./stimuli_v2/ with lookahead preloading
+    for instant mobile load while keeping 1:1 physical pixel rendering.
+  - Measures visibility-gated active decision time via performance.now(), starting
+    only once both specimens are decoded and visibly painted (2x rAF), plus loupe
+    duration, undo count, changed decisions, follow-up duration, and active session
+    duration (excluding background-tab/hidden time).
+  - Submits primary preference results immediately upon completing the blind trials,
+    then offers an optional, strictly blinded 3-5 item qualitative follow-up
+    BEFORE revealing renderer identities (balanced randomized reasons, max 3 per
+    question, optional 240-char note, "Not sure" & "No meaningful difference").
 
 Writes:
   - experiments/pgoc/human_eval/public_blind_study.html
   - experiments/pgoc/webgpu_demo/public_blind_study.html
+  - experiments/pgoc/webgpu_demo/stimuli_v2/*.png (synced from human_eval/stimuli_v2/)
 """
 
 from __future__ import annotations
 
-import base64
 import json
 import pathlib
+import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parent
-MANIFEST_PATH = ROOT / "cells_manifest.json"
-TELEMETRY_JS_PATH = ROOT.parent / "webgpu_demo" / "telemetry.js"
+MANIFEST_PATH = ROOT / "cells_manifest_v2.json"
+STIM_SRC_DIR = ROOT / "stimuli_v2"
+DEMO_DIR = ROOT.parent / "webgpu_demo"
+STIM_DEMO_DIR = DEMO_DIR / "stimuli_v2"
+TELEMETRY_JS_PATH = DEMO_DIR / "telemetry.js"
 OUT_MAIN = ROOT / "public_blind_study.html"
-OUT_DEMO = ROOT.parent / "webgpu_demo" / "public_blind_study.html"
+OUT_DEMO = DEMO_DIR / "public_blind_study.html"
 
 
-def encode_png(path: pathlib.Path) -> str:
-    raw = path.read_bytes()
-    return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
+def sync_stimuli_v2() -> int:
+    if not STIM_SRC_DIR.exists():
+        raise FileNotFoundError(f"Missing {STIM_SRC_DIR}; run public_eval_prep --v2-only first.")
+    STIM_DEMO_DIR.mkdir(parents=True, exist_ok=True)
+    src_files = sorted(STIM_SRC_DIR.glob("*.png"))
+    expected = {p.name for p in src_files}
+    for old in STIM_DEMO_DIR.glob("*.png"):
+        if old.name not in expected:
+            old.unlink()
+    for p in src_files:
+        dst = STIM_DEMO_DIR / p.name
+        if not dst.exists() or dst.stat().st_size != p.stat().st_size or dst.read_bytes() != p.read_bytes():
+            shutil.copy2(p, dst)
+    return len(src_files)
 
 
 def main() -> None:
+    copied = sync_stimuli_v2()
     cells = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     embedded = []
     for c in cells:
@@ -54,12 +74,14 @@ def main() -> None:
                 "scale": c["scale"],
                 "ppem": c["ppem"],
                 "theme": c["theme"],
+                "lines": c.get("lines", 4),
+                "stimuli_version": c.get("stimuli_version", "v2"),
                 "w": c["w"],
                 "h": c["h"],
                 "imgs": {
-                    "stock": encode_png(ROOT / c["stock"]),
-                    "auto": encode_png(ROOT / c["auto"]),
-                    "v2": encode_png(ROOT / c["v2"]),
+                    "stock": "./" + c["stock"],
+                    "auto": "./" + c["auto"],
+                    "v2": "./" + c["v2"],
                 },
             }
         )
@@ -74,11 +96,11 @@ def main() -> None:
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
-<title>Typography Rendering Study</title>
+<title>Typography Study</title>
 <style>
   :root {{
     --bg: #ffffff;
-    --bg-subtle: #fafafa;
+    --bg-subtle: #f7f7f8;
     --bg-elev: #ffffff;
     --fg: #111111;
     --fg-muted: #52525b;
@@ -92,25 +114,22 @@ def main() -> None:
     --pill-active-fg: #ffffff;
     --ok-bg: #ecfdf5;
     --ok-fg: #065f46;
-    --ok-border: #a7f3d0;
     --warn-bg: #fffbeb;
     --warn-fg: #92400e;
-    --warn-border: #fde68a;
-    --radius: 14px;
     --radius-card: 20px;
-    --radius-btn: 15px;
+    --radius-btn: 16px;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
     --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans CJK SC", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }}
   html[data-theme="dark"] {{
     --bg: #0a0a0a;
-    --bg-subtle: #111111;
-    --bg-elev: #141414;
+    --bg-subtle: #141416;
+    --bg-elev: #141416;
     --fg: #ededed;
     --fg-muted: #a1a1aa;
     --fg-soft: #71717a;
-    --border: #262626;
+    --border: #262629;
     --border-strong: #3f3f46;
     --accent: #ffffff;
     --accent-fg: #0a0a0a;
@@ -119,10 +138,8 @@ def main() -> None:
     --pill-active-fg: #0a0a0a;
     --ok-bg: #052e16;
     --ok-fg: #86efac;
-    --ok-border: #166534;
     --warn-bg: #291d05;
     --warn-fg: #fcd34d;
-    --warn-border: #78350f;
   }}
   * {{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }}
   html, body {{
@@ -143,9 +160,9 @@ def main() -> None:
     min-height: 100dvh;
     display: flex;
     flex-direction: column;
-    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   }}
-  body.in-trial .topbar {{
+  body.in-focused .topbar {{
     display: none;
   }}
   .topbar {{
@@ -173,8 +190,7 @@ def main() -> None:
     font-size: 11px;
     color: var(--fg-soft);
     background: var(--pill-bg);
-    border: 1px solid var(--border);
-    padding: 2px 8px;
+    padding: 3px 9px;
     border-radius: 999px;
     white-space: nowrap;
   }}
@@ -223,23 +239,22 @@ def main() -> None:
   .btn-pill {{
     background: var(--pill-bg);
     color: var(--fg);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     padding: 5px 12px;
     font-size: 12px;
-    font-weight: 550;
+    font-weight: 560;
     border-radius: 999px;
     white-space: nowrap;
   }}
   .btn-pill.active {{
     background: var(--accent);
     color: var(--accent-fg);
-    border-color: var(--accent);
   }}
   .btn-outline {{
-    background: var(--bg-elev);
+    background: transparent;
     color: var(--fg);
     border: 1px solid var(--border-strong);
-    padding: 9px 15px;
+    padding: 10px 18px;
     font-weight: 500;
     border-radius: var(--radius-btn);
     white-space: nowrap;
@@ -250,29 +265,26 @@ def main() -> None:
     background: var(--accent);
     color: var(--accent-fg);
     border: 1px solid var(--accent);
-    padding: 11px 22px;
-    font-weight: 550;
+    padding: 12px 22px;
+    font-weight: 560;
     border-radius: var(--radius-btn);
   }}
   .btn-solid:hover {{ opacity: 0.92; }}
   .btn-solid:active {{ transform: scale(0.98); }}
   .btn-solid:disabled {{ opacity: 0.4; cursor: not-allowed; }}
-  .card {{
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 6px 2px 12px;
-    box-shadow: none;
+
+  .open-section {{
+    padding: 6px 2px 16px;
   }}
   .intro-hero {{
-    margin-bottom: 24px;
+    margin-bottom: 22px;
   }}
   .intro-lead {{
     margin: 0 0 10px;
-    font-size: 25px;
+    font-size: 26px;
     font-weight: 650;
-    letter-spacing: -0.03em;
-    line-height: 1.22;
+    letter-spacing: -0.032em;
+    line-height: 1.2;
     color: var(--fg);
   }}
   .intro-sub {{
@@ -280,14 +292,21 @@ def main() -> None:
     font-size: 14.5px;
     line-height: 1.55;
     color: var(--fg-muted);
-    max-width: 560px;
+    max-width: 580px;
+  }}
+  .privacy-note {{
+    margin: 12px 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--fg-soft);
+    max-width: 580px;
   }}
   .quick-pick-block {{
     margin-top: 22px;
   }}
   .quick-pick-label {{
     font-size: 12px;
-    font-weight: 550;
+    font-weight: 560;
     color: var(--fg-soft);
     margin-bottom: 9px;
   }}
@@ -296,11 +315,11 @@ def main() -> None:
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-    margin-top: 26px;
+    margin-top: 24px;
   }}
   .cta-block .btn-solid {{
     min-height: 52px;
-    min-width: 210px;
+    min-width: 220px;
     font-size: 15.5px;
     border-radius: 16px;
     display: inline-flex;
@@ -313,7 +332,7 @@ def main() -> None:
     color: var(--fg-soft);
   }}
   .customize-drawer {{
-    margin-top: 26px;
+    margin-top: 24px;
   }}
   .customize-drawer > summary {{
     cursor: pointer;
@@ -337,35 +356,26 @@ def main() -> None:
   .customize-drawer[open] > summary::after {{
     content: "−";
   }}
+  .notice {{
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--pill-bg);
+    color: var(--fg-muted);
+    margin-bottom: 18px;
+  }}
+  .notice.warn {{
+    background: var(--warn-bg);
+    color: var(--warn-fg);
+  }}
   .submit-note {{
     margin: 0 0 24px;
     font-size: 13.5px;
     line-height: 1.5;
     color: var(--fg-muted);
   }}
-  .submit-note.ok {{
-    color: var(--ok-fg);
-  }}
-  .submit-note.warn {{
-    color: var(--warn-fg);
-  }}
-  .notice {{
-    font-size: 13px;
-    padding: 10px 14px;
-    border-radius: 14px;
-    border: none;
-    background: var(--pill-bg);
-    color: var(--fg-muted);
-    margin-bottom: 20px;
-  }}
-  .notice.warn {{
-    background: var(--warn-bg);
-    color: var(--warn-fg);
-  }}
-  .notice.ok {{
-    background: var(--ok-bg);
-    color: var(--ok-fg);
-  }}
+  .submit-note.ok {{ color: var(--ok-fg); }}
+  .submit-note.warn {{ color: var(--warn-fg); }}
   .pref-grid {{
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -404,6 +414,15 @@ def main() -> None:
     color: var(--pill-active-fg);
     border-color: var(--pill-active-bg);
   }}
+  .chip.muted-chip {{
+    color: var(--fg-muted);
+  }}
+  .chip.muted-chip.active {{
+    color: var(--pill-active-fg);
+  }}
+  .chip.disabled-cap {{
+    opacity: 0.38;
+  }}
   .optional-box {{
     margin-top: 16px;
   }}
@@ -418,16 +437,11 @@ def main() -> None:
 
   /* Trial stage — calm, tactile interactive survey */
   @keyframes surveyCardIn {{
-    from {{
-      opacity: 0;
-      transform: translateY(8px);
-    }}
-    to {{
-      opacity: 1;
-      transform: translateY(0);
-    }}
+    from {{ opacity: 0; transform: translateY(6px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
   }}
-  #view-trial {{
+  #view-trial,
+  #view-followup {{
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -437,8 +451,8 @@ def main() -> None:
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    min-height: 42px;
-    margin-bottom: 8px;
+    min-height: 40px;
+    margin-bottom: 6px;
   }}
   .nav-left {{
     display: flex;
@@ -469,7 +483,7 @@ def main() -> None:
     background: var(--pill-bg);
     border-radius: 999px;
     overflow: hidden;
-    margin-bottom: 14px;
+    margin-bottom: 12px;
   }}
   .progress-bar-fill {{
     height: 100%;
@@ -479,10 +493,10 @@ def main() -> None:
     transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
   }}
   .survey-prompt {{
-    margin: 0 0 12px;
+    margin: 0 0 8px;
     text-align: center;
-    font-size: 14.5px;
-    font-weight: 550;
+    font-size: 14px;
+    font-weight: 560;
     letter-spacing: -0.015em;
     color: var(--fg);
   }}
@@ -491,16 +505,16 @@ def main() -> None:
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 12px;
-    padding: 2px 0 12px;
+    gap: 10px;
+    padding: 0 0 8px;
   }}
   .pair-grid {{
     display: flex;
     flex-direction: column;
-    gap: 13px;
+    gap: 11px;
   }}
   .pair-grid.entering {{
-    animation: surveyCardIn 210ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: surveyCardIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
   }}
   .specimen-card {{
     border: 1.5px solid var(--border);
@@ -513,25 +527,26 @@ def main() -> None:
     -webkit-user-select: none;
     user-select: none;
   }}
-  .specimen-card:hover {{
+  .specimen-card.static-card {{
+    cursor: default;
+  }}
+  .specimen-card:not(.static-card):hover {{
     border-color: var(--border-strong);
   }}
-  .specimen-card:active {{
+  .specimen-card:not(.static-card):active {{
     transform: scale(0.988);
   }}
   .specimen-card.selected {{
     border-color: var(--fg);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--fg) 14%, transparent), 0 8px 20px rgba(0, 0, 0, 0.06);
-    transform: scale(0.992);
   }}
   .specimen-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 14px;
-    border-bottom: 1px solid var(--border);
+    padding: 6px 14px;
     background: var(--bg-subtle);
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     letter-spacing: 0.01em;
     color: var(--fg-muted);
@@ -541,9 +556,14 @@ def main() -> None:
     align-items: center;
     gap: 8px;
   }}
+  .picked-tag {{
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--fg);
+  }}
   .select-ring {{
-    width: 19px;
-    height: 19px;
+    width: 18px;
+    height: 18px;
     border-radius: 999px;
     border: 1.5px solid var(--border-strong);
     display: inline-flex;
@@ -569,7 +589,7 @@ def main() -> None:
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px 12px;
+    padding: 10px 8px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
   }}
@@ -587,34 +607,6 @@ def main() -> None:
     user-select: none;
     -webkit-user-drag: none;
   }}
-  .note-toggle-wrap {{
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-  }}
-  .note-toggle-btn {{
-    background: transparent;
-    border: none;
-    color: var(--fg-soft);
-    font-size: 12.5px;
-    font-weight: 500;
-    padding: 5px 12px;
-    border-radius: 999px;
-  }}
-  .note-toggle-btn:hover,
-  .note-toggle-btn.has-note {{
-    color: var(--fg);
-    background: var(--pill-bg);
-  }}
-  .note-strip {{
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 6px;
-    max-width: 100%;
-  }}
   .decision-wrap {{
     margin-top: auto;
     padding-top: 12px;
@@ -626,8 +618,8 @@ def main() -> None:
     align-items: stretch;
   }}
   .pick-btn {{
-    padding: 13px clamp(10px, 3vw, 18px);
-    min-height: 52px;
+    padding: 12px clamp(10px, 3vw, 18px);
+    min-height: 50px;
     font-size: clamp(14px, 3.8vw, 15.5px);
     font-weight: 560;
     letter-spacing: -0.01em;
@@ -642,16 +634,11 @@ def main() -> None:
     touch-action: manipulation;
     white-space: nowrap;
   }}
-  .pick-btn:active {{
-    transform: scale(0.965);
-  }}
-  .pick-btn:hover {{
-    border-color: var(--fg);
-    background: var(--pill-bg);
-  }}
+  .pick-btn:active {{ transform: scale(0.965); }}
+  .pick-btn:hover {{ border-color: var(--fg); background: var(--pill-bg); }}
   .pick-btn.tie-btn {{
     background: var(--pill-bg);
-    border-color: var(--border);
+    border-color: transparent;
     color: var(--fg-muted);
     font-size: clamp(13px, 3.4vw, 14px);
     font-weight: 500;
@@ -673,7 +660,7 @@ def main() -> None:
     opacity: 0.65;
   }}
   .trial-footer {{
-    margin-top: 14px;
+    margin-top: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -683,7 +670,82 @@ def main() -> None:
     color: var(--fg-soft);
   }}
 
-  /* Results — open typographic layout, no nested card clutter */
+  /* Qualitative Follow-Up (strictly blinded, open layout) */
+  .fu-section {{
+    margin-top: 16px;
+  }}
+  .fu-qhead {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+  }}
+  .fu-qhead h3 {{
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--fg);
+    letter-spacing: -0.015em;
+  }}
+  .fu-cap {{
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--fg-soft);
+    white-space: nowrap;
+  }}
+  .fu-reasons {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+  }}
+  .fu-reasons .chip {{
+    white-space: normal;
+    text-align: left;
+    line-height: 1.3;
+    padding: 8px 13px;
+  }}
+  .fu-note-wrap {{
+    margin-top: 18px;
+  }}
+  .fu-textarea {{
+    width: 100%;
+    min-height: 68px;
+    padding: 11px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--fg);
+    font-family: inherit;
+    font-size: 14px;
+    line-height: 1.45;
+    resize: vertical;
+  }}
+  .fu-textarea:focus {{
+    outline: none;
+    border-color: var(--border-strong);
+  }}
+  .fu-char-row {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 12px;
+    color: var(--fg-soft);
+  }}
+  .fu-actions {{
+    display: flex;
+    gap: 10px;
+    margin-top: 18px;
+    padding-bottom: 6px;
+  }}
+  .fu-actions .btn-solid {{
+    flex: 1;
+    min-height: 50px;
+    font-size: 15px;
+  }}
+
+  /* Results — open typographic layout */
   .bar-summary {{
     display: flex;
     flex-direction: column;
@@ -750,9 +812,7 @@ def main() -> None:
     color: var(--fg-muted);
     white-space: nowrap;
   }}
-  .h2h-score strong {{
-    color: var(--fg);
-  }}
+  .h2h-score strong {{ color: var(--fg); }}
   table {{
     width: 100%;
     border-collapse: collapse;
@@ -800,112 +860,72 @@ def main() -> None:
     padding: 6px 4px;
     border-radius: 8px;
   }}
-  .link-btn:hover {{
-    color: var(--fg);
-  }}
+  .link-btn:hover {{ color: var(--fg); }}
+
   @media (hover: none) and (pointer: coarse), (max-width: 768px) {{
     .kbd, .desktop-only {{ display: none !important; }}
   }}
   @media (max-width: 680px) {{
     :root {{
-      --radius-card: 22px;
+      --radius-card: 20px;
       --radius-btn: 16px;
     }}
     .page {{
-      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+      padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     }}
-    body.in-trial .page {{
+    body.in-focused .page {{
+      padding-top: max(8px, env(safe-area-inset-top));
       padding-left: max(12px, env(safe-area-inset-left));
       padding-right: max(12px, env(safe-area-inset-right));
     }}
     .topbar {{
       padding: 2px 0 6px;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }}
-    .card {{
-      padding: 4px 0 12px;
-    }}
-    .intro-lead {{
-      font-size: 24px;
-    }}
-    .intro-sub {{
-      font-size: 14.5px;
-    }}
+    .intro-lead {{ font-size: 24px; }}
+    .intro-sub {{ font-size: 14.5px; }}
     .cta-block {{
       align-items: stretch;
       text-align: center;
-      margin-top: 24px;
+      margin-top: 22px;
     }}
     .cta-block .btn-solid {{
       width: 100%;
       min-height: 52px;
       font-size: 16px;
-      border-radius: 16px;
     }}
     .pref-grid {{
       grid-template-columns: 1fr;
       gap: 14px;
       margin: 12px 0 6px;
     }}
-    .pref-group h2 {{
-      margin-bottom: 7px;
-      font-size: 11px;
-    }}
     .chip {{
-      min-height: 38px;
-      padding: 7px 14px;
-      font-size: 13.5px;
-      border-radius: 999px;
+      min-height: 36px;
+      padding: 7px 13px;
+      font-size: 13px;
     }}
-    .progress-bar-track {{
-      margin-bottom: 10px;
-    }}
-    .survey-prompt {{
-      font-size: 14.5px;
-      margin-bottom: 8px;
-    }}
-    .trial-stage {{
-      gap: 10px;
-      padding: 0 0 8px;
-    }}
-    .pair-grid {{
-      gap: 12px;
-    }}
-    .specimen-card {{
-      border-radius: 20px;
-    }}
-    .specimen-head {{
-      padding: 7px 14px;
-      font-size: 11.5px;
-    }}
-    .specimen-surface {{
-      padding: 12px 4px;
-    }}
+    .progress-bar-track {{ margin-bottom: 8px; }}
+    .survey-prompt {{ font-size: 13.5px; margin-bottom: 6px; }}
+    .trial-stage {{ gap: 8px; padding: 0 0 4px; }}
+    .pair-grid {{ gap: 10px; }}
+    .specimen-head {{ padding: 5px 13px; font-size: 11px; }}
+    .specimen-surface {{ padding: 8px 4px; }}
     .decision-wrap {{
       position: sticky;
       bottom: 0;
       z-index: 20;
       margin: auto -12px 0;
-      padding: 18px 12px max(16px, env(safe-area-inset-bottom));
-      background: linear-gradient(to top, var(--bg) 76%, transparent);
+      padding: 14px 12px max(14px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 78%, transparent);
     }}
     .decision-bar {{
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 8px;
     }}
-    .pick-btn {{
-      min-height: 52px;
-      border-radius: 16px;
-    }}
-    .actions-row {{
-      flex-direction: column;
-      margin-top: 24px;
-    }}
-    .actions-row button {{
-      width: 100%;
-      min-height: 48px;
-      border-radius: 16px;
-    }}
+    .pick-btn {{ min-height: 50px; border-radius: 16px; }}
+    .fu-textarea {{ font-size: 16px; }}
+    .actions-row {{ flex-direction: column; margin-top: 22px; }}
+    .actions-row button {{ width: 100%; min-height: 48px; border-radius: 16px; }}
   }}
 </style>
 </head>
@@ -934,13 +954,16 @@ def main() -> None:
   <!-- =================================================================== -->
   <!-- VIEW 1: NEUTRAL INTRODUCTION & PREFERENCES                          -->
   <!-- =================================================================== -->
-  <section id="view-intro" class="card">
+  <section id="view-intro" class="open-section">
     <div class="intro-hero">
       <p class="intro-lead">
         Which text looks more natural to read?
       </p>
       <p class="intro-sub">
-        You’ll see short pairs of text samples. Tap the one that looks better to your eyes, or choose <strong>Same</strong> if they look identical. Anonymous — saves automatically.
+        Read short text pairs as you normally would and tap the sample that looks better to your eyes, or choose <strong>Same</strong> if they look identical.
+      </p>
+      <p class="privacy-note">
+        Anonymous — automatically records your selections, optional follow-up notes, active decision timing, zoom/undo interactions, and display scale (no personal identifiers).
       </p>
     </div>
 
@@ -959,7 +982,7 @@ def main() -> None:
         <span>Start Survey</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>
       </button>
-      <span class="start-summary" id="session-preview">15 questions · ~90 sec</span>
+      <span class="start-summary" id="session-preview">24 questions · ~2 min</span>
     </div>
 
     <details class="customize-drawer" id="customize-drawer">
@@ -988,7 +1011,7 @@ def main() -> None:
 
       <details class="optional-box">
         <summary>Optional anonymous background</summary>
-        <div class="pref-grid" style="margin-top:10px; padding-top:10px;">
+        <div class="pref-grid" style="margin-top:10px;">
           <div class="pref-group">
             <h2>Primary reading language(s)</h2>
             <div class="chip-row" id="profile-langs">
@@ -1022,7 +1045,7 @@ def main() -> None:
         <button class="icon-btn" id="btn-back" title="Previous question" aria-label="Previous question" disabled>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
         </button>
-        <span class="trial-step" id="trial-counter">1 / 15</span>
+        <span class="trial-step" id="trial-counter">1 / 24</span>
       </div>
       <span class="trial-context" id="trial-meta">—</span>
       <div class="top-actions">
@@ -1046,7 +1069,7 @@ def main() -> None:
             </span>
           </div>
           <div class="specimen-surface" id="surface-a">
-            <img id="img-a" class="specimen-img" alt="Sample A text rendering" />
+            <img id="img-a" class="specimen-img" alt="Sample A text rendering" decoding="async" />
           </div>
         </div>
 
@@ -1061,19 +1084,8 @@ def main() -> None:
             </span>
           </div>
           <div class="specimen-surface" id="surface-b">
-            <img id="img-b" class="specimen-img" alt="Sample B text rendering" />
+            <img id="img-b" class="specimen-img" alt="Sample B text rendering" decoding="async" />
           </div>
-        </div>
-      </div>
-
-      <div class="note-toggle-wrap">
-        <button class="note-toggle-btn" id="btn-note-toggle" type="button">+ Why? (optional)</button>
-        <div class="note-strip hidden" id="note-strip" role="group" aria-label="Optional visual note">
-          <button class="chip note-chip" data-note="natural_weight">Natural weight</button>
-          <button class="chip note-chip" data-note="cleaner_counters">Cleaner counters</button>
-          <button class="chip note-chip" data-note="balanced_strokes">Even strokes</button>
-          <button class="chip note-chip" data-note="easier_to_read">Easier to read</button>
-          <button class="chip note-chip" data-note="legibility_diverged">Prettier, other sharper</button>
         </div>
       </div>
     </div>
@@ -1087,15 +1099,96 @@ def main() -> None:
     </div>
 
     <div class="trial-footer desktop-only">
-      <span>Tap a card or press <strong>A</strong> / <strong>B</strong> / <strong>T</strong> (Same) · <strong>Backspace</strong> to undo</span>
+      <span>Tap a sample or press <strong>A</strong> / <strong>B</strong> / <strong>T</strong> (Same) · <strong>Backspace</strong> to undo</span>
       <span>Order and A/B sides are randomized.</span>
     </div>
   </section>
 
   <!-- =================================================================== -->
-  <!-- VIEW 3: COMPLETION, AUTO-SUBMISSION & UNBLINDED BREAKDOWN           -->
+  <!-- VIEW 2B: OPTIONAL BLINDED QUALITATIVE FOLLOW-UP INTRO               -->
+  <!-- (Shown BEFORE revealing renderer identities; primary picks saved!)  -->
   <!-- =================================================================== -->
-  <section id="view-results" class="card hidden">
+  <section id="view-followup-intro" class="open-section hidden">
+    <div class="intro-hero">
+      <p class="intro-lead">Quick optional follow-up</p>
+      <p class="intro-sub" id="fu-intro-desc">
+        Your preferences are already saved. Before revealing the results, would you share what stood out on a few of your choices?
+      </p>
+    </div>
+    <div class="actions-row">
+      <button class="btn-solid" id="btn-fu-start">Answer quick follow-up</button>
+      <button class="btn-outline" id="btn-fu-skip">Skip to results</button>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2C: BLINDED QUALITATIVE FOLLOW-UP QUESTIONS                    -->
+  <!-- =================================================================== -->
+  <section id="view-followup" class="hidden">
+    <div class="progress-head">
+      <span class="trial-step" id="fu-counter">Follow-up 1 / 4</span>
+      <span class="trial-context" id="fu-meta">—</span>
+      <div class="top-actions">
+        <button class="btn-ghost" id="btn-fu-skip-rest">Skip to results</button>
+      </div>
+    </div>
+    <div class="progress-bar-track"><div class="progress-bar-fill" id="fu-progress-fill"></div></div>
+
+    <div class="pair-grid" id="fu-pair-grid">
+      <div class="specimen-card static-card" id="fu-card-a">
+        <div class="specimen-head">
+          <span>Sample A</span>
+          <span class="picked-tag" id="fu-tag-a"></span>
+        </div>
+        <div class="specimen-surface" id="fu-surface-a">
+          <img id="fu-img-a" class="specimen-img" alt="Sample A revisited" decoding="async" />
+        </div>
+      </div>
+
+      <div class="specimen-card static-card" id="fu-card-b">
+        <div class="specimen-head">
+          <span>Sample B</span>
+          <span class="picked-tag" id="fu-tag-b"></span>
+        </div>
+        <div class="specimen-surface" id="fu-surface-b">
+          <img id="fu-img-b" class="specimen-img" alt="Sample B revisited" decoding="async" />
+        </div>
+      </div>
+    </div>
+
+    <div class="fu-section" id="fu-pref-section">
+      <div class="fu-qhead">
+        <h3 id="fu-pref-title">What made Sample A better?</h3>
+        <span class="fu-cap" id="fu-pref-cap">Up to 3</span>
+      </div>
+      <div class="fu-reasons" id="fu-pref-chips"></div>
+    </div>
+
+    <div class="fu-section" id="fu-rej-section">
+      <div class="fu-qhead">
+        <h3 id="fu-rej-title">What made Sample B worse?</h3>
+        <span class="fu-cap" id="fu-rej-cap">Up to 3</span>
+      </div>
+      <div class="fu-reasons" id="fu-rej-chips"></div>
+    </div>
+
+    <div class="fu-note-wrap">
+      <div class="fu-char-row">
+        <label for="fu-custom-text">Anything else you noticed? (optional)</label>
+        <span class="fu-cap" id="fu-char-count">0 / 240</span>
+      </div>
+      <textarea id="fu-custom-text" class="fu-textarea" maxlength="240" placeholder="Optional note in your own words…"></textarea>
+    </div>
+
+    <div class="fu-actions">
+      <button class="btn-solid" id="btn-fu-next">Next</button>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 3: COMPLETION & UNBLINDED BREAKDOWN                            -->
+  <!-- =================================================================== -->
+  <section id="view-results" class="open-section hidden">
     <h2 style="margin:0 0 6px; font-size:24px; letter-spacing:-0.03em;">Thank you</h2>
     <p id="submit-status" class="submit-note">Saving anonymized results…</p>
 
@@ -1117,7 +1210,7 @@ def main() -> None:
             <th>Sample A</th>
             <th>Sample B</th>
             <th>Choice</th>
-            <th>Note</th>
+            <th>Active ms</th>
           </tr>
         </thead>
         <tbody id="trials-tbody"></tbody>
@@ -1126,7 +1219,7 @@ def main() -> None:
     </details>
 
     <div class="actions-row">
-      <button class="btn-solid" id="btn-more-trials">Continue (More Samples)</button>
+      <button class="btn-solid" id="btn-more-trials">Continue (+12 More)</button>
       <button class="btn-outline" id="btn-restart">New Survey</button>
     </div>
     <div class="secondary-links">
@@ -1141,6 +1234,52 @@ def main() -> None:
 </script>
 <script>
 const CELLS = {data_json};
+const SCHEMA_VERSION = 'clearstem-public-eval-v2';
+const STIMULI_VERSION = 'v2';
+const DEFAULT_TRIALS = 24;
+const CONTINUE_TRIALS = 12;
+const MAX_REASONS_PER_Q = 3;
+const MAX_CUSTOM_CHARS = 240;
+
+const ARM_LABELS = {{
+  stock: 'Stock (Unmodified)',
+  auto: 'Unified Auto',
+  v2: 'AutoNeedV2',
+  tie: 'No preference',
+}};
+
+// Balanced predefined attribution reasons (covering weight, sharpness, smoothness,
+// readability, character definition, fine-detail preservation, visual comfort, aesthetics).
+const PREFERRED_REASONS = [
+  {{ id: 'better_weight', label: 'More natural weight' }},
+  {{ id: 'sharper_edges', label: 'Sharper, crisper edges' }},
+  {{ id: 'smoother_rendering', label: 'Smoother curves & strokes' }},
+  {{ id: 'easier_to_read', label: 'Easier to read smoothly' }},
+  {{ id: 'clearer_characters', label: 'Clearer character definition' }},
+  {{ id: 'better_fine_detail', label: 'Better fine detail & open spaces' }},
+  {{ id: 'more_comfortable', label: 'More visually comfortable' }},
+  {{ id: 'better_aesthetics', label: 'More pleasing overall look' }},
+];
+
+const REJECTED_REASONS = [
+  {{ id: 'too_thin_light', label: 'Too thin or faint' }},
+  {{ id: 'too_heavy_dark', label: 'Too heavy or dark' }},
+  {{ id: 'too_soft_blurry', label: 'Too soft or blurry' }},
+  {{ id: 'too_harsh_jagged', label: 'Too harsh or jagged' }},
+  {{ id: 'harder_to_read', label: 'Harder to read smoothly' }},
+  {{ id: 'muddier_characters', label: 'Less distinct characters' }},
+  {{ id: 'lost_fine_detail', label: 'Lost fine detail / tighter spaces' }},
+  {{ id: 'less_comfortable', label: 'Less visually comfortable' }},
+];
+
+const ESCAPE_REASONS = [
+  {{ id: 'not_sure', label: 'Not sure' }},
+  {{ id: 'no_meaningful_diff', label: 'No meaningful difference' }},
+];
+const ESCAPE_IDS = new Set(['not_sure', 'no_meaningful_diff']);
+
+const QUEUE_KEY = 'clearstem_public_eval_queue_v2';
+const API_ENDPOINT = '/api/submit';
 
 function track(name, data) {{
   window.ClearstemTelemetry && window.ClearstemTelemetry.track(name, data);
@@ -1152,53 +1291,146 @@ function bucketMs(ms) {{
   return '8s+';
 }}
 
-const ARM_LABELS = {{
-  stock: 'Stock (Unmodified)',
-  auto: 'Unified Auto',
-  v2: 'AutoNeedV2',
-  tie: 'No preference',
-}};
+// Visibility-gated high-resolution active stopwatch (excludes hidden/background tab time)
+function createActiveStopwatch() {{
+  return {{
+    running: false,
+    visible: document.visibilityState === 'visible',
+    accumMs: 0,
+    hiddenAccumMs: 0,
+    segStartMs: 0,
+    hiddenStartMs: 0,
+    start() {{
+      const now = performance.now();
+      this.running = true;
+      this.visible = document.visibilityState === 'visible';
+      this.accumMs = 0;
+      this.hiddenAccumMs = 0;
+      this.segStartMs = this.visible ? now : 0;
+      this.hiddenStartMs = this.visible ? 0 : now;
+    }},
+    resume() {{
+      if (this.running) return;
+      const now = performance.now();
+      this.running = true;
+      this.visible = document.visibilityState === 'visible';
+      this.segStartMs = this.visible ? now : 0;
+      this.hiddenStartMs = this.visible ? 0 : now;
+    }},
+    pause() {{
+      if (!this.running) return;
+      const now = performance.now();
+      if (this.visible && this.segStartMs > 0) this.accumMs += Math.max(0, now - this.segStartMs);
+      if (!this.visible && this.hiddenStartMs > 0) this.hiddenAccumMs += Math.max(0, now - this.hiddenStartMs);
+      this.running = false;
+      this.segStartMs = 0;
+      this.hiddenStartMs = 0;
+    }},
+    onVisibilityChange(isVisible) {{
+      if (!this.running) return;
+      const now = performance.now();
+      if (isVisible && !this.visible) {{
+        if (this.hiddenStartMs > 0) this.hiddenAccumMs += Math.max(0, now - this.hiddenStartMs);
+        this.hiddenStartMs = 0;
+        this.segStartMs = now;
+        this.visible = true;
+      }} else if (!isVisible && this.visible) {{
+        if (this.segStartMs > 0) this.accumMs += Math.max(0, now - this.segStartMs);
+        this.segStartMs = 0;
+        this.hiddenStartMs = now;
+        this.visible = false;
+      }}
+    }},
+    activeMs() {{
+      const now = performance.now();
+      let total = this.accumMs;
+      if (this.running && this.visible && this.segStartMs > 0) {{
+        total += Math.max(0, now - this.segStartMs);
+      }}
+      return Math.round(total);
+    }},
+    hiddenMs() {{
+      const now = performance.now();
+      let total = this.hiddenAccumMs;
+      if (this.running && !this.visible && this.hiddenStartMs > 0) {{
+        total += Math.max(0, now - this.hiddenStartMs);
+      }}
+      return Math.round(total);
+    }},
+  }};
+}}
 
-const NOTE_LABELS = {{
-  '': '—',
-  natural_weight: 'More natural weight',
-  cleaner_counters: 'Cleaner counters',
-  balanced_strokes: 'More even strokes',
-  easier_to_read: 'Easier to read',
-  legibility_diverged: 'Beauty vs sharpness diverged',
-}};
+const sessionClock = createActiveStopwatch();
+const trialClock = createActiveStopwatch();
+const loupeClock = createActiveStopwatch();
+const followupClock = createActiveStopwatch();
+const followupItemClock = createActiveStopwatch();
+const ALL_CLOCKS = [sessionClock, trialClock, loupeClock, followupClock, followupItemClock];
 
-const QUEUE_KEY = 'clearstem_public_eval_queue_v1';
-const API_ENDPOINT = '/api/submit';
+document.addEventListener('visibilitychange', () => {{
+  const vis = document.visibilityState === 'visible';
+  for (const c of ALL_CLOCKS) c.onVisibilityChange(vis);
+}});
 
 const state = {{
   prefs: {{ language: 'all', scale: 'auto', theme: 'both' }},
   profile: {{ primary_languages: [], role: 'unspecified' }},
   sessionId: '',
+  completedPrimary: false,
+  plannedTotal: DEFAULT_TRIALS,
   trials: [],
   idx: 0,
   answers: [],
-  selectedNote: '',
+  undonePicksByPkey: new Map(),
   loupe2x: false,
   loupeUsedThisTrial: false,
-  trialStartMs: 0,
+  loupeTogglesThisTrial: 0,
+  undoCount: 0,
+  changedDecisionCount: 0,
+  trialReady: false,
   isAdvancing: false,
-  lastPayload: null,
+  renderToken: 0,
   seenPairKeys: new Set(),
+  // Qualitative follow-up state (strictly blinded until finished/skipped)
+  followupOffered: false,
+  followupQueue: [],
+  followupIdx: 0,
+  followupResults: [],
+  fuSelectedPref: [],
+  fuSelectedRej: [],
+  fuPrefOrder: [],
+  fuRejOrder: [],
+  lastPayload: null,
 }};
 
 const $ = (id) => document.getElementById(id);
+const preloadedUrls = new Set();
+
+function preloadUrl(url) {{
+  if (!url || preloadedUrls.has(url)) return;
+  preloadedUrls.add(url);
+  const im = new Image();
+  im.decoding = 'async';
+  im.src = url;
+}}
+
+function preloadUpcomingTrials(startIdx, count = 3) {{
+  for (let i = startIdx; i < Math.min(state.trials.length, startIdx + count); i++) {{
+    const t = state.trials[i];
+    if (!t) continue;
+    preloadUrl(t.cell.imgs[t.left_arm]);
+    preloadUrl(t.cell.imgs[t.right_arm]);
+  }}
+}}
 
 function randUint32() {{
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   return buf[0];
 }}
-
 function randBit() {{
   return (randUint32() & 1) === 1;
 }}
-
 function shuffle(arr) {{
   const out = arr.slice();
   for (let i = out.length - 1; i > 0; i--) {{
@@ -1207,7 +1439,6 @@ function shuffle(arr) {{
   }}
   return out;
 }}
-
 function makeSessionId() {{
   if (crypto.randomUUID) return crypto.randomUUID();
   return 's-' + Date.now().toString(36) + '-' + randUint32().toString(36) + randUint32().toString(36);
@@ -1276,25 +1507,6 @@ function classifyTrialInspection(cell, info) {{
   return 'cross_scale_inspection';
 }}
 
-function updateDisplayBanner() {{
-  const info = getDisplayInfo();
-  const osLabel = {{ macos: 'macOS', windows: 'Windows', linux: 'Linux', ios: 'iOS', android: 'Android', other: 'Desktop' }}[info.os_family];
-  $('display-badge').textContent = `${{osLabel}} · ${{info.dpr}}× DPR`;
-
-  const banner = $('fractional-banner');
-  if (!info.is_integer_dpr) {{
-    banner.textContent =
-      `Display scaling ${{info.dpr}}× detected. Specimens are sized for crisp bitmap presentation, ` +
-      `though fractional OS/browser scaling may gently resample pixels. Your display DPR is recorded ` +
-      `anonymously so results can be analyzed accurately alongside integer 1×/2×/3× displays.`;
-    banner.classList.remove('hidden');
-  }} else {{
-    banner.classList.add('hidden');
-  }}
-  applyCurrentSpecimenSizing();
-  updateSessionPreview();
-}}
-
 function resolveAutoScale(info) {{
   if (info.is_mobile_3x) return '3x_mobile';
   if (info.dpr >= 2.6) return '3x_mobile';
@@ -1313,17 +1525,12 @@ function getFilteredCells() {{
     if (lang === 'CJK' && c.language !== 'Japanese' && c.language !== 'Chinese') return false;
     if (lang !== 'all' && lang !== 'CJK' && c.language !== lang) return false;
     if (theme !== 'both' && c.theme !== theme) return false;
-    if (scale === 'auto') {{
-      return c.scale === autoScale;
-    }}
-    if (scale === '3x_mobile') {{
-      return c.scale === '3x_mobile' || c.scale === '3x';
-    }}
+    if (scale === 'auto') return c.scale === autoScale;
+    if (scale === '3x_mobile') return c.scale === '3x_mobile' || c.scale === '3x';
     if (scale !== 'all' && c.scale !== scale) return false;
     return true;
   }});
 
-  // Graceful fallback if strict filter combo yields 0 cells
   if (list.length === 0) {{
     list = CELLS.filter((c) => {{
       if (lang === 'CJK' && c.language !== 'Japanese' && c.language !== 'Chinese') return false;
@@ -1336,7 +1543,7 @@ function getFilteredCells() {{
   return list;
 }}
 
-function buildBalancedTrials(maxTrials = 15, excludeSeen = false) {{
+function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false) {{
   const cells = getFilteredCells();
   const pairDefs = [
     ['stock_vs_auto', 'stock', 'auto'],
@@ -1362,7 +1569,6 @@ function buildBalancedTrials(maxTrials = 15, excludeSeen = false) {{
 
   for (const k of Object.keys(buckets)) buckets[k] = shuffle(buckets[k]);
 
-  // Round-robin pick equally across the 3 pair types so every session is strictly balanced
   const target = Math.min(
     maxTrials,
     buckets.stock_vs_auto.length + buckets.stock_vs_v2.length + buckets.auto_vs_v2.length
@@ -1370,7 +1576,7 @@ function buildBalancedTrials(maxTrials = 15, excludeSeen = false) {{
   const picked = [];
   const keys = ['stock_vs_auto', 'stock_vs_v2', 'auto_vs_v2'];
   let safety = 0;
-  while (picked.length < target && safety < 200) {{
+  while (picked.length < target && safety < 400) {{
     let added = false;
     for (const k of keys) {{
       if (picked.length < target && buckets[k].length > 0) {{
@@ -1387,7 +1593,7 @@ function buildBalancedTrials(maxTrials = 15, excludeSeen = false) {{
 function updateSessionPreview() {{
   const cells = getFilteredCells();
   const totalAvail = cells.length * 3;
-  const planned = Math.min(15, totalAvail);
+  const planned = Math.min(DEFAULT_TRIALS, totalAvail);
   const info = getDisplayInfo();
   const autoScale = resolveAutoScale(info);
   const isLowResMobile = info.is_mobile_3x && (state.prefs.scale === '1x' || state.prefs.scale === '2x');
@@ -1403,22 +1609,17 @@ function updateSessionPreview() {{
       : isLowResMobile
       ? `${{state.prefs.scale}} inspection`
       : state.prefs.scale;
-  $('session-preview').textContent =
-    `${{planned}} questions · ${{scaleDesc}} · ~${{Math.max(30, planned * 6)}}s`;
+  const mins = Math.max(1, Math.round((planned * 5.5) / 60));
+  const timeTxt = planned <= 12 ? `~${{Math.max(45, planned * 5)}}s` : `~${{mins}} min`;
+  $('session-preview').textContent = `${{planned}} questions · ${{scaleDesc}} · ${{timeTxt}}`;
 }}
 
-function computeDisplaySize(cell) {{
+function computeDisplaySize(cell, useLoupe) {{
   const info = getDisplayInfo();
   const dpr = info.dpr;
   const isInt = info.is_integer_dpr;
-  const mult = state.loupe2x ? 2 : 1;
+  const mult = useLoupe ? 2 : 1;
 
-  // Exact integer-device-pixel mapping (zero upscaling blur):
-  // - 3x_mobile / 3x / 2x native stimuli on HiDPI (dpr >= 1.5): cell.w / dpr CSS px => exact 1:1 physical pixels!
-  //   For 3x_mobile (36-48 ppem @ 1020px) on a 3x iPhone, 1020/3 = 340 CSS px & 12-16 logical pt!
-  // - 1x stimuli on 3x phone screens (explicit low-res inspection): 2/3 CSS px per bitmap px => exact 2x2 OLED pixels.
-  // - 1x stimuli on 2x screens: cell.w CSS px => exact 2x2 physical pixels.
-  // - On 1x screens: cell.w CSS px => exact 1:1 physical pixels.
   let cssW = cell.w;
   let cssH = cell.h;
   let note = '';
@@ -1427,11 +1628,8 @@ function computeDisplaySize(cell) {{
     cssW = (cell.w / dpr) * mult;
     cssH = (cell.h / dpr) * mult;
     const cls = classifyTrialInspection(cell, info);
-    if (mult === 2) {{
-      note = '2× Loupe';
-    }} else if (cls === 'mobile_lowres_inspection') {{
-      note = 'Low-res inspection';
-    }}
+    if (mult === 2) note = '2× Loupe';
+    else if (cls === 'mobile_lowres_inspection') note = 'Low-res inspection';
   }} else if (cell.scale === '1x' && isInt && Math.round(dpr) === 3) {{
     const devScale = 2 * mult;
     cssW = (cell.w * devScale) / 3;
@@ -1447,47 +1645,111 @@ function computeDisplaySize(cell) {{
     note = mult === 2 ? '2× Loupe' : '';
   }}
 
-  cssW = Math.round(cssW * 100) / 100;
-  cssH = Math.round(cssH * 100) / 100;
-  return {{ cssW, cssH, note }};
+  return {{
+    cssW: Math.round(cssW * 100) / 100,
+    cssH: Math.round(cssH * 100) / 100,
+    note,
+  }};
 }}
 
-function applyCurrentSpecimenSizing() {{
-  if ($('view-trial').classList.contains('hidden')) return;
-  const t = state.trials[state.idx];
-  if (!t) return;
-  const sz = computeDisplaySize(t.cell);
-  const availW = Math.max(240, ($('surface-a').clientWidth || window.innerWidth) - 12);
-  const isWide = sz.cssW > availW;
-  for (const [imgId, surfId] of [['img-a', 'surface-a'], ['img-b', 'surface-b']]) {{
+function sizeSpecimenPair(cell, imgAId, imgBId, surfAId, surfBId, useLoupe) {{
+  const sz = computeDisplaySize(cell, useLoupe);
+  const availW = Math.max(240, ($(surfAId).clientWidth || window.innerWidth) - 8);
+  const isWide = sz.cssW > availW + 12;
+  for (const [imgId, surfId] of [[imgAId, surfAId], [imgBId, surfBId]]) {{
     const el = $(imgId);
     el.style.width = sz.cssW + 'px';
     el.style.height = sz.cssH + 'px';
     $(surfId).classList.toggle('is-wide', isWide);
   }}
-  const pill = sz.note + (isWide ? (sz.note ? ' · swipe ↔' : 'swipe ↔') : '');
-  $('scale-note-a').textContent = pill;
-  $('scale-note-b').textContent = pill;
-  const zb = $('btn-zoom-toggle');
-  if (zb) {{
-    zb.textContent = state.loupe2x ? '1×' : '2×';
-    zb.classList.toggle('active', state.loupe2x);
+  return {{ sz, isWide }};
+}}
+
+function applyCurrentSpecimenSizing() {{
+  if (!$('view-trial').classList.contains('hidden')) {{
+    const t = state.trials[state.idx];
+    if (t) {{
+      const {{ sz, isWide }} = sizeSpecimenPair(t.cell, 'img-a', 'img-b', 'surface-a', 'surface-b', state.loupe2x);
+      const pill = sz.note + (isWide ? (sz.note ? ' · swipe ↔' : 'swipe ↔') : '');
+      $('scale-note-a').textContent = pill;
+      $('scale-note-b').textContent = pill;
+      const zb = $('btn-zoom-toggle');
+      if (zb) {{
+        zb.textContent = state.loupe2x ? '1×' : '2×';
+        zb.classList.toggle('active', state.loupe2x);
+      }}
+    }}
+  }}
+  if (!$('view-followup').classList.contains('hidden')) {{
+    const ans = state.followupQueue[state.followupIdx];
+    if (ans && ans._cell) {{
+      sizeSpecimenPair(ans._cell, 'fu-img-a', 'fu-img-b', 'fu-surface-a', 'fu-surface-b', false);
+    }}
   }}
 }}
 
-function renderTrial(animate = true) {{
+function updateDisplayBanner() {{
+  const info = getDisplayInfo();
+  const osLabel = {{ macos: 'macOS', windows: 'Windows', linux: 'Linux', ios: 'iOS', android: 'Android', other: 'Desktop' }}[info.os_family];
+  $('display-badge').textContent = `${{osLabel}} · ${{info.dpr}}× DPR`;
+
+  const banner = $('fractional-banner');
+  if (!info.is_integer_dpr) {{
+    banner.textContent =
+      `Display scaling ${{info.dpr}}× detected. Specimens are sized for crisp bitmap presentation; your display DPR is recorded anonymously for accurate analysis.`;
+    banner.classList.remove('hidden');
+  }} else {{
+    banner.classList.add('hidden');
+  }}
+  applyCurrentSpecimenSizing();
+  updateSessionPreview();
+}}
+
+// Wait until an image is decoded AND committed to the visible display frame (2x rAF)
+function loadAndDecodeImg(imgEl, src) {{
+  return new Promise((resolve) => {{
+    let settled = false;
+    const done = () => {{
+      if (settled) return;
+      settled = true;
+      resolve();
+    }};
+    const afterLoad = () => {{
+      if (typeof imgEl.decode === 'function') {{
+        imgEl.decode().then(done).catch(done);
+      }} else {{
+        done();
+      }}
+    }};
+    imgEl.onload = afterLoad;
+    imgEl.onerror = done;
+    imgEl.src = src;
+    if (imgEl.complete && imgEl.naturalWidth > 0) {{
+      afterLoad();
+    }}
+  }});
+}}
+
+function waitTwoFrames() {{
+  return new Promise((resolve) => {{
+    requestAnimationFrame(() => requestAnimationFrame(resolve));
+  }});
+}}
+
+async function renderTrial(animate = true) {{
   const t = state.trials[state.idx];
   if (!t) return;
+  const token = ++state.renderToken;
+  state.trialReady = false;
   state.isAdvancing = false;
-  state.selectedNote = '';
+  trialClock.pause();
+  loupeClock.pause();
   state.loupe2x = false;
   state.loupeUsedThisTrial = false;
+  state.loupeTogglesThisTrial = 0;
+
   $('card-a').classList.remove('selected');
   $('card-b').classList.remove('selected');
-  document.querySelectorAll('.note-chip').forEach((b) => b.classList.remove('active'));
-  $('note-strip').classList.add('hidden');
-  $('btn-note-toggle').textContent = '+ Why? (optional)';
-  $('btn-note-toggle').classList.remove('has-note');
 
   const info = getDisplayInfo();
   const pt = Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10;
@@ -1499,10 +1761,15 @@ function renderTrial(animate = true) {{
   const themeClass = t.cell.theme === 'dark' ? 'dark' : 'light';
   $('surface-a').className = 'specimen-surface ' + themeClass;
   $('surface-b').className = 'specimen-surface ' + themeClass;
-
-  $('img-a').src = t.cell.imgs[t.left_arm];
-  $('img-b').src = t.cell.imgs[t.right_arm];
   applyCurrentSpecimenSizing();
+
+  // Start decoding both images in parallel & preload next 3 trials
+  preloadUpcomingTrials(state.idx + 1, 3);
+  await Promise.all([
+    loadAndDecodeImg($('img-a'), t.cell.imgs[t.left_arm]),
+    loadAndDecodeImg($('img-b'), t.cell.imgs[t.right_arm]),
+  ]);
+  if (token !== state.renderToken) return;
 
   if (animate) {{
     const pg = $('pair-grid');
@@ -1510,35 +1777,59 @@ function renderTrial(animate = true) {{
     void pg.offsetWidth;
     pg.classList.add('entering');
   }}
-  state.trialStartMs = performance.now();
+
+  // Start precision visibility-gated decision timer ONLY after both specimens are decoded & visibly painted
+  await waitTwoFrames();
+  if (token !== state.renderToken) return;
+  loupeClock.start();
+  loupeClock.pause();
+  trialClock.start();
+  state.trialReady = true;
 }}
 
 function goBackOneTrial() {{
   if (state.isAdvancing || state.idx <= 0 || state.answers.length === 0) return;
+  trialClock.pause();
+  loupeClock.pause();
   const fromTrial = state.idx + 1;
   const prev = state.answers.pop();
+  state.undoCount++;
   if (prev) {{
     const tPrev = state.trials[state.idx - 1];
-    if (tPrev) state.seenPairKeys.delete(tPrev.pkey);
+    if (tPrev) {{
+      state.seenPairKeys.delete(tPrev.pkey);
+      state.undonePicksByPkey.set(tPrev.pkey, prev.pick_arm);
+    }}
   }}
   state.idx = Math.max(0, state.idx - 1);
-  track('study_undo', {{ from_trial: fromTrial }});
+  track('study_undo', {{ from_trial: fromTrial, undo_count: state.undoCount }});
   renderTrial(true);
 }}
 
 function recordPick(side, inputMethod = 'button') {{
-  if (state.isAdvancing) return;
+  if (state.isAdvancing || !state.trialReady) return;
   const t = state.trials[state.idx];
   if (!t) return;
   state.isAdvancing = true;
+  state.trialReady = false;
+
+  trialClock.pause();
+  loupeClock.pause();
+  const activeMs = trialClock.activeMs();
+  const hiddenMs = trialClock.hiddenMs();
+  const loupeActiveMs = loupeClock.activeMs();
 
   if (side === 'A') $('card-a').classList.add('selected');
   else if (side === 'B') $('card-b').classList.add('selected');
 
   const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
-  const elapsed = Math.round(performance.now() - state.trialStartMs);
   const inspClass = classifyTrialInspection(t.cell, info);
+  const priorArm = state.undonePicksByPkey.get(t.pkey) || '';
+  const wasUndone = Boolean(priorArm);
+  const changedDecision = Boolean(priorArm && priorArm !== pickArm);
+  if (changedDecision) state.changedDecisionCount++;
+
   state.seenPairKeys.add(t.pkey);
   state.answers.push({{
     trial_idx: state.answers.length,
@@ -1550,19 +1841,30 @@ function recordPick(side, inputMethod = 'button') {{
     ppem: t.cell.ppem,
     logical_px: Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10,
     inspection_class: inspClass,
+    stimuli_version: STIMULI_VERSION,
     used_loupe: Boolean(state.loupeUsedThisTrial),
+    loupe_toggles: state.loupeTogglesThisTrial,
+    loupe_active_ms: loupeActiveMs,
+    was_undone_and_revisited: wasUndone,
+    decision_changed: changedDecision,
+    prior_pick_arm: priorArm,
+    input_method: inputMethod,
     theme: t.cell.theme,
     pair_type: t.pair_type,
     left_arm: t.left_arm,
     right_arm: t.right_arm,
     pick_side: side,
     pick_arm: pickArm,
-    note_tag: state.selectedNote,
-    response_ms: elapsed,
+    note_tag: '',
+    response_ms: activeMs,
+    hidden_ms: hiddenMs,
+    _cell: t.cell,
+    _pkey: t.pkey,
   }});
 
   track('study_pick', {{
     trial_num: state.idx + 1,
+    stimuli_version: STIMULI_VERSION,
     inspection_class: inspClass,
     language: t.cell.language,
     typeface: t.cell.typeface,
@@ -1571,29 +1873,213 @@ function recordPick(side, inputMethod = 'button') {{
     used_loupe: Boolean(state.loupeUsedThisTrial),
     input_method: inputMethod,
     is_tie: side === 'tie',
-    has_note: Boolean(state.selectedNote),
-    note_tag: state.selectedNote || 'none',
-    response_bucket: bucketMs(elapsed),
+    decision_changed: changedDecision,
+    response_bucket: bucketMs(activeMs),
   }});
 
-  const delayMs = side === 'tie' ? 90 : 190;
+  const delayMs = side === 'tie' ? 90 : 185;
   setTimeout(() => {{
     state.idx++;
     if (state.idx >= state.trials.length) {{
       state.isAdvancing = false;
-      finishSession(true);
+      onPrimaryTrialsFinished(true);
     }} else {{
       renderTrial(true);
     }}
   }}, delayMs);
 }}
 
-function buildSubmissionPayload(completed) {{
+// ============================================================================
+// Blinded Qualitative Follow-Up Selection (3-5 representative comparisons)
+// ============================================================================
+function selectFollowupCandidates(answers) {{
+  if (answers.length < 3) return [];
+  const target = Math.min(4, Math.max(3, Math.round(answers.length / 6)));
+  const chosen = [];
+  const usedCellIds = new Set();
+  const usedIdx = new Set();
+
+  function pickOne(filterFn) {{
+    // Prefer unseen cells first for diversity across typefaces/languages/polarity
+    const pool = shuffle(answers.filter((a) => !usedIdx.has(a.trial_idx) && filterFn(a)));
+    const fresh = pool.find((a) => !usedCellIds.has(a.cell_id)) || pool[0];
+    if (!fresh) return false;
+    chosen.push(fresh);
+    usedIdx.add(fresh.trial_idx);
+    usedCellIds.add(fresh.cell_id);
+    return true;
+  }}
+
+  // 1. Prioritize at least 1 Stock win (crucial for understanding why Stock wins!)
+  pickOne((a) => a.pick_arm === 'stock');
+  // 2. Prioritize at least 1 AutoNeedV2 win & 1 Unified Auto win
+  pickOne((a) => a.pick_arm === 'v2' && a.pair_type === 'stock_vs_v2') || pickOne((a) => a.pick_arm === 'v2');
+  pickOne((a) => a.pick_arm === 'auto' && a.pair_type === 'stock_vs_auto') || pickOne((a) => a.pick_arm === 'auto');
+  // 3. Include an Auto vs V2 decided comparison or a 2nd Stock win if available
+  if (chosen.length < target) {{
+    pickOne((a) => a.pair_type === 'auto_vs_v2' && a.pick_arm !== 'tie') ||
+      pickOne((a) => a.pick_arm === 'stock');
+  }}
+  // 4. Fill up to target (up to 5 if diverse Stock + enhanced wins exist)
+  while (chosen.length < target) {{
+    if (!pickOne((a) => a.pick_arm !== 'tie') && !pickOne(() => true)) break;
+  }}
+  // If we have 4 and another distinct Stock win exists (e.g. different language/theme), allow up to 5
+  if (chosen.length === 4 && answers.length >= 20) {{
+    const chosenLangs = new Set(chosen.map((a) => a.language));
+    pickOne((a) => a.pick_arm === 'stock' && !chosenLangs.has(a.language));
+  }}
+  return shuffle(chosen);
+}}
+
+function renderReasonChips(containerId, capId, reasonsOrder, selectedArr) {{
+  const container = $(containerId);
+  container.innerHTML = '';
+  const hasEscape = selectedArr.some((id) => ESCAPE_IDS.has(id));
+  const atCap = !hasEscape && selectedArr.length >= MAX_REASONS_PER_Q;
+  $(capId).textContent = hasEscape
+    ? '1 selected'
+    : selectedArr.length > 0
+    ? `${{selectedArr.length}} / ${{MAX_REASONS_PER_Q}}`
+    : `Up to ${{MAX_REASONS_PER_Q}}`;
+
+  for (const r of reasonsOrder) {{
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    const isEsc = ESCAPE_IDS.has(r.id);
+    const active = selectedArr.includes(r.id);
+    btn.className = 'chip' + (isEsc ? ' muted-chip' : '') + (active ? ' active' : '') + (!active && atCap && !isEsc ? ' disabled-cap' : '');
+    btn.textContent = r.label;
+    btn.addEventListener('click', () => {{
+      if (active) {{
+        const i = selectedArr.indexOf(r.id);
+        if (i >= 0) selectedArr.splice(i, 1);
+      }} else if (isEsc) {{
+        selectedArr.length = 0;
+        selectedArr.push(r.id);
+      }} else {{
+        // Remove escape option if selecting a substantive reason
+        for (let i = selectedArr.length - 1; i >= 0; i--) {{
+          if (ESCAPE_IDS.has(selectedArr[i])) selectedArr.splice(i, 1);
+        }}
+        if (selectedArr.length >= MAX_REASONS_PER_Q) return;
+        selectedArr.push(r.id);
+      }}
+      renderReasonChips(containerId, capId, reasonsOrder, selectedArr);
+    }});
+    container.appendChild(btn);
+  }}
+}}
+
+async function renderFollowupItem() {{
+  const ans = state.followupQueue[state.followupIdx];
+  if (!ans) {{
+    finishFollowupAndReveal(true);
+    return;
+  }}
+  followupItemClock.pause();
+  state.fuSelectedPref = [];
+  state.fuSelectedRej = [];
+  state.fuPrefOrder = [...shuffle(PREFERRED_REASONS), ...ESCAPE_REASONS];
+  state.fuRejOrder = [...shuffle(REJECTED_REASONS), ...ESCAPE_REASONS];
+
+  const info = getDisplayInfo();
+  const pt = Math.round((ans.ppem / Math.max(1, info.dpr)) * 10) / 10;
+  $('fu-counter').textContent = `Follow-up ${{state.followupIdx + 1}} / ${{state.followupQueue.length}}`;
+  $('fu-meta').textContent = `${{ans.language}} · ${{ans.typeface}} · ${{pt}}pt`;
+  $('fu-progress-fill').style.width = `${{((state.followupIdx + 1) / state.followupQueue.length) * 100}}%`;
+
+  const themeClass = ans.theme === 'dark' ? 'dark' : 'light';
+  $('fu-surface-a').className = 'specimen-surface ' + themeClass;
+  $('fu-surface-b').className = 'specimen-surface ' + themeClass;
+  $('fu-card-a').classList.toggle('selected', ans.pick_side === 'A');
+  $('fu-card-b').classList.toggle('selected', ans.pick_side === 'B');
+  $('fu-tag-a').textContent = ans.pick_side === 'A' ? 'Your choice' : '';
+  $('fu-tag-b').textContent = ans.pick_side === 'B' ? 'Your choice' : '';
+
+  if (ans.pick_side === 'tie') {{
+    $('fu-pref-title').textContent = 'What did you notice about these two samples?';
+    $('fu-rej-section').classList.add('hidden');
+  }} else {{
+    const winLabel = ans.pick_side === 'A' ? 'Sample A' : 'Sample B';
+    const loseLabel = ans.pick_side === 'A' ? 'Sample B' : 'Sample A';
+    $('fu-pref-title').textContent = `What made ${{winLabel}} better?`;
+    $('fu-rej-title').textContent = `What made ${{loseLabel}} worse?`;
+    $('fu-rej-section').classList.remove('hidden');
+  }}
+
+  renderReasonChips('fu-pref-chips', 'fu-pref-cap', state.fuPrefOrder, state.fuSelectedPref);
+  renderReasonChips('fu-rej-chips', 'fu-rej-cap', state.fuRejOrder, state.fuSelectedRej);
+
+  $('fu-custom-text').value = '';
+  $('fu-char-count').textContent = `0 / ${{MAX_CUSTOM_CHARS}}`;
+  $('btn-fu-next').textContent =
+    state.followupIdx + 1 >= state.followupQueue.length ? 'Finish & See Results' : 'Next';
+
+  if (ans._cell) {{
+    sizeSpecimenPair(ans._cell, 'fu-img-a', 'fu-img-b', 'fu-surface-a', 'fu-surface-b', false);
+    await Promise.all([
+      loadAndDecodeImg($('fu-img-a'), ans._cell.imgs[ans.left_arm]),
+      loadAndDecodeImg($('fu-img-b'), ans._cell.imgs[ans.right_arm]),
+    ]);
+  }}
+  await waitTwoFrames();
+  followupItemClock.start();
+  window.scrollTo({{ top: 0, behavior: 'smooth' }});
+}}
+
+function saveCurrentFollowupAndAdvance() {{
+  const ans = state.followupQueue[state.followupIdx];
+  if (!ans) return;
+  followupItemClock.pause();
+  const itemActiveMs = followupItemClock.activeMs();
+  const customText = ($('fu-custom-text').value || '').trim().slice(0, MAX_CUSTOM_CHARS);
+  const rejectedArm =
+    ans.pick_side === 'A' ? ans.right_arm : ans.pick_side === 'B' ? ans.left_arm : 'tie';
+
+  state.followupResults.push({{
+    trial_idx: ans.trial_idx,
+    cell_id: ans.cell_id,
+    language: ans.language,
+    typeface: ans.typeface,
+    scale: ans.scale,
+    ppem: ans.ppem,
+    theme: ans.theme,
+    pair_type: ans.pair_type,
+    preferred_arm: ans.pick_arm,
+    rejected_arm: rejectedArm,
+    preferred_reasons: state.fuSelectedPref.slice(0, MAX_REASONS_PER_Q),
+    rejected_reasons: ans.pick_side === 'tie' ? [] : state.fuSelectedRej.slice(0, MAX_REASONS_PER_Q),
+    custom_text: customText,
+    pref_reason_order: state.fuPrefOrder.map((r) => r.id),
+    rej_reason_order: state.fuRejOrder.map((r) => r.id),
+    active_ms: itemActiveMs,
+  }});
+
+  track('study_followup_item', {{
+    item_num: state.followupIdx + 1,
+    pref_count: state.fuSelectedPref.length,
+    rej_count: state.fuSelectedRej.length,
+    has_custom: Boolean(customText),
+    response_bucket: bucketMs(itemActiveMs),
+  }});
+
+  state.followupIdx++;
+  if (state.followupIdx >= state.followupQueue.length) {{
+    finishFollowupAndReveal(true);
+  }} else {{
+    renderFollowupItem();
+  }}
+}}
+
+function buildSubmissionPayload(completed, phase = 'primary') {{
   return {{
-    schema_version: 'clearstem-public-eval-v1',
+    schema_version: SCHEMA_VERSION,
+    stimuli_version: STIMULI_VERSION,
+    submission_phase: phase,
     session_id: state.sessionId,
     completed: Boolean(completed),
-    planned_trials: state.trials.length,
+    planned_trials: state.plannedTotal,
     client: getDisplayInfo(),
     preferences: {{
       language_filter: state.prefs.language,
@@ -1604,6 +2090,16 @@ function buildSubmissionPayload(completed) {{
       primary_languages: state.profile.primary_languages.slice(),
       role: state.profile.role,
     }},
+    timing: {{
+      total_active_session_ms: sessionClock.activeMs(),
+      trials_active_ms: state.answers.reduce((acc, a) => acc + (a.response_ms || 0), 0),
+      followup_active_ms: followupClock.activeMs(),
+      excluded_hidden_ms: sessionClock.hiddenMs(),
+      undo_count: state.undoCount,
+      changed_decision_count: state.changedDecisionCount,
+      loupe_trial_count: state.answers.filter((a) => a.used_loupe).length,
+      loupe_total_active_ms: state.answers.reduce((acc, a) => acc + (a.loupe_active_ms || 0), 0),
+    }},
     trials: state.answers.map((a) => ({{
       trial_idx: a.trial_idx,
       cell_id: a.cell_id,
@@ -1613,7 +2109,14 @@ function buildSubmissionPayload(completed) {{
       ppem: a.ppem,
       logical_px: a.logical_px,
       inspection_class: a.inspection_class,
+      stimuli_version: a.stimuli_version,
       used_loupe: a.used_loupe,
+      loupe_toggles: a.loupe_toggles,
+      loupe_active_ms: a.loupe_active_ms,
+      was_undone_and_revisited: a.was_undone_and_revisited,
+      decision_changed: a.decision_changed,
+      prior_pick_arm: a.prior_pick_arm,
+      input_method: a.input_method,
       theme: a.theme,
       pair_type: a.pair_type,
       left_arm: a.left_arm,
@@ -1622,7 +2125,9 @@ function buildSubmissionPayload(completed) {{
       pick_arm: a.pick_arm,
       note_tag: a.note_tag,
       response_ms: a.response_ms,
+      hidden_ms: a.hidden_ms,
     }})),
+    qualitative_followups: state.followupResults.slice(),
   }};
 }}
 
@@ -1663,13 +2168,16 @@ async function flushQueuedSubmissions() {{
   }} catch (_) {{}}
 }}
 
-async function submitSessionAutomatically(payload) {{
+async function submitSessionAutomatically(payload, updateStatusUi = true) {{
   const statusEl = $('submit-status');
   const finishTrack = (submissionStatus) => {{
     track('study_complete', {{
+      schema_version: SCHEMA_VERSION,
+      stimuli_version: STIMULI_VERSION,
+      phase: payload.submission_phase,
       completed: Boolean(payload.completed),
       trials_completed: payload.trials.length,
-      planned_trials: payload.planned_trials,
+      followups_completed: payload.qualitative_followups.length,
       display_mode: payload.client.display_mode,
       os_family: payload.client.os_family,
       language_filter: payload.preferences.language_filter,
@@ -1681,9 +2189,11 @@ async function submitSessionAutomatically(payload) {{
   }};
   if (location.protocol === 'file:') {{
     queueLocally(payload);
-    statusEl.className = 'submit-note';
-    statusEl.textContent =
-      `Saved locally (${{payload.trials.length}} responses · ID ${{payload.session_id.slice(0, 8)}}). Use Download JSON below to share.`;
+    if (updateStatusUi) {{
+      statusEl.className = 'submit-note';
+      statusEl.textContent =
+        `Saved locally (${{payload.trials.length}} responses · ID ${{payload.session_id.slice(0, 8)}}). Use Download JSON below to share.`;
+    }}
     finishTrack('file');
     return;
   }}
@@ -1695,47 +2205,102 @@ async function submitSessionAutomatically(payload) {{
     }});
     const data = await res.json().catch(() => ({{}}));
     if (res.ok && data.stored) {{
-      statusEl.className = 'submit-note ok';
-      statusEl.textContent =
-        `Saved anonymously · ${{payload.trials.length}} responses · ID ${{payload.session_id.slice(0, 8)}}`;
+      if (updateStatusUi) {{
+        const fuNote = payload.qualitative_followups.length > 0 ? ` + ${{payload.qualitative_followups.length}} notes` : '';
+        statusEl.className = 'submit-note ok';
+        statusEl.textContent =
+          `Saved anonymously · ${{payload.trials.length}} responses${{fuNote}} · ID ${{payload.session_id.slice(0, 8)}}`;
+      }}
       finishTrack('stored');
     }} else if (res.ok && data.storage === 'kv_unbound') {{
       queueLocally(payload);
-      statusEl.className = 'submit-note warn';
-      statusEl.textContent =
-        `Saved locally in your browser (ID ${{payload.session_id.slice(0, 8)}}). You can also use Download JSON below.`;
+      if (updateStatusUi) {{
+        statusEl.className = 'submit-note warn';
+        statusEl.textContent = `Saved locally in your browser (ID ${{payload.session_id.slice(0, 8)}}).`;
+      }}
       finishTrack('kv_unbound');
     }} else {{
       queueLocally(payload);
-      statusEl.className = 'submit-note warn';
-      statusEl.textContent =
-        `Saved locally (HTTP ${{res.status}}) — will retry automatically.`;
+      if (updateStatusUi) {{
+        statusEl.className = 'submit-note warn';
+        statusEl.textContent = `Saved locally (HTTP ${{res.status}}) — will retry automatically.`;
+      }}
       finishTrack('http_error');
     }}
   }} catch (_) {{
     queueLocally(payload);
-    statusEl.className = 'submit-note warn';
-    statusEl.textContent =
-      `Offline — saved locally and will submit automatically on your next visit.`;
+    if (updateStatusUi) {{
+      statusEl.className = 'submit-note warn';
+      statusEl.textContent = `Offline — saved locally and will submit automatically on your next visit.`;
+    }}
     finishTrack('offline');
   }}
 }}
 
-function finishSession(completed) {{
-  document.body.classList.remove('in-trial');
+function onPrimaryTrialsFinished(completed) {{
+  trialClock.pause();
+  loupeClock.pause();
+  state.completedPrimary = state.completedPrimary || Boolean(completed);
+
   if (state.answers.length === 0) {{
+    sessionClock.pause();
+    document.body.classList.remove('in-focused');
     $('view-trial').classList.add('hidden');
     $('view-intro').classList.remove('hidden');
     return;
   }}
+
+  // Submit primary preference results INDEPENDENTLY before follow-up or reveal
+  const phase = state.followupOffered ? 'extended' : 'primary';
+  const primaryPayload = buildSubmissionPayload(state.completedPrimary, phase);
+  state.lastPayload = primaryPayload;
+  submitSessionAutomatically(primaryPayload, true);
+
+  // Offer optional strictly-blinded qualitative follow-up BEFORE revealing identities
+  // (only on first pass, when >= 3 responses exist and follow-up hasn't been offered yet)
+  if (!state.followupOffered && state.answers.length >= 3) {{
+    const candidates = selectFollowupCandidates(state.answers);
+    if (candidates.length >= 3) {{
+      state.followupOffered = true;
+      state.followupQueue = candidates;
+      state.followupIdx = 0;
+      $('fu-intro-desc').textContent =
+        `Your ${{state.answers.length}} preferences are already saved. Before revealing the results, would you share what stood out on ${{candidates.length}} of your choices? (Optional, ~45 sec.)`;
+      $('btn-fu-start').textContent = `Answer ${{candidates.length}} quick questions`;
+      document.body.classList.remove('in-focused');
+      $('view-trial').classList.add('hidden');
+      $('view-followup-intro').classList.remove('hidden');
+      track('study_followup_offered', {{ count: candidates.length, trials: state.answers.length }});
+      return;
+    }}
+  }}
+
+  showUnblindedResults(false);
+}}
+
+function finishFollowupAndReveal(didAnswer) {{
+  followupItemClock.pause();
+  followupClock.pause();
+  $('view-followup-intro').classList.add('hidden');
+  $('view-followup').classList.add('hidden');
+  document.body.classList.remove('in-focused');
+  showUnblindedResults(didAnswer && state.followupResults.length > 0);
+}}
+
+function showUnblindedResults(resubmitWithFollowup) {{
+  sessionClock.pause();
+  document.body.classList.remove('in-focused');
   $('view-trial').classList.add('hidden');
+  $('view-followup-intro').classList.add('hidden');
+  $('view-followup').classList.add('hidden');
   $('view-results').classList.remove('hidden');
 
-  const payload = buildSubmissionPayload(completed);
-  state.lastPayload = payload;
-  submitSessionAutomatically(payload);
+  if (resubmitWithFollowup) {{
+    const payload = buildSubmissionPayload(state.completedPrimary, 'followup');
+    state.lastPayload = payload;
+    submitSessionAutomatically(payload, true);
+  }}
 
-  // Compute unblinded summary
   const wins = {{ stock: 0, auto: 0, v2: 0, tie: 0 }};
   const h2h = {{
     stock_vs_auto: {{ label: 'Unified Auto vs Stock', a: 'auto', b: 'stock', wa: 0, wb: 0, tie: 0 }},
@@ -1786,26 +2351,45 @@ function finishSession(completed) {{
   $('trials-tbody').innerHTML = state.answers
     .map(
       (a, idx) =>
-        `<tr><td>${{idx + 1}}</td><td>${{a.cell_label}}</td><td>${{ARM_LABELS[a.left_arm]}}</td><td>${{ARM_LABELS[a.right_arm]}}</td><td><strong>${{ARM_LABELS[a.pick_arm]}}</strong> (${{a.pick_side}})</td><td>${{NOTE_LABELS[a.note_tag] || '—'}}</td></tr>`
+        `<tr><td>${{idx + 1}}</td><td>${{a.cell_label}}</td><td>${{ARM_LABELS[a.left_arm]}}</td><td>${{ARM_LABELS[a.right_arm]}}</td><td><strong>${{ARM_LABELS[a.pick_arm]}}</strong> (${{a.pick_side}})</td><td>${{a.response_ms}}</td></tr>`
     )
     .join('');
 
-  const remainingPairs = buildBalancedTrials(12, true);
-  $('btn-more-trials').classList.toggle('hidden', remainingPairs.length === 0);
+  const remainingPairs = buildBalancedTrials(CONTINUE_TRIALS, true);
+  const moreBtn = $('btn-more-trials');
+  moreBtn.classList.toggle('hidden', remainingPairs.length === 0);
+  if (remainingPairs.length > 0) {{
+    moreBtn.textContent = `Continue (+${{remainingPairs.length}} More)`;
+  }}
 }}
 
 function startSession(continueMore = false) {{
-  const trials = buildBalancedTrials(continueMore ? 12 : 15, continueMore);
+  const trials = buildBalancedTrials(continueMore ? CONTINUE_TRIALS : DEFAULT_TRIALS, continueMore);
   if (trials.length === 0) return;
   if (!continueMore) {{
     state.sessionId = makeSessionId();
+    state.completedPrimary = false;
+    state.plannedTotal = trials.length;
     state.answers = [];
     state.seenPairKeys.clear();
+    state.undonePicksByPkey.clear();
+    state.undoCount = 0;
+    state.changedDecisionCount = 0;
+    state.followupOffered = false;
+    state.followupQueue = [];
+    state.followupResults = [];
+    sessionClock.start();
+    followupClock.start();
+    followupClock.pause();
+  }} else {{
+    state.plannedTotal += trials.length;
+    sessionClock.resume();
   }}
   state.trials = trials;
   state.idx = 0;
   const info = getDisplayInfo();
   track(continueMore ? 'study_continue_more' : 'study_start', {{
+    stimuli_version: STIMULI_VERSION,
     planned_trials: trials.length,
     language: state.prefs.language,
     scale: state.prefs.scale,
@@ -1814,29 +2398,31 @@ function startSession(continueMore = false) {{
     os_family: info.os_family,
     dpr: info.dpr,
   }});
-  document.body.classList.add('in-trial');
+  document.body.classList.add('in-focused');
   $('view-intro').classList.add('hidden');
   $('view-results').classList.add('hidden');
+  $('view-followup-intro').classList.add('hidden');
+  $('view-followup').classList.add('hidden');
   $('view-trial').classList.remove('hidden');
-  renderTrial();
+  renderTrial(true);
 }}
 
 function formatMarkdownSummary() {{
   if (!state.lastPayload) return '';
   const p = state.lastPayload;
   const lines = [
-    `### Typography Rendering Study — Anonymized Session`,
+    `### Typography Study — Anonymized Session (${{p.schema_version}}, stimuli=${{p.stimuli_version}})`,
     `- Session ID: \\`${{p.session_id}}\\``,
     `- Display: ${{p.client.os_family}} / ${{p.client.browser_family}} / ${{p.client.dpr}}x DPR (${{p.client.display_mode}})`,
     `- Filters: lang=${{p.preferences.language_filter}}, scale=${{p.preferences.scale_filter}}, theme=${{p.preferences.theme_filter}}`,
-    `- Trials: ${{p.trials.length}} (completed=${{p.completed}})`,
+    `- Trials: ${{p.trials.length}} (completed=${{p.completed}}), active=${{Math.round((p.timing?.total_active_session_ms || 0) / 1000)}}s, follow-ups=${{(p.qualitative_followups || []).length}}`,
     '',
-    '| # | Specimen | Left | Right | Choice | Note |',
-    '|---|---|---|---|---|---|',
+    '| # | Specimen | Sample A | Sample B | Choice | Active ms |',
+    '|---|---|---|---|---|---:|',
   ];
   state.answers.forEach((a, i) => {{
     lines.push(
-      `| ${{i + 1}} | ${{a.cell_label}} | ${{ARM_LABELS[a.left_arm]}} | ${{ARM_LABELS[a.right_arm]}} | ${{ARM_LABELS[a.pick_arm]}} | ${{NOTE_LABELS[a.note_tag] || '—'}} |`
+      `| ${{i + 1}} | ${{a.cell_label}} | ${{ARM_LABELS[a.left_arm]}} | ${{ARM_LABELS[a.right_arm]}} | ${{ARM_LABELS[a.pick_arm]}} | ${{a.response_ms}} |`
     );
   }});
   return lines.join('\\n');
@@ -1878,28 +2464,6 @@ $('profile-role').querySelectorAll('.chip').forEach((btn) => {{
   }});
 }});
 
-$('btn-note-toggle').addEventListener('click', () => {{
-  $('note-strip').classList.toggle('hidden');
-}});
-
-document.querySelectorAll('.note-chip').forEach((btn) => {{
-  btn.addEventListener('click', () => {{
-    const n = btn.dataset.note;
-    if (state.selectedNote === n) {{
-      state.selectedNote = '';
-      btn.classList.remove('active');
-      $('btn-note-toggle').textContent = '+ Why? (optional)';
-      $('btn-note-toggle').classList.remove('has-note');
-    }} else {{
-      state.selectedNote = n;
-      document.querySelectorAll('.note-chip').forEach((b) => b.classList.toggle('active', b === btn));
-      $('btn-note-toggle').textContent = 'Note: ' + btn.textContent;
-      $('btn-note-toggle').classList.add('has-note');
-      $('note-strip').classList.add('hidden');
-    }}
-  }});
-}});
-
 $('btn-start').addEventListener('click', () => startSession(false));
 $('btn-more-trials').addEventListener('click', () => startSession(true));
 $('btn-restart').addEventListener('click', () => {{
@@ -1911,11 +2475,17 @@ $('btn-restart').addEventListener('click', () => {{
 $('btn-back').addEventListener('click', () => goBackOneTrial());
 $('btn-finish-early').addEventListener('click', () => {{
   track('study_finish_early', {{ answered: state.answers.length, planned: state.trials.length }});
-  finishSession(false);
+  onPrimaryTrialsFinished(false);
 }});
 $('btn-zoom-toggle').addEventListener('click', () => {{
   state.loupe2x = !state.loupe2x;
-  if (state.loupe2x) state.loupeUsedThisTrial = true;
+  state.loupeTogglesThisTrial++;
+  if (state.loupe2x) {{
+    state.loupeUsedThisTrial = true;
+    loupeClock.resume();
+  }} else {{
+    loupeClock.pause();
+  }}
   applyCurrentSpecimenSizing();
   const cur = state.trials[state.idx];
   track('study_loupe_toggle', {{
@@ -1952,6 +2522,29 @@ $('pick-a').addEventListener('click', () => recordPick('A', 'button'));
 $('pick-b').addEventListener('click', () => recordPick('B', 'button'));
 $('pick-tie').addEventListener('click', () => recordPick('tie', 'button'));
 
+// Qualitative follow-up controls
+$('btn-fu-start').addEventListener('click', () => {{
+  $('view-followup-intro').classList.add('hidden');
+  $('view-followup').classList.remove('hidden');
+  document.body.classList.add('in-focused');
+  followupClock.resume();
+  track('study_followup_start', {{ count: state.followupQueue.length }});
+  renderFollowupItem();
+}});
+$('btn-fu-skip').addEventListener('click', () => {{
+  track('study_followup_skip', {{ stage: 'intro' }});
+  finishFollowupAndReveal(false);
+}});
+$('btn-fu-skip-rest').addEventListener('click', () => {{
+  track('study_followup_skip', {{ stage: 'mid', answered: state.followupResults.length }});
+  finishFollowupAndReveal(state.followupResults.length > 0);
+}});
+$('btn-fu-next').addEventListener('click', () => saveCurrentFollowupAndAdvance());
+$('fu-custom-text').addEventListener('input', () => {{
+  const len = ($('fu-custom-text').value || '').length;
+  $('fu-char-count').textContent = `${{len}} / ${{MAX_CUSTOM_CHARS}}`;
+}});
+
 document.addEventListener('keydown', (e) => {{
   if ($('view-trial').classList.contains('hidden')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1985,7 +2578,6 @@ $('btn-copy-md').addEventListener('click', async () => {{
   }}
 }});
 
-// Shell Light / Dark toggle (syncs with OS preference initially)
 function setTheme(theme) {{
   document.documentElement.dataset.theme = theme;
 }}
@@ -1996,12 +2588,10 @@ $('btn-theme').addEventListener('click', () => {{
   setTheme(next);
   track('study_theme_toggle', {{ theme: next }});
 }});
-// Keep customize drawer open on spacious desktop, collapsed by default on mobile for calm 1-tap start
 if (window.innerWidth >= 720) {{
   $('customize-drawer').setAttribute('open', '');
 }}
 
-// Live DPR change detection (e.g., dragging window between 1x and 2x monitors)
 function watchDpr() {{
   updateDisplayBanner();
   if (!window.matchMedia) return;
@@ -2015,6 +2605,8 @@ watchDpr();
 (() => {{
   const info = getDisplayInfo();
   track('study_view', {{
+    schema_version: SCHEMA_VERSION,
+    stimuli_version: STIMULI_VERSION,
     display_mode: info.display_mode,
     os_family: info.os_family,
     browser_family: info.browser_family,
@@ -2031,6 +2623,7 @@ flushQueuedSubmissions();
 
     OUT_MAIN.write_text(html, encoding="utf-8")
     OUT_DEMO.write_text(html, encoding="utf-8")
+    print(f"Synced {copied} PNGs -> {STIM_DEMO_DIR}")
     print(f"Wrote {OUT_MAIN} ({OUT_MAIN.stat().st_size / 1024:.1f} KiB)")
     print(f"Wrote {OUT_DEMO} ({OUT_DEMO.stat().st_size / 1024:.1f} KiB)")
 

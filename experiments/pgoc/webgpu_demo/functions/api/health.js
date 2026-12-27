@@ -7,7 +7,9 @@ export async function onRequestGet({ env }) {
     JSON.stringify({
       ok: true,
       service: 'clearstem-public-eval',
-      schema_version: 'clearstem-public-eval-v1',
+      schema_version: 'clearstem-public-eval-v2',
+      supported_schemas: ['clearstem-public-eval-v1', 'clearstem-public-eval-v2'],
+      stimuli_version: 'v2',
       kv_bound: kvBound,
     }),
     {
