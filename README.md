@@ -58,6 +58,7 @@ All three library patches are **strictly opt-in**: when no Clearstem environment
 - **Standalone upstream RFC patch**: A branding-free, env-var-free patch targeting only `src/truetype/` is maintained at [`patches/upstream/freetype-truetype-stem-darkening-rfc.patch`](patches/upstream/freetype-truetype-stem-darkening-rfc.patch) (402 lines).
 - **Correct post-embolden glyph ink metrics**: Applies outline emboldening *before* `compute_glyph_metrics()` so `metrics.width`, `metrics.height`, `horiBearingX`, `horiBearingY`, and vertical bearings match the emboldened outline CBox (zero glyph clipping) while preserving `horiAdvance` and `linearHoriAdvance` (zero layout/reflow drift).
 - **Font-weight & outline-complexity heuristics**: Estimates relative weight from variable-font `wght` axes and `OS/2 usWeightClass` (darker on Light/Thin/Regular, tapering to `0` on Heavy/Bold weights and large `ppem`), and attenuates darkening on dense multi-contour outlines (complex CJK/Indic glyphs) to reduce counter fill-in.
+- **Darkens for the on-screen size**: Includes the scale set with `FT_Set_Transform` in the size used for the darkening curve, for TrueType and CFF. Qt passes display scaling that way, so its text would otherwise get the stronger darkening of the unscaled size.
 - **No global gamma by default**: `CLEARSTEM_FT_GAMMA` defaults to `1.0` (disabled) so Skia/Chromium/terminals never suffer double-gamma.
 
 ### 2. Cairo (`patches/cairo/0001-clearstem-polarity-linear-glyph-gamma.patch`)

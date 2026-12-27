@@ -1,3 +1,109 @@
+diff --git i/include/freetype/internal/ftobjs.h w/include/freetype/internal/ftobjs.h
+index f97262f..3bb82ed 100644
+--- i/include/freetype/internal/ftobjs.h
++++ w/include/freetype/internal/ftobjs.h
+@@ -391,6 +391,15 @@ FT_BEGIN_HEADER
+   } FT_Face_InternalRec;
+ 
+ 
++  /* How much the transform of `FT_Set_Transform' enlarges glyphs along and  */
++  /* across the baseline.  Qt passes display scaling that way and sets the   */
++  /* unscaled size, so stem darkening has to use the product of both.        */
++  FT_BASE( void )
++  FT_Face_Transform_Scale( FT_Face    face,
++                           FT_Fixed*  ascale_x,
++                           FT_Fixed*  ascale_y );
++
++
+   /**************************************************************************
+    *
+    * @struct:
+diff --git i/src/base/ftobjs.c w/src/base/ftobjs.c
+index acefdf4..4f6aed7 100644
+--- i/src/base/ftobjs.c
++++ w/src/base/ftobjs.c
+@@ -18,6 +18,7 @@
+ 
+ #include <freetype/ftlist.h>
+ #include <freetype/ftoutln.h>
++#include <freetype/fttrigon.h>
+ #include <freetype/ftfntfmt.h>
+ #include <freetype/otsvg.h>
+ 
+@@ -826,6 +827,40 @@
+   }
+ 
+ 
++  FT_BASE_DEF( void )
++  FT_Face_Transform_Scale( FT_Face    face,
++                           FT_Fixed*  ascale_x,
++                           FT_Fixed*  ascale_y )
++  {
++    FT_Matrix*  m = &face->internal->transform_matrix;
++
++
++    *ascale_x = 0x10000L;
++    *ascale_y = 0x10000L;
++
++    if ( face->internal->transform_flags & 1 )
++    {
++      FT_Vector  baseline;
++      FT_Fixed   x, y;
++
++
++      baseline.x = m->xx;
++      baseline.y = m->yx;
++
++      /* the determinant, so that slanting does not count */
++      x = FT_Vector_Length( &baseline );
++      y = x ? FT_ABS( FT_MulDiv( m->xx, m->yy, x ) -
++                      FT_MulDiv( m->xy, m->yx, x ) ) : 0;
++
++      if ( x && y )
++      {
++        *ascale_x = x;
++        *ascale_y = y;
++      }
++    }
++  }
++
++
+   /* documentation is in freetype.h */
+ 
+   FT_EXPORT_DEF( void )
+diff --git i/src/psaux/psft.c w/src/psaux/psft.c
+index fd0abe1..76fbabf 100644
+--- i/src/psaux/psft.c
++++ w/src/psaux/psft.c
+@@ -497,10 +497,13 @@
+ #endif
+ 
+ 
+-  /* get `y_ppem' from `CFF_Size' */
++  /* get `y_ppem' from `CFF_Size', as enlarged by the face's transform */
+   FT_LOCAL_DEF( CF2_Fixed )
+   cf2_getPpemY( PS_Decoder*  decoder )
+   {
++    FT_Fixed  scale_x, scale_y;
++
++
+     FT_ASSERT( decoder                     &&
+                decoder->builder.face       &&
+                decoder->builder.face->size );
+@@ -514,8 +517,12 @@
+      * darkening, which is disabled for getting the unscaled outline.
+      *
+      */
++    FT_Face_Transform_Scale( decoder->builder.face, &scale_x, &scale_y );
++
+     return cf2_intToFixed(
+-             decoder->builder.face->size->metrics.y_ppem );
++             FT_MIN( FT_MulFix( decoder->builder.face->size->metrics.y_ppem,
++                                scale_y ),
++                     10000 ) );
+   }
+ 
+ 
 diff --git i/src/smooth/ftsmooth.c w/src/smooth/ftsmooth.c
 index f5a3de6..d411378 100644
 --- i/src/smooth/ftsmooth.c
@@ -391,10 +497,10 @@ index b9530b5..0a23ec3 100644
      FT_TRACE2(( "tt_property_get: missing property `%s'\n",
                  property_name ));
 diff --git i/src/truetype/ttgload.c w/src/truetype/ttgload.c
-index f665361..2c934bb 100644
+index f665361..1530348 100644
 --- i/src/truetype/ttgload.c
 +++ w/src/truetype/ttgload.c
-@@ -2402,6 +2402,313 @@
+@@ -2402,6 +2402,323 @@
     * @Return:
     *   FreeType error code.  0 means success.
     */
@@ -559,7 +665,8 @@ index f665361..2c934bb 100644
 +  static FT_Pos
 +  tt_compute_darkening_26_6( TT_Driver  driver,
 +                             TT_Face    face,
-+                             FT_UShort  ppem,
++                             FT_UShort  size_ppem,
++                             FT_Fixed   transform_scale,
 +                             FT_Int     n_contours,
 +                             FT_Int     scale_100 )
 +  {
@@ -568,6 +675,7 @@ index f665361..2c934bb 100644
 +    FT_Long  scaled_stem;
 +    FT_Long  y_mpx;
 +    FT_Pos   amount;
++    FT_Long  ppem = FT_MulFix( size_ppem, transform_scale );
 +
 +
 +    if ( ppem < 4 || scale_100 <= 0 )
@@ -626,7 +734,8 @@ index f665361..2c934bb 100644
 +    if ( amount > 64 )
 +      amount = 64;
 +
-+    return amount;
++    /* the transform enlarges it again */
++    return FT_DivFix( amount, transform_scale );
 +  }
 +
 +
@@ -642,6 +751,8 @@ index f665361..2c934bb 100644
 +    FT_Int        scale_100;
 +    FT_Bool       enabled;
 +    FT_Pos        sx, sy;
++    FT_Fixed      scale_x = 0x10000L;
++    FT_Fixed      scale_y = 0x10000L;
 +    FT_Error      emb_err;
 +
 +
@@ -683,14 +794,19 @@ index f665361..2c934bb 100644
 +    if ( FT_Outline_Get_Orientation( &glyph->outline ) == FT_ORIENTATION_NONE )
 +      return;
 +
++    if ( !( load_flags & FT_LOAD_IGNORE_TRANSFORM ) )
++      FT_Face_Transform_Scale( &face->root, &scale_x, &scale_y );
++
 +    sx = tt_compute_darkening_26_6( driver,
 +                                    face,
 +                                    size->metrics->x_ppem,
++                                    scale_x,
 +                                    glyph->outline.n_contours,
 +                                    scale_100 );
 +    sy = tt_compute_darkening_26_6( driver,
 +                                    face,
 +                                    size->metrics->y_ppem,
++                                    scale_y,
 +                                    glyph->outline.n_contours,
 +                                    scale_100 );
 +    sy = ( sy * 2 + 1 ) / 3;
@@ -708,7 +824,7 @@ index f665361..2c934bb 100644
    FT_LOCAL_DEF( FT_Error )
    TT_Load_Glyph( TT_Size       size,
                   TT_GlyphSlot  glyph,
-@@ -2719,6 +3026,7 @@
+@@ -2719,6 +3036,7 @@
  
  #endif /* TT_USE_BYTECODE_INTERPRETER */
  
@@ -725,25 +841,26 @@ index 8c76e23..6cd05b1 100644
    tt_driver_init( FT_Module  ttdriver )     /* TT_Driver */
    {
 +    TT_Driver  driver = (TT_Driver)ttdriver;
-+
  
- #ifdef TT_USE_BYTECODE_INTERPRETER
+-#ifdef TT_USE_BYTECODE_INTERPRETER
  
 -    TT_Driver  driver = (TT_Driver)ttdriver;
--
++#ifdef TT_USE_BYTECODE_INTERPRETER
+ 
      driver->interpreter_version = TT_INTERPRETER_VERSION_35;
  #ifdef TT_SUPPORT_SUBPIXEL_HINTING_MINIMAL
      driver->interpreter_version = TT_INTERPRETER_VERSION_40;
  #endif
  
 -#else /* !TT_USE_BYTECODE_INTERPRETER */
+-
+-    FT_UNUSED( ttdriver );
 +#endif /* TT_USE_BYTECODE_INTERPRETER */
  
--    FT_UNUSED( ttdriver );
+-#endif /* !TT_USE_BYTECODE_INTERPRETER */
 +    driver->no_stem_darkening     = TRUE;
 +    driver->no_stem_darkening_set = FALSE;
- 
--#endif /* !TT_USE_BYTECODE_INTERPRETER */
++
 +    driver->darken_params[0] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X1;
 +    driver->darken_params[1] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_Y1;
 +    driver->darken_params[2] = CFF_CONFIG_OPTION_DARKENING_PARAMETER_X2;
