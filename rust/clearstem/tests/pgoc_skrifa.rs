@@ -629,3 +629,69 @@ fn fontations_bridge_browser_integration() {
     assert!(big_out.pgoc.bypassed);
     assert_eq!(big_out.coverage_auth, 0);
 }
+
+#[test]
+fn pgoc_auto_need_local_necessity_and_selective_hairline_protection() {
+    use clearstem::pgoc::{
+        PGOC_AUTONEED_WN_PX, auto_need_compositing_scale, auto_need_local_necessity,
+        compensate_contours, polish_grayscale_bitmap,
+    };
+
+    // 1. Continuous monotonic local necessity curve (no step cutoff)
+    let n_08 = auto_need_local_necessity(0.8, PGOC_AUTONEED_WN_PX);
+    let n_12 = auto_need_local_necessity(1.2, PGOC_AUTONEED_WN_PX);
+    let n_16 = auto_need_local_necessity(1.6, PGOC_AUTONEED_WN_PX);
+    let n_22 = auto_need_local_necessity(2.2, PGOC_AUTONEED_WN_PX);
+    let n_35 = auto_need_local_necessity(3.5, PGOC_AUTONEED_WN_PX);
+    assert!(n_08 > n_12 && n_12 > n_16 && n_16 > n_22 && n_22 > n_35);
+    assert!(n_08 > 0.90, "sub-1px delicate strokes retain high necessity: {n_08}");
+    assert!((n_16 - 0.50).abs() < 1e-6, "necessity at pivot w_n must be 0.50");
+    assert!(n_35 < 0.05, "thick well-resolved stems fade naturally near zero: {n_35}");
+
+    // 2. Compositing-behavior scale distinguishes WoB thinning vs BoW darkening vs linear blend
+    let c_wob = auto_need_compositing_scale(237.0 / 255.0, 20.0 / 255.0, false);
+    let c_bow = auto_need_compositing_scale(17.0 / 255.0, 1.0, false);
+    let c_lin = auto_need_compositing_scale(17.0 / 255.0, 1.0, true);
+    assert!(c_wob > 0.95 && c_bow < 0.35 && c_lin < c_wob);
+
+    // 3. Stage 1 selective local width response: thin 1.0px stem expands strongly, thick 4.0px stem barely moves
+    let mut sc = PgocScratch::new();
+    let need = PgocParams::auto_need();
+    let thin_stem = vec![make_rect_cw(0.0, 0.0, 1.0, 12.0)];
+    let thick_stem = vec![make_rect_cw(0.0, 0.0, 4.0, 12.0)];
+    let (_, res_thin) = compensate_contours(&thin_stem, &need, &mut sc).expect("thin");
+    let (_, res_thick) = compensate_contours(&thick_stem, &need, &mut sc).expect("thick");
+    assert!(
+        res_thin.dx_px > 0.10 && res_thick.dx_px < 0.02,
+        "AutoNeed must strongly protect 1.0px stem ({:.4}) while leaving 4.0px stem near-untouched ({:.4})",
+        res_thin.dx_px,
+        res_thick.dx_px
+    );
+
+    // 4. Stage 2 pixel-space local cross-section width gate:
+    //    Build a 12x5 bitmap containing a 1.0px thin stroke at x=2..3 and a 4.0px thick stem at x=6..10.
+    let w = 12usize;
+    let h = 5usize;
+    let mut bm = vec![0u8; w * h];
+    for y in 0..h {
+        // 1.0 px stroke split across x=2 (64) and x=3 (191)
+        bm[y * w + 2] = 64;
+        bm[y * w + 3] = 191;
+        // 4.0 px thick stem with outer AA edge at x=6 (64) and solid core at x=7..9 (255), x=10 (191)
+        bm[y * w + 6] = 64;
+        bm[y * w + 7] = 255;
+        bm[y * w + 8] = 255;
+        bm[y * w + 9] = 255;
+        bm[y * w + 10] = 191;
+    }
+    let orig = bm.clone();
+    polish_grayscale_bitmap(&mut bm, w, h, w, &need, 255, &mut sc);
+    let thin_boost = i32::from(bm[2 * w + 2]) - i32::from(orig[2 * w + 2]);
+    let thick_boost = i32::from(bm[2 * w + 6]) - i32::from(orig[2 * w + 6]);
+    assert_eq!(bm[2 * w + 1], 0, "0-px support preservation violated");
+    assert_eq!(bm[2 * w + 5], 0, "0-px support preservation violated");
+    assert!(
+        thin_boost >= 10 && thick_boost <= 1,
+        "Stage 2 AutoNeed must boost 1.0px edge (+{thin_boost}) while leaving 4.0px edge near-zero (+{thick_boost})"
+    );
+}

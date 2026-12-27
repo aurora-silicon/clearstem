@@ -35,3 +35,7 @@ required-features = ["parley", "skrifa", "swash"]
 [[example]]
 name = "retina_eval"
 required-features = ["skrifa"]
+
+[[example]]
+name = "need_eval"
+required-features = ["skrifa"]

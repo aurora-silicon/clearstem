@@ -47,6 +47,12 @@ pub const PGOC_AUTO_RHO_THIN: f64 = 0.11;
 pub const PGOC_AUTO_BETA_CLEAR: f64 = 0.13;
 /// Canonical unified automatic PGOC-gated concave coverage polish weight (`auto` mode; matches FreeType `27525` in 16.16).
 pub const PGOC_AUTO_COVERAGE_BETA: f64 = 0.42;
+/// Experimental need-aware automatic smoothing Nyquist necessity pivot (`auto_need` mode).
+///
+/// Governs the continuous C-infinity local necessity curve `N(w) = 1 / (1 + (w / w_n)^4)`
+/// across both Stage 1 (per-vertex local stroke thickness) and Stage 2 (phase-invariant
+/// local cross-section width in pixel space). No hard ppem or Retina cutoffs.
+pub const PGOC_AUTONEED_WN_PX: f64 = 1.60;
 
 /// Optical compensation algorithm selection.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -58,10 +64,17 @@ pub enum PgocMode {
     Pgoc,
     /// Simpler comparison model: isotropic hydraulic width `2|A|/P` + clearance cap.
     Hydraulic,
-    /// Unified automatic Font Smoothing: PGOC v2 geometry authority (open-aperture clearance,
+    /// Frozen unified automatic Font Smoothing: PGOC v2 geometry authority (open-aperture clearance,
     /// per-contour detached-dot attenuation, large-size taper) + PGOC-gated strictly
     /// support-preserving local coverage polish.
     Auto,
+    /// Experimental need-aware automatic Font Smoothing: replaces uniform glyph-wide
+    /// expansion and global thickness authority with a continuous local necessity function
+    /// `N(w_local) = 1 / (1 + (w_local / w_n)^4)` driven by per-vertex local stroke width
+    /// and local clearance in Stage 1, plus phase-invariant 4-orientation local cross-section
+    /// width gating in Stage 2. Naturally fades to near-zero on well-resolved thick stems
+    /// while preserving delicate hairlines and thin weights at any scale (1x, 2x, 3x).
+    AutoNeed,
 }
 
 /// Validation or outline error returned by PGOC entry points.
@@ -127,15 +140,22 @@ impl PgocParams {
             0.0
         };
         let is_auto = mode == PgocMode::Auto;
+        let is_need = mode == PgocMode::AutoNeed;
         Self {
             mode,
             strength: s,
-            w0_px: if is_auto { PGOC_AUTO_W0_PX } else { 1.80 },
-            delta_max_px: if is_auto { PGOC_AUTO_DELTA_MAX_PX } else { 0.16 },
-            w_min_px: if is_auto { PGOC_AUTO_W_MIN_PX } else { 0.55 },
-            rho_thin: if is_auto { PGOC_AUTO_RHO_THIN } else { 0.14 },
-            beta_clear: if is_auto { PGOC_AUTO_BETA_CLEAR } else { 0.16 },
-            coverage_beta: if is_auto { PGOC_AUTO_COVERAGE_BETA } else { 0.0 },
+            w0_px: if is_need {
+                PGOC_AUTONEED_WN_PX
+            } else if is_auto {
+                PGOC_AUTO_W0_PX
+            } else {
+                1.80
+            },
+            delta_max_px: if is_auto || is_need { PGOC_AUTO_DELTA_MAX_PX } else { 0.16 },
+            w_min_px: if is_auto || is_need { PGOC_AUTO_W_MIN_PX } else { 0.55 },
+            rho_thin: if is_auto || is_need { PGOC_AUTO_RHO_THIN } else { 0.14 },
+            beta_clear: if is_auto || is_need { PGOC_AUTO_BETA_CLEAR } else { 0.16 },
+            coverage_beta: if is_auto || is_need { PGOC_AUTO_COVERAGE_BETA } else { 0.0 },
             ppem: 0.0,
             force_bypass: false,
             pixel_grid_bypass: false,
@@ -152,6 +172,18 @@ impl PgocParams {
     #[must_use]
     pub fn auto_scaled(scale: f64) -> Self {
         Self::new(PgocMode::Auto, scale)
+    }
+
+    /// Experimental need-aware automatic Font Smoothing (`PgocMode::AutoNeed`).
+    #[must_use]
+    pub fn auto_need() -> Self {
+        Self::auto_need_scaled(1.0)
+    }
+
+    /// Experimental need-aware automatic smoothing with an optional strength multiplier in `0.0..=2.0`.
+    #[must_use]
+    pub fn auto_need_scaled(scale: f64) -> Self {
+        Self::new(PgocMode::AutoNeed, scale)
     }
 
     /// Attach rasterization ppem to enable smooth `32..56 ppem` display taper and `>= 56 ppem` early exit.
@@ -255,8 +287,11 @@ pub struct PgocScratch {
     out_cmds: Vec<ContourCmd>,
     // Reusable embolden scratch
     emb_pts: Vec<(f32, f32)>,
+    emb_on_curve: Vec<bool>,
     emb_pt_ranges: Vec<(usize, usize)>,
     emb_shifted: Vec<(f32, f32)>,
+    emb_deltas: Vec<f32>,
+    emb_deltas_tmp: Vec<f32>,
     // Reusable geometry analysis workspace
     pts: Vec<(f64, f64)>,
     c_ranges: Vec<(usize, usize)>,
@@ -270,6 +305,7 @@ pub struct PgocScratch {
     hw_samples: Vec<f64>,
     polish_row_prev: Vec<u8>,
     polish_row_cur: Vec<u8>,
+    polish_snapshot: Vec<u8>,
     overflow_pts: bool,
     overflow_contours: bool,
     overflow_segs: bool,
@@ -290,8 +326,11 @@ impl PgocScratch {
             in_contours: Vec::with_capacity(32),
             out_cmds: Vec::with_capacity(256),
             emb_pts: Vec::with_capacity(512),
+            emb_on_curve: Vec::with_capacity(512),
             emb_pt_ranges: Vec::with_capacity(32),
             emb_shifted: Vec::with_capacity(256),
+            emb_deltas: Vec::with_capacity(256),
+            emb_deltas_tmp: Vec::with_capacity(256),
             pts: Vec::with_capacity(512),
             c_ranges: Vec::with_capacity(32),
             vsegs: Vec::with_capacity(64),
@@ -304,6 +343,7 @@ impl PgocScratch {
             hw_samples: Vec::with_capacity(64),
             polish_row_prev: Vec::with_capacity(256),
             polish_row_cur: Vec::with_capacity(256),
+            polish_snapshot: Vec::with_capacity(2048),
             overflow_pts: false,
             overflow_contours: false,
             overflow_segs: false,
@@ -965,6 +1005,442 @@ fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32, per_contour
     }
 }
 
+/// Continuous C-infinity local stroke enhancement-necessity function `N(w) = 1 / (1 + (w / w_n)^4)`.
+///
+/// Naturally approaches `1.0` for subpixel and ~1 px delicate strokes (where Nyquist sampling
+/// contrast loss and sRGB edge gamma thinning are severe) and smoothly vanishes toward `0.0`
+/// for well-resolved multi-pixel strokes without any hardcoded Retina mode or step cutoff.
+#[inline]
+#[must_use]
+pub fn auto_need_local_necessity(w_px: f64, w_n_px: f64) -> f64 {
+    if !w_px.is_finite() || w_px <= 0.0 || !w_n_px.is_finite() || w_n_px <= 1e-4 {
+        return 0.0;
+    }
+    let r = w_px / w_n_px;
+    let r2 = r * r;
+    1.0 / (1.0 + r2 * r2)
+}
+
+/// Continuous compositing-behavior scale factor derived from exact physical mid-edge CIE L*
+/// shortfall between sRGB alpha blending and physical linear-light compositing.
+///
+/// - Under linear-light compositing (`linear_blend == true`), sRGB edge gamma error is zero,
+///   so only geometric Nyquist stabilization is needed (returns a gentle geometric-only factor).
+/// - Under sRGB compositing, white-on-dark (`WoB`) suffers positive luminance shortfall
+///   (boosts toward `1.0`), whereas dark-on-light (`BoW`) is already over-darkened by sRGB
+///   gamma (smoothly reduces compositing boost while preserving geometric thin-stroke protection).
+#[must_use]
+pub fn auto_need_compositing_scale(fg_srgb: f64, bg_srgb: f64, linear_blend: bool) -> f64 {
+    if linear_blend {
+        return 0.35;
+    }
+    let s2l = |v: f64| {
+        let c = v.clamp(0.0, 1.0);
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    let lstar = |y: f64| {
+        let yc = y.max(0.0);
+        let f = if yc > 0.008856 {
+            yc.cbrt()
+        } else {
+            7.787 * yc + 16.0 / 116.0
+        };
+        ((116.0 * f - 16.0) / 100.0).clamp(0.0, 1.0)
+    };
+    let y_fg = s2l(fg_srgb);
+    let y_bg = s2l(bg_srgb);
+    let l_fg = lstar(y_fg);
+    let l_bg = lstar(y_bg);
+    let span = (l_fg - l_bg).abs();
+    if span < 1e-4 {
+        return 0.5;
+    }
+    let y_srgb_mid = s2l(0.5 * (fg_srgb + bg_srgb));
+    let y_lin_mid = 0.5 * (y_fg + y_bg);
+    let k_srgb = (lstar(y_srgb_mid) - l_bg).abs() / span;
+    let k_lin = (lstar(y_lin_mid) - l_bg).abs() / span;
+    // Signed shortfall: positive when sRGB thins the stroke (WoB), negative when sRGB darkens (BoW).
+    let shortfall = (k_lin - k_srgb).clamp(-0.30, 0.30);
+    // Smooth logistic mapping in [0.22, 1.15]: BoW (~-0.22) -> ~0.28, Neutral (0) -> ~0.68, WoB (+0.22) -> ~1.10.
+    let t = (shortfall / 0.22).clamp(-1.5, 1.5);
+    let sig = 1.0 / (1.0 + (-2.4 * t).exp());
+    0.22 + 0.93 * sig
+}
+
+/// Cast a 3-ray fan (`0`, `+12 deg`, `-12 deg`) from `(ox, oy)` along `(rx, ry)` against the
+/// flattened outline in `sc.pts` / `sc.c_ranges`.
+/// If `inward == true`, matches opposing stroke edges (`dot(ray, edge_out_normal) > 0.20`).
+/// If `inward == false`, matches opposite counter/aperture walls (`dot(ray, edge_out_normal) < -0.20`).
+#[allow(clippy::too_many_arguments)]
+fn cast_local_ray_fan(
+    pts: &[(f64, f64)],
+    c_ranges: &[(usize, usize)],
+    main_sign: f64,
+    ox: f64,
+    oy: f64,
+    rx: f64,
+    ry: f64,
+    inward: bool,
+    max_t: f64,
+) -> Option<f64> {
+    // cos(12 deg) = 0.9781476, sin(12 deg) = 0.2079117
+    const C12: f64 = 0.9781476;
+    const S12: f64 = 0.2079117;
+    let dirs = [
+        (rx, ry),
+        (rx * C12 - ry * S12, rx * S12 + ry * C12),
+        (rx * C12 + ry * S12, -rx * S12 + ry * C12),
+    ];
+    let mut best_t = f64::INFINITY;
+    // Subsample step only if an extraordinarily complex glyph has > 240 flattened points
+    let stride = (pts.len() / 240).max(1);
+
+    for &(s, e) in c_ranges {
+        let n = e - s;
+        if n < 2 {
+            continue;
+        }
+        let mut k = 0usize;
+        while k < n {
+            let p0 = pts[s + k];
+            let p1 = pts[s + ((k + stride).min(n) % n)];
+            k += stride;
+            let ex = p1.0 - p0.0;
+            let ey = p1.1 - p0.1;
+            let elen = ex.hypot(ey);
+            if elen < 1e-6 {
+                continue;
+            }
+            let e_out_x = main_sign * (ey / elen);
+            let e_out_y = -main_sign * (ex / elen);
+            let ax = p0.0 - ox;
+            let ay = p0.1 - oy;
+
+            for &(drx, dry) in &dirs {
+                let ndot = drx * e_out_x + dry * e_out_y;
+                if inward {
+                    if ndot <= 0.20 {
+                        continue;
+                    }
+                } else if ndot >= -0.20 {
+                    continue;
+                }
+                let denom = drx * ey - dry * ex;
+                if denom.abs() < 1e-9 {
+                    continue;
+                }
+                let t = (ax * ey - ay * ex) / denom;
+                if t <= 0.04 || t >= best_t || t > max_t {
+                    continue;
+                }
+                let u = (ax * dry - ay * drx) / denom;
+                if (-0.01..=1.01).contains(&u) {
+                    best_t = t;
+                }
+            }
+        }
+    }
+    if best_t.is_finite() { Some(best_t) } else { None }
+}
+
+/// Zero-allocation-in-steady-state per-vertex local-necessity emboldener for `PgocMode::AutoNeed`.
+///
+/// Modulates outward offset continuously at every vertex using actual local stroke thickness
+/// `w_local` and local clearance `c_local`, leaving well-resolved thick stems virtually untouched
+/// while stabilizing delicate hairlines and thin weights even at 2x or 3x scales.
+/// Returns the mean applied total shift `(mean_dx_px, mean_dy_px)` for diagnostics.
+fn embolden_scratch_auto_need(
+    sc: &mut PgocScratch,
+    params: &PgocParams,
+    w_hyd: f64,
+    c_eff: f64,
+) -> (f64, f64) {
+    sc.out_cmds.clear();
+    if params.strength <= 0.0 || sc.in_contours.is_empty() {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return (0.0, 0.0);
+    }
+
+    sc.emb_pts.clear();
+    sc.emb_on_curve.clear();
+    sc.emb_pt_ranges.clear();
+
+    let mut total_area = 0.0f32;
+    let mut gx0 = 1e12f64;
+    let mut gx1 = -1e12f64;
+    let mut gy0 = 1e12f64;
+    let mut gy1 = -1e12f64;
+
+    for &(cmd_s, cmd_e) in &sc.in_contours {
+        let p_start = sc.emb_pts.len();
+        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) => {
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    gx0 = gx0.min(f64::from(x));
+                    gx1 = gx1.max(f64::from(x));
+                    gy0 = gy0.min(f64::from(y));
+                    gy1 = gy1.max(f64::from(y));
+                }
+                ContourCmd::QuadTo(cx, cy, x, y) => {
+                    sc.emb_pts.push((cx, cy));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    gx0 = gx0.min(f64::from(x));
+                    gx1 = gx1.max(f64::from(x));
+                    gy0 = gy0.min(f64::from(y));
+                    gy1 = gy1.max(f64::from(y));
+                }
+                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                    sc.emb_pts.push((c1x, c1y));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_pts.push((c2x, c2y));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    gx0 = gx0.min(f64::from(x));
+                    gx1 = gx1.max(f64::from(x));
+                    gy0 = gy0.min(f64::from(y));
+                    gy1 = gy1.max(f64::from(y));
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let p_end = sc.emb_pts.len();
+        total_area += signed_area(&sc.emb_pts[p_start..p_end]);
+        sc.emb_pt_ranges.push((p_start, p_end));
+    }
+
+    if total_area.abs() < 1e-5 {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return (0.0, 0.0);
+    }
+    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
+    let main_sign = f64::from(sign);
+    let max_t = 0.60 * (gx1 - gx0).hypot(gy1 - gy0).max(1.0);
+    let w_n = params.w0_px;
+
+    let mut sum_abs_ox = 0.0f64;
+    let mut sum_abs_oy = 0.0f64;
+    let mut sum_nx = 0.0f64;
+    let mut sum_ny = 0.0f64;
+
+    let n_contours = sc.in_contours.len();
+    for ci in 0..n_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        let (p_start, p_end) = sc.emb_pt_ranges[ci];
+        let n = p_end - p_start;
+        if n < 2 {
+            sc.out_cmds.extend_from_slice(&sc.in_cmds[cmd_s..cmd_e]);
+            continue;
+        }
+        let cs = f64::from(sc.c_scale.get(ci).copied().unwrap_or(1.0));
+
+        // Step 1: Compute per-vertex outward bisector unit vector & miter scale, plus local delta.
+        sc.emb_deltas.clear();
+        sc.emb_deltas.resize(n, -1.0f32);
+        sc.emb_shifted.clear();
+
+        // Store (ux * miter, uy * miter) temporarily in emb_shifted.
+        for i in 0..n {
+            let cur = sc.emb_pts[p_start + i];
+            let mut prev = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + n - step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    prev = p;
+                    break;
+                }
+            }
+            let mut next = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    next = p;
+                    break;
+                }
+            }
+
+            let in_dir = normalize_f32(cur.0 - prev.0, cur.1 - prev.1);
+            let out_dir = normalize_f32(next.0 - cur.0, next.1 - cur.1);
+
+            let (mx, my, ux_d, uy_d) = match (in_dir, out_dir) {
+                (Some((ix, iy)), Some((ox_d, oy_d))) => {
+                    let n1 = (sign * iy, -sign * ix);
+                    let n2 = (sign * oy_d, -sign * ox_d);
+                    let bx = n1.0 + n2.0;
+                    let by = n1.1 + n2.1;
+                    let blen = bx.hypot(by);
+                    if blen > 1e-4 {
+                        let ux = bx / blen;
+                        let uy = by / blen;
+                        let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
+                        let miter = 1.0 / cos_half;
+                        (ux * miter, uy * miter, f64::from(ux), f64::from(uy))
+                    } else {
+                        (n1.0, n1.1, f64::from(n1.0), f64::from(n1.1))
+                    }
+                }
+                (Some((ix, iy)), None) => {
+                    let nx = sign * iy;
+                    let ny = -sign * ix;
+                    (nx, ny, f64::from(nx), f64::from(ny))
+                }
+                (None, Some((ox_d, oy_d))) => {
+                    let nx = sign * oy_d;
+                    let ny = -sign * ox_d;
+                    (nx, ny, f64::from(nx), f64::from(ny))
+                }
+                (None, None) => (0.0, 0.0, 0.0, 0.0),
+            };
+            sc.emb_shifted.push((mx, my));
+
+            if sc.emb_on_curve[p_start + i] && ux_d.hypot(uy_d) > 0.5 {
+                let w_loc = cast_local_ray_fan(
+                    &sc.pts,
+                    &sc.c_ranges,
+                    main_sign,
+                    f64::from(cur.0),
+                    f64::from(cur.1),
+                    -ux_d,
+                    -uy_d,
+                    true,
+                    max_t,
+                )
+                .unwrap_or(w_hyd);
+                let c_loc = cast_local_ray_fan(
+                    &sc.pts,
+                    &sc.c_ranges,
+                    main_sign,
+                    f64::from(cur.0),
+                    f64::from(cur.1),
+                    ux_d,
+                    uy_d,
+                    false,
+                    max_t,
+                )
+                .map(|v| v.min(c_eff))
+                .unwrap_or(c_eff);
+
+                let need = auto_need_local_necessity(w_loc, w_n);
+                let thin_ramp = 1.0 - (-(w_loc * w_loc) / (params.w_min_px * params.w_min_px)).exp();
+                let raw = params.strength * params.delta_max_px * need * thin_ramp;
+                let cap_thin = params.strength * params.rho_thin * w_loc;
+                let mut d_edge = if cap_thin > 1e-6 {
+                    cap_thin * (raw / cap_thin).tanh()
+                } else {
+                    0.0
+                };
+                d_edge = d_edge.min(params.beta_clear * c_loc) * cs;
+                if d_edge < 0.004 {
+                    d_edge = 0.0;
+                }
+                sc.emb_deltas[i] = d_edge as f32;
+            }
+        }
+
+        // Step 2: Interpolate off-curve control point deltas from nearest adjacent on-curve vertices.
+        for i in 0..n {
+            if sc.emb_deltas[i] < 0.0 {
+                let mut prev_val = 0.0f32;
+                let mut prev_dist = 1usize;
+                for step in 1..n {
+                    let v = sc.emb_deltas[(i + n - step) % n];
+                    if v >= 0.0 {
+                        prev_val = v;
+                        prev_dist = step;
+                        break;
+                    }
+                }
+                let mut next_val = prev_val;
+                let mut next_dist = 1usize;
+                for step in 1..n {
+                    let v = sc.emb_deltas[(i + step) % n];
+                    if v >= 0.0 {
+                        next_val = v;
+                        next_dist = step;
+                        break;
+                    }
+                }
+                let t = prev_dist as f32 / (prev_dist + next_dist) as f32;
+                sc.emb_deltas[i] = prev_val * (1.0 - t) + next_val * t;
+            }
+        }
+
+        // Step 3: 2 passes of circular (0.25, 0.50, 0.25) smoothing for C1-smooth stem->hairline transitions.
+        for _ in 0..2 {
+            sc.emb_deltas_tmp.clear();
+            for i in 0..n {
+                let p = sc.emb_deltas[(i + n - 1) % n];
+                let c = sc.emb_deltas[i];
+                let q = sc.emb_deltas[(i + 1) % n];
+                sc.emb_deltas_tmp.push(0.25 * p + 0.50 * c + 0.25 * q);
+            }
+            core::mem::swap(&mut sc.emb_deltas, &mut sc.emb_deltas_tmp);
+        }
+
+        // Step 4: Apply per-vertex shift to build final coordinates in emb_shifted.
+        for i in 0..n {
+            let cur = sc.emb_pts[p_start + i];
+            let (mx, my) = sc.emb_shifted[i];
+            let d = sc.emb_deltas[i];
+            let ox = mx * d;
+            let oy = my * d;
+            sc.emb_shifted[i] = (cur.0 + ox, cur.1 + oy);
+            if sc.emb_on_curve[p_start + i] {
+                let anx = f64::from(mx.abs());
+                let any = f64::from(my.abs());
+                sum_abs_ox += f64::from(ox.abs());
+                sum_abs_oy += f64::from(oy.abs());
+                sum_nx += anx;
+                sum_ny += any;
+            }
+        }
+
+        let mut idx = 0usize;
+        for ci_cmd in cmd_s..cmd_e {
+            let cmd = sc.in_cmds[ci_cmd];
+            let new_cmd = match cmd {
+                ContourCmd::MoveTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::MoveTo(x, y)
+                }
+                ContourCmd::LineTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::LineTo(x, y)
+                }
+                ContourCmd::QuadTo(_, _, _, _) => {
+                    let (cx, cy) = sc.emb_shifted[idx];
+                    let (x, y) = sc.emb_shifted[idx + 1];
+                    idx += 2;
+                    ContourCmd::QuadTo(cx, cy, x, y)
+                }
+                ContourCmd::CurveTo(_, _, _, _, _, _) => {
+                    let (c1x, c1y) = sc.emb_shifted[idx];
+                    let (c2x, c2y) = sc.emb_shifted[idx + 1];
+                    let (x, y) = sc.emb_shifted[idx + 2];
+                    idx += 3;
+                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y)
+                }
+                ContourCmd::Close => ContourCmd::Close,
+            };
+            sc.out_cmds.push(new_cmd);
+        }
+    }
+
+    let mean_dx = if sum_nx > 1e-4 { 2.0 * (sum_abs_ox / sum_nx) } else { 0.0 };
+    let mean_dy = if sum_ny > 1e-4 { 2.0 * (sum_abs_oy / sum_ny) } else { 0.0 };
+    (mean_dx, mean_dy)
+}
+
 fn delta_opt(w_px: f64, p: &PgocParams) -> f64 {
     if p.strength <= 0.0 || !w_px.is_finite() || w_px <= 1e-4 {
         return 0.0;
@@ -1004,6 +1480,7 @@ fn compute_result_from_scratch(
     }
 
     let unified_auto = params.mode == PgocMode::Auto;
+    let auto_need = params.mode == PgocMode::AutoNeed;
 
     if unified_auto && params.ppem >= 56.0 - 1e-4 {
         return Ok(PgocResult {
@@ -1013,8 +1490,8 @@ fn compute_result_from_scratch(
     }
 
     let st = analyze_scratch_input(
-        params.mode == PgocMode::Pgoc || unified_auto,
-        unified_auto,
+        params.mode == PgocMode::Pgoc || unified_auto || auto_need,
+        unified_auto || auto_need,
         scratch,
     )?;
     if st.scratch_overflow || st.degenerate {
@@ -1025,7 +1502,46 @@ fn compute_result_from_scratch(
         });
     }
 
-    let (dx_edge, dy_edge, coverage_auth) = if unified_auto {
+    let (dx_edge, dy_edge, coverage_auth) = if auto_need {
+        // Stage 1 per-vertex offsets are computed directly in `embolden_scratch_auto_need`
+        // from exact local stroke widths; report representative necessity-scaled dx/dy here
+        // and let Stage 2 carry geometric safety authority (`clear_auth * thin_auth`) while
+        // the pixel-level phase-invariant local cross-section width gate applies `N(W_local)`.
+        let (wx, wy, wxmin, wymin) = if st.fallback_hydraulic {
+            (st.w_hyd, st.w_hyd, st.w_hyd, st.w_hyd)
+        } else {
+            (st.w_x, st.w_y, st.w_x_min, st.w_y_min)
+        };
+        let need_x = auto_need_local_necessity(wx, params.w0_px);
+        let need_y = auto_need_local_necessity(wy, params.w0_px);
+        let raw_x = params.strength
+            * params.delta_max_px
+            * need_x
+            * (1.0 - (-(wx * wx) / (params.w_min_px * params.w_min_px)).exp());
+        let raw_y = params.strength
+            * params.delta_max_px
+            * need_y
+            * (1.0 - (-(wy * wy) / (params.w_min_px * params.w_min_px)).exp());
+        let cap_x = params.strength * params.rho_thin * wx.min(1.6 * wxmin);
+        let cap_y = params.strength * params.rho_thin * wy.min(1.6 * wymin);
+        let dx = if cap_x > 1e-6 {
+            (cap_x * (raw_x / cap_x).tanh()).min(params.beta_clear * st.c_eff_x)
+        } else {
+            0.0
+        };
+        let dy = if cap_y > 1e-6 {
+            (cap_y * (raw_y / cap_y).tanh()).min(params.beta_clear * st.c_eff_y)
+        } else {
+            0.0
+        };
+        let clear_auth = ((st.c_eff - 0.55) / 0.85).clamp(0.0, 1.0);
+        let thin_auth = ((wx.min(wy) - 0.40) / 0.70).clamp(0.25, 1.0);
+        // No arbitrary ppem taper or global thick_auth here: local pixel-space cross-section
+        // width `W_local` governs Stage 2 continuously so thick serif stems drop to ~0 while
+        // delicate hairlines in the same glyph retain full protection.
+        let auth = (clear_auth * thin_auth).clamp(0.0, 1.0);
+        (dx, dy, (auth * 255.0).round() as u8)
+    } else if unified_auto {
         let size_taper = if params.ppem > 32.0 {
             let t = ((params.ppem - 32.0) / 24.0).clamp(0.0, 1.0);
             1.0 - t * t * (3.0 - 2.0 * t)
@@ -1123,15 +1639,162 @@ fn compute_result_from_scratch(
     })
 }
 
+/// Valley-stopped 1D cross-section coverage integral along direction `(dx, dy)` centered at
+/// `(x, y)` in an immutable `width x rows` bitmap snapshot.
+/// Returns `(width_px, max_val_on_line)` so edge-parallel directions (which never climb into
+/// the stroke interior) can be excluded cleanly.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn measure_cross_section_width(
+    snap: &[u8],
+    width: usize,
+    rows: usize,
+    x: usize,
+    y: usize,
+    dx: i32,
+    dy: i32,
+    max_steps: i32,
+    step_scale: f64,
+) -> (f64, i32) {
+    let c = i32::from(snap[y * width + x]);
+    let mut sum = c;
+    let mut max_v = c;
+
+    for dir in [-1i32, 1i32] {
+        let mut prev = c;
+        let mut descending = false;
+        for s in 1..=max_steps {
+            let nx = x as i32 + dir * s * dx;
+            let ny = y as i32 + dir * s * dy;
+            if nx < 0 || ny < 0 || nx >= width as i32 || ny >= rows as i32 {
+                break;
+            }
+            let v = i32::from(snap[ny as usize * width + nx as usize]);
+            if v == 0 {
+                break;
+            }
+            if v < prev {
+                descending = true;
+            } else if descending && prev < 180 && v > prev + 8 {
+                // Reached a counter valley and started climbing into an adjacent stroke: stop!
+                break;
+            }
+            sum += v;
+            if v > max_v {
+                max_v = v;
+            }
+            prev = v;
+        }
+    }
+    ((sum as f64 / 255.0) * step_scale, max_v)
+}
+
+fn polish_grayscale_bitmap_auto_need(
+    buf: &mut [u8],
+    width: usize,
+    rows: usize,
+    stride: usize,
+    params: &PgocParams,
+    auth: u8,
+    scratch: &mut PgocScratch,
+) {
+    let beta_s = (params.coverage_beta * params.strength).clamp(0.0, 1.0);
+    let eff_q8 = (beta_s * f64::from(auth) * (256.0 / 255.0)).round() as i32;
+    if eff_q8 <= 0 {
+        return;
+    }
+
+    // Copy immutable packed snapshot into scratch (zero steady-state allocations).
+    let total = width * rows;
+    scratch.polish_snapshot.clear();
+    scratch.polish_snapshot.reserve(total);
+    for y in 0..rows {
+        let row_s = y * stride;
+        scratch
+            .polish_snapshot
+            .extend_from_slice(&buf[row_s..row_s + width]);
+    }
+    let snap = &scratch.polish_snapshot;
+    let w_n = params.w0_px;
+    const SQRT2: f64 = core::f64::consts::SQRT_2;
+
+    for y in 0..rows {
+        let dst_start = y * stride;
+        let row_off = y * width;
+        for x in 0..width {
+            let c = i32::from(snap[row_off + x]);
+            if c == 0 || c == 255 {
+                continue;
+            }
+            let l = if x > 0 { i32::from(snap[row_off + x - 1]) } else { 0 };
+            let r = if x + 1 < width { i32::from(snap[row_off + x + 1]) } else { 0 };
+            let t = if y > 0 { i32::from(snap[(y - 1) * width + x]) } else { 0 };
+            let b = if y + 1 < rows { i32::from(snap[(y + 1) * width + x]) } else { 0 };
+
+            let m4 = l.max(r).max(t).max(b);
+            if m4 <= 140 {
+                continue;
+            }
+            let gc = if m4 >= 230 { 256 } else { ((m4 - 140) * 256) / 90 };
+
+            let v = (l.min(r) - c).max(t.min(b) - c);
+            let gv = if v > 0 {
+                let g = 256 - ((v * 230_272) >> 16);
+                if g <= 0 {
+                    continue;
+                }
+                g
+            } else {
+                256
+            };
+
+            // Phase-invariant 4-orientation valley-stopped local stroke width `W_local`.
+            // Only directions that actually cross into the stroke interior (`max_v >= 0.75 * m4`)
+            // are valid cross-sections (excluding directions parallel to a thick stroke's edge).
+            let interior_req = (m4 * 3) / 4;
+            let mut w_local = f64::INFINITY;
+            let dirs = [
+                (1i32, 0i32, 4i32, 1.0f64),
+                (0, 1, 4, 1.0),
+                (1, 1, 3, SQRT2),
+                (1, -1, 3, SQRT2),
+            ];
+            for (ddx, ddy, steps, scale) in dirs {
+                let (w_dir, max_dir) =
+                    measure_cross_section_width(snap, width, rows, x, y, ddx, ddy, steps, scale);
+                if max_dir >= interior_req && w_dir < w_local {
+                    w_local = w_dir;
+                }
+            }
+            if !w_local.is_finite() {
+                w_local = 2.0;
+            }
+
+            let g_need = (auto_need_local_necessity(w_local, w_n) * 256.0).round() as i32;
+            if g_need <= 0 {
+                continue;
+            }
+
+            let conc = (c * (255 - c) + 127) / 255;
+            let guard_q8 = (((gv * gc) >> 8) * g_need) >> 8;
+            let boost = (eff_q8 * guard_q8 * conc + 32_768) >> 16;
+            buf[dst_start + x] = (c + boost).min(255) as u8;
+        }
+    }
+}
+
 /// Apply the PGOC-gated, strictly support-preserving, valley- and core-support-guarded
 /// local coverage polish to an 8-bit grayscale rasterized glyph bitmap in-place.
 ///
-/// Matches FreeType `ft_optcomp_polish_bitmap` bit-for-bit:
+/// Matches FreeType `ft_optcomp_polish_bitmap` bit-for-bit in `PgocMode::Auto`:
 /// - **0 px atlas padding & 0 neighbor bleed**: pixels with `c == 0` or `c == 255` are never altered.
 /// - **Valley guard**: suppresses boost inside 1-px counters and open apertures.
 /// - **Core-support ridge guard**: requires `max(L, R, T, B) > 140` (~0.55) so subpixel hairlines
 ///   and detached dots/diacritics receive zero extra coverage bloat.
 /// - **Zero steady-state heap allocations** via reusable `scratch` row buffers.
+///
+/// In `PgocMode::AutoNeed`, applies the same strict support/valley/core guards additionally
+/// modulated pixel-by-pixel by the phase-invariant local stroke-width necessity `N(W_local)`.
 pub fn polish_grayscale_bitmap(
     buf: &mut [u8],
     width: usize,
@@ -1141,7 +1804,7 @@ pub fn polish_grayscale_bitmap(
     auth: u8,
     scratch: &mut PgocScratch,
 ) {
-    if params.mode != PgocMode::Auto
+    if (params.mode != PgocMode::Auto && params.mode != PgocMode::AutoNeed)
         || params.coverage_beta <= 0.0
         || params.strength <= 0.0
         || auth == 0
@@ -1150,6 +1813,11 @@ pub fn polish_grayscale_bitmap(
         || stride < width
         || buf.len() < (rows - 1) * stride + width
     {
+        return;
+    }
+
+    if params.mode == PgocMode::AutoNeed {
+        polish_grayscale_bitmap_auto_need(buf, width, rows, stride, params, auth, scratch);
         return;
     }
 
@@ -1242,8 +1910,15 @@ pub fn compensate_in_scratch(
     scratch: &mut PgocScratch,
 ) -> Result<PgocResult, PgocError> {
     scratch.load_slice_contours(contours);
-    let res = compute_result_from_scratch(params, scratch)?;
-    if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
+    let mut res = compute_result_from_scratch(params, scratch)?;
+    if res.bypassed {
+        scratch.out_cmds.clear();
+        scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
+    } else if params.mode == PgocMode::AutoNeed && params.strength > 0.0 {
+        let (mdx, mdy) = embolden_scratch_auto_need(scratch, params, res.w_hyd, res.c_eff);
+        res.dx_px = (mdx * 64.0).round() / 64.0;
+        res.dy_px = (mdy * 64.0).round() / 64.0;
+    } else if res.dx_px <= 0.0 && res.dy_px <= 0.0 {
         scratch.out_cmds.clear();
         scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
     } else {
@@ -1284,8 +1959,8 @@ mod skrifa_pgoc {
     use skrifa::{FontRef, MetadataProvider};
 
     use super::{
-        PgocError, PgocParams, PgocResult, PgocScratch, analyze_scratch_input,
-        compute_result_from_scratch, embolden_scratch_in_place,
+        PgocError, PgocMode, PgocParams, PgocResult, PgocScratch, analyze_scratch_input,
+        compute_result_from_scratch, embolden_scratch_auto_need, embolden_scratch_in_place,
     };
     use crate::darken::ContourCmd;
 
@@ -1439,15 +2114,23 @@ mod skrifa_pgoc {
         /// emitting half-mutated commands into `inner`.
         pub fn finish(mut self) -> Result<(P, PgocResult), PgocError> {
             self.flush_open_contour();
-            let res = compute_result_from_scratch(&self.params, self.scratch)?;
-            let cmds: &[ContourCmd] = if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
+            let mut res = compute_result_from_scratch(&self.params, self.scratch)?;
+            let cmds: &[ContourCmd] = if res.bypassed {
+                &self.scratch.in_cmds
+            } else if self.params.mode == PgocMode::AutoNeed && self.params.strength > 0.0 {
+                let (mdx, mdy) =
+                    embolden_scratch_auto_need(self.scratch, &self.params, res.w_hyd, res.c_eff);
+                res.dx_px = (mdx * 64.0).round() / 64.0;
+                res.dy_px = (mdy * 64.0).round() / 64.0;
+                &self.scratch.out_cmds
+            } else if res.dx_px <= 0.0 && res.dy_px <= 0.0 {
                 &self.scratch.in_cmds
             } else {
                 embolden_scratch_in_place(
                     self.scratch,
                     res.dx_px as f32,
                     res.dy_px as f32,
-                    self.params.mode == super::PgocMode::Auto,
+                    self.params.mode == PgocMode::Auto,
                 );
                 &self.scratch.out_cmds
             };

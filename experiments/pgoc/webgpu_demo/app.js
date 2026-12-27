@@ -934,11 +934,15 @@ function bindUI() {
       const m = btn.dataset.bmode;
       document.querySelectorAll('#blind-mode-switch .seg').forEach((b) => b.classList.toggle('active', b === btn));
       $('blind-live-panel').classList.toggle('hidden', m !== 'live');
+      $('blind-autoneed-panel').classList.toggle('hidden', m !== 'autoneed');
       $('blind-retina2x-panel').classList.toggle('hidden', m !== 'retina2x');
       $('blind-formal-panel').classList.toggle('hidden', m !== 'formal');
       if (m === 'formal') {
         const frame = $('formal-study-iframe');
         if (frame.src === 'about:blank') frame.src = './blind_study.html';
+      } else if (m === 'autoneed') {
+        const frame = $('autoneed-study-iframe');
+        if (frame.src === 'about:blank') frame.src = './need_aware_blind_study.html';
       } else if (m === 'retina2x') {
         const frame = $('retina2x-study-iframe');
         if (frame.src === 'about:blank') frame.src = './retina_2x_blind_study.html';

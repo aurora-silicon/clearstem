@@ -153,6 +153,7 @@ impl FontationsOptCompConfig {
         let mut p = match self.mode {
             PgocMode::Off => PgocParams::new(PgocMode::Off, 0.0),
             PgocMode::Auto => PgocParams::auto_scaled(self.strength).with_ppem(effective_ppem),
+            PgocMode::AutoNeed => PgocParams::auto_need_scaled(self.strength).with_ppem(effective_ppem),
             PgocMode::Pgoc => PgocParams::new(PgocMode::Pgoc, self.strength),
             PgocMode::Hydraulic => PgocParams::new(PgocMode::Hydraulic, self.strength),
         };

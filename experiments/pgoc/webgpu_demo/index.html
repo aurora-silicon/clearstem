@@ -377,6 +377,7 @@
         <div class="stage-bar">
           <div class="seg-group" id="blind-mode-switch">
             <button class="seg active" data-bmode="live">Live WebGPU Gauntlet (8)</button>
+            <button class="seg" data-bmode="autoneed">AutoNeed vs Auto (18)</button>
             <button class="seg" data-bmode="retina2x">Native 2× Retina Study (18)</button>
             <button class="seg" data-bmode="formal">Formal 24-Trial FreeType Study</button>
           </div>
@@ -430,6 +431,14 @@
               <tbody id="blind-results-tbody"></tbody>
             </table>
           </div>
+        </div>
+
+        <div id="blind-autoneed-panel" class="formal-body hidden">
+          <div class="blind-meta-bar">
+            <strong>Experimental AutoNeed vs Frozen Auto (1× / 2× / 3× Native Blinded Study)</strong>
+            <a class="btn-outline" href="./need_aware_blind_study.html" target="_blank" rel="noopener">Open Fullscreen</a>
+          </div>
+          <iframe id="autoneed-study-iframe" title="Clearstem AutoNeed vs Frozen Auto Blinded A/B Study" src="about:blank"></iframe>
         </div>
 
         <div id="blind-retina2x-panel" class="formal-body hidden">
