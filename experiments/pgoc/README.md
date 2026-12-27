@@ -106,13 +106,19 @@ make all test snapshots
 
 ---
 
-## 6. Focused FreeType 2.15.0 & Skrifa Integration (Experimental)
+## 6. Focused FreeType 2.15.0, Skrifa & Practical Desktop Evaluation (Experimental)
 
-See [`MAINTAINER_NOTES.md`](MAINTAINER_NOTES.md) for the full upstream-oriented architecture write-up, hardening matrix, real Pango+Cairo application evaluation, and linear-light vs. sRGB response sweep.
+See [`MAINTAINER_NOTES.md`](MAINTAINER_NOTES.md) for the complete architecture notes, native 1× aesthetic-vs-metric evaluation, memory/latency benchmarks, and install/switch/rollback guide.
+
+### Native 1× Full-Typography Contact Sheets
+
+| Light & Dark Full Typography (Native 1×) | Weight Ladder, Dense CJK, Color & Transparent FBO (Native 1×) |
+|---|---|
+| ![Native 1x Light & Dark](results/snapshots/native1x_light_dark_columns.png) | ![Native 1x Preservation Stress](results/snapshots/native1x_preservation_stress.png) |
 
 Key additions:
-- **FreeType 2.15.0 patch:** [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) — default OFF, neutral `smooth:optical-compensation` / `smooth:optical-compensation-strength` properties (`FT_Property_Set` & `FREETYPE_PROPERTIES`), zero `libm` dependency, zero new exported symbols, zero toolkit patches, hinting-orthogonal, 1× foreground-agnostic cache semantics.
-- **Skrifa (Fontations) integration:** [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`, `PgocPen`, `PgocScratch`, `detect_face_pixel_grid`) + [`rust/clearstem/tests/pgoc_skrifa.rs`](../../rust/clearstem/tests/pgoc_skrifa.rs).
-- **Hardening & integration tests:** [`tests/test_pgoc_hardening.c`](tests/test_pgoc_hardening.c) (48 assertions), [`tests/test_ft_patch.c`](tests/test_ft_patch.c) (40 assertions against locally compiled patched `libfreetype.so.6`, bit-exact parity `6391 == 6391`), and `cargo test --all-features` / `--no-default-features` (`RUSTFLAGS="-D warnings"`).
-- **Real Pango+Cairo app evaluation:** [`src/app_eval_pango.c`](src/app_eval_pango.c) & [`results/app_eval/`](results/app_eval/) (`light_5way_pango_cairo.png`, `dark_5way_pango_cairo.png`, `hinting_orthogonality_pango_cairo.png`, `light_zoom2x_crops.png`, `dark_zoom2x_crops.png`).
-- **Linear-light vs. sRGB sweep:** [`src/linear_vs_srgb_sweep.c`](src/linear_vs_srgb_sweep.c) & [`results/app_eval/linear_vs_srgb_sweep.txt`](results/app_eval/linear_vs_srgb_sweep.txt).
+- **FreeType 2.15.0 patch:** [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) — default `OFF` (bit-exact vs upstream 2.15.0), neutral `smooth:optical-compensation` (`auto`, `auto:<scale>`, `pgoc:<strength>`, `hydraulic:<strength>`, `off`), full strike-cache key (fractional/nonuniform scales, transform matrix, variable-font blend hash), vertical & transformed metrics safety, 38 KB lazy per-face scratch (`0 B` when `OFF`), zero `libm`, clean coexistence on top of Arch `0001..0004`.
+- **Skrifa (Fontations) integration:** [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`, `PgocParams::auto()`, `PgocPen`, `PgocScratch` with genuinely reusable flat input/analysis/output storage, verified **0 steady-state heap allocations per glyph** via counting `#[global_allocator]` in [`rust/clearstem/tests/pgoc_skrifa.rs`](../../rust/clearstem/tests/pgoc_skrifa.rs)).
+- **Hardening, parity & perf suites:** [`tests/test_pgoc_hardening.c`](tests/test_pgoc_hardening.c) (48 assertions), [`tests/test_ft_patch.c`](tests/test_ft_patch.c) (1,301 assertions: exact vertex-by-vertex outline + pixel-by-pixel `memcmp` parity, bit-exact OFF regression vs upstream 2.15.0, strike-cache invalidation, vertical/transformed metrics, `FTC_ImageCache` + Cairo glyph cache), and [`tests/bench_ft_pgoc.c`](tests/bench_ft_pgoc.c) (`~3 µs/glyph` on cold miss).
+- **Opt-in desktop evaluation & clean rollback:** [`arch/freetype2-clearstem-pgoc/PKGBUILD`](arch/freetype2-clearstem-pgoc/PKGBUILD) + [`bin/clearstem`](../../bin/clearstem) (`clearstem preset pgoc-auto | pgoc-0.20 | pgoc-0.35 | pgoc-0.60 | pgoc-1.00`, `clearstem pgoc <float>`, `clearstem hydraulic <float>`, and instant rollback via `clearstem preset coretext`), verified bit-exact for **zero** legacy Clearstem/Cairo/GTK4 gamma leakage.
+- **Native 1× evaluation renderer:** [`src/native_1x_eval.c`](src/native_1x_eval.c), plus Pango+Cairo app eval ([`src/app_eval_pango.c`](src/app_eval_pango.c)) and linear-light vs. sRGB sweep ([`src/linear_vs_srgb_sweep.c`](src/linear_vs_srgb_sweep.c)).

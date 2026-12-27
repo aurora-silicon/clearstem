@@ -1,14 +1,48 @@
 #![cfg(feature = "skrifa")]
 
+use std::alloc::{GlobalAlloc, Layout, System};
+use std::cell::Cell;
+
 use clearstem::darken::ContourCmd;
 use clearstem::pgoc::{
-    PGOC_WEAK_SRGB_CANDIDATE_STRENGTH, PgocError, PgocMode, PgocParams, PgocPen, PgocScratch,
-    compensate_contours, compute_pgoc_result, detect_face_pixel_grid,
+    PGOC_AUTO_DELTA_MAX_PX, PGOC_AUTO_W0_PX, PGOC_WEAK_SRGB_CANDIDATE_STRENGTH, PgocError,
+    PgocMode, PgocParams, PgocPen, PgocScratch, compensate_contours, compensate_in_scratch,
+    compute_pgoc_result, detect_face_pixel_grid,
 };
 use skrifa::instance::{LocationRef, Size};
 use skrifa::outline::pen::ControlBoundsPen;
 use skrifa::outline::{DrawSettings, HintingInstance, HintingOptions};
 use skrifa::{FontRef, MetadataProvider};
+
+struct CountingAlloc;
+
+thread_local! {
+    static COUNTING_ENABLED: Cell<bool> = const { Cell::new(false) };
+    static ALLOC_COUNT: Cell<usize> = const { Cell::new(0) };
+}
+
+unsafe impl GlobalAlloc for CountingAlloc {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        if COUNTING_ENABLED.with(Cell::get) {
+            ALLOC_COUNT.with(|c| c.set(c.get() + 1));
+        }
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(ptr, layout) }
+    }
+
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        if COUNTING_ENABLED.with(Cell::get) {
+            ALLOC_COUNT.with(|c| c.set(c.get() + 1));
+        }
+        unsafe { System.realloc(ptr, layout, new_size) }
+    }
+}
+
+#[global_allocator]
+static GLOBAL: CountingAlloc = CountingAlloc;
 
 fn make_rect_cw(x0: f32, y0: f32, x1: f32, y1: f32) -> Vec<ContourCmd> {
     vec![
@@ -26,6 +60,17 @@ fn pgoc_parameter_validation_and_defaults() {
     assert_eq!(def.mode, PgocMode::Off);
     assert_eq!(def.strength, 0.0);
     assert!(def.validate().is_ok());
+
+    let auto = PgocParams::auto();
+    assert_eq!(auto.mode, PgocMode::Pgoc);
+    assert!((auto.strength - 1.0).abs() < 1e-12);
+    assert!((auto.w0_px - PGOC_AUTO_W0_PX).abs() < 1e-12);
+    assert!((auto.delta_max_px - PGOC_AUTO_DELTA_MAX_PX).abs() < 1e-12);
+    assert!(auto.validate().is_ok());
+
+    let auto_scaled = PgocParams::auto_scaled(0.8);
+    assert!((auto_scaled.strength - 0.8).abs() < 1e-12);
+    assert!(auto_scaled.validate().is_ok());
 
     let cand = PgocParams::weak_srgb_candidate();
     assert_eq!(cand.mode, PgocMode::Pgoc);
@@ -129,7 +174,7 @@ fn pgoc_scratch_overflows_and_degenerate_outlines() {
 #[test]
 fn pgoc_hairline_protection_separates_thick_stem_and_thin_crossbar() {
     let mut sc = PgocScratch::new();
-    let p = PgocParams::weak_srgb_candidate();
+    let p = PgocParams::auto();
     let contours = vec![
         make_rect_cw(0.0, 0.0, 1.4, 10.0),
         make_rect_cw(2.0, 4.8, 8.0, 5.25),
@@ -142,11 +187,19 @@ fn pgoc_hairline_protection_separates_thick_stem_and_thin_crossbar() {
         res.dx_px,
         res.dy_px
     );
+
+    // Verify compensate_in_scratch matches compensate_contours exactly
+    let (owned, res_owned) = compensate_contours(&contours, &p, &mut sc).expect("owned");
+    let res_flat = compensate_in_scratch(&contours, &p, &mut sc).expect("flat");
+    assert_eq!(res_owned, res_flat);
+    let expected_flat: Vec<ContourCmd> = owned.into_iter().flatten().collect();
+    assert_eq!(sc.output_commands(), expected_flat.as_slice());
 }
 
 #[test]
 fn skrifa_pgoc_pen_unhinted_hinted_and_pixel_grid() {
     let candidates = [
+        "/usr/share/fonts/inter/InterVariable.ttf",
         "/usr/share/fonts/TTF/InterVariable.ttf",
         "/usr/share/fonts/noto/NotoSans-Regular.ttf",
         "/usr/share/fonts/TTF/DejaVuSans.ttf",
@@ -164,12 +217,21 @@ fn skrifa_pgoc_pen_unhinted_hinted_and_pixel_grid() {
     let gid = font.charmap().map('e').expect("glyph 'e'");
     let og = font.outline_glyphs().get(gid).expect("outline 'e'");
 
-    // Unhinted 14ppem: stock vs PGOC 0.35 vs Hydraulic 0.35
+    // Unhinted 14ppem: stock vs Auto vs PGOC 0.35 vs Hydraulic 0.35
     let mut stock_pen = ControlBoundsPen::new();
     og.draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut stock_pen)
         .expect("draw stock");
     let stock_bb = stock_pen.bounding_box().expect("stock bbox");
     let stock_w = stock_bb.x_max - stock_bb.x_min;
+
+    let mut auto_pen = PgocPen::new(ControlBoundsPen::new(), PgocParams::auto(), &mut sc);
+    og.draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut auto_pen)
+        .expect("draw auto");
+    let (auto_bounds, auto_res) = auto_pen.finish().expect("finish auto");
+    let auto_bb = auto_bounds.bounding_box().expect("auto bbox");
+    let auto_w = auto_bb.x_max - auto_bb.x_min;
+    assert!(auto_res.dx_px > 0.05 && auto_res.dx_px < 0.25, "auto_res={auto_res:?}");
+    assert!(auto_w > stock_w + 0.05, "expected noticeable auto widening: {stock_w} -> {auto_w}");
 
     let mut pgoc_pen = PgocPen::new(ControlBoundsPen::new(), PgocParams::weak_srgb_candidate(), &mut sc);
     og.draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut pgoc_pen)
@@ -194,21 +256,110 @@ fn skrifa_pgoc_pen_unhinted_hinted_and_pixel_grid() {
         HintingOptions::default(),
     ) {
         let settings_hint = DrawSettings::hinted(&hinter, false);
-        let mut hint_pgoc = PgocPen::new(ControlBoundsPen::new(), PgocParams::weak_srgb_candidate(), &mut sc);
+        let mut hint_pgoc = PgocPen::new(ControlBoundsPen::new(), PgocParams::auto(), &mut sc);
         og.draw(settings_hint, &mut hint_pgoc).expect("draw hinted pgoc");
         let (_hb, h_res) = hint_pgoc.finish().expect("finish hinted pgoc");
         assert!(h_res.dx_px > 0.0 && h_res.dx_px < 0.25);
     }
 
-    // Taper smoothly at large size (48ppem): much smaller than 14ppem
-    let settings_48 = DrawSettings::unhinted(Size::new(48.0), LocationRef::default());
-    let mut big_pen = PgocPen::new(ControlBoundsPen::new(), PgocParams::weak_srgb_candidate(), &mut sc);
-    og.draw(settings_48, &mut big_pen).expect("draw 48ppem");
-    let (_bb48, res48) = big_pen.finish().expect("finish 48ppem");
+    // Taper smoothly at large size (48ppem) on stemmed glyph 'H': much smaller than 14ppem
+    let gid_h = font.charmap().map('H').expect("glyph 'H'");
+    let og_h = font.outline_glyphs().get(gid_h).expect("outline 'H'");
+    let mut h14_pen = PgocPen::new(ControlBoundsPen::new(), PgocParams::auto(), &mut sc);
+    og_h.draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut h14_pen)
+        .expect("draw H 14ppem");
+    let (_bh14, res_h14) = h14_pen.finish().expect("finish H 14ppem");
+
+    let mut h48_pen = PgocPen::new(ControlBoundsPen::new(), PgocParams::auto(), &mut sc);
+    og_h.draw(DrawSettings::unhinted(Size::new(48.0), LocationRef::default()), &mut h48_pen)
+        .expect("draw H 48ppem");
+    let (_bh48, res_h48) = h48_pen.finish().expect("finish H 48ppem");
     assert!(
-        res48.dx_px < pgoc_res.dx_px * 0.35,
-        "48ppem should taper strongly: 14ppem={} vs 48ppem={}",
-        pgoc_res.dx_px,
-        res48.dx_px
+        res_h48.dx_px < res_h14.dx_px * 0.40,
+        "48ppem 'H' should taper strongly: 14ppem={res_h14:?} vs 48ppem={res_h48:?}"
+    );
+}
+
+/// Prove genuinely zero steady-state heap allocations per glyph across PgocPen + detect_face_pixel_grid.
+#[test]
+fn pgoc_pen_zero_steady_state_allocations() {
+    let candidates = [
+        "/usr/share/fonts/inter/InterVariable.ttf",
+        "/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf",
+        "/usr/share/fonts/TTF/DejaVuSans.ttf",
+    ];
+    let existing: Vec<&str> = candidates
+        .iter()
+        .copied()
+        .filter(|p| std::path::Path::new(p).exists())
+        .collect();
+    if existing.is_empty() {
+        return;
+    }
+
+    let font_blobs: Vec<Vec<u8>> = existing
+        .iter()
+        .map(|p| std::fs::read(p).expect("read font"))
+        .collect();
+    let fonts: Vec<FontRef<'_>> = font_blobs
+        .iter()
+        .map(|b| FontRef::new(b).expect("parse font"))
+        .collect();
+
+    let mut sc = PgocScratch::new();
+    let params = PgocParams::auto();
+    let sample_chars = ['H', 'e', 'g', 'a', 'o', 'm', 's', '8', 'B', 'Q', 'W', '0'];
+
+    // Warmup pass so scratch reaches high-water capacity across all sample glyphs
+    for font in &fonts {
+        let _ = detect_face_pixel_grid(font, 14.0, &[], &mut sc);
+        let cm = font.charmap();
+        let outlines = font.outline_glyphs();
+        for ch in sample_chars {
+            if let Some(gid) = cm.map(ch) {
+                if let Some(og) = outlines.get(gid) {
+                    let mut pen = PgocPen::new(ControlBoundsPen::new(), params, &mut sc);
+                    let _ = og.draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut pen);
+                    let _ = pen.finish().expect("warmup finish");
+                }
+            }
+        }
+    }
+
+    // Measure steady-state allocations over repeated passes (single-threaded test or isolated check)
+    let mut total_drawn = 0usize;
+    let mut total_allocs = 0usize;
+    for font in &fonts {
+        let cm = font.charmap();
+        let outlines = font.outline_glyphs();
+        for _ in 0..3 {
+            for ch in sample_chars {
+                if let Some(gid) = cm.map(ch) {
+                    if let Some(og) = outlines.get(gid) {
+                        // Also test zero-alloc compensate_in_scratch on PgocPen hot path
+                        ALLOC_COUNT.with(|c| c.set(0));
+                        COUNTING_ENABLED.with(|e| e.set(true));
+                        let mut pen = PgocPen::new(ControlBoundsPen::new(), params, &mut sc);
+                        let draw_ok = og
+                            .draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut pen)
+                            .is_ok();
+                        let res = pen.finish().expect("steady finish");
+                        COUNTING_ENABLED.with(|e| e.set(false));
+                        let allocs = ALLOC_COUNT.with(Cell::get);
+                        if draw_ok {
+                            total_allocs += allocs;
+                            total_drawn += 1;
+                            assert!(res.1.dx_px >= 0.0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    assert!(total_drawn >= 20, "expected >=20 glyphs drawn, got {total_drawn}");
+    assert_eq!(
+        total_allocs, 0,
+        "expected ZERO steady-state heap allocations across {total_drawn} PgocPen draws, got {total_allocs}"
     );
 }

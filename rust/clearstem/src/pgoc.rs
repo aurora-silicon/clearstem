@@ -10,13 +10,16 @@
 //! - **Display-agnostic**: depends solely on rasterized glyph geometry, never monitor PPI/EDID/panel type.
 //! - **Hinting-orthogonal**: applies identically to unhinted or hinted outlines (`DrawSettings::unhinted`
 //!   or `DrawSettings::hinted`).
-//! - **Zero steady-state allocations** via caller-reusable [`PgocScratch`].
+//! - **Zero steady-state allocations** in [`PgocPen`] and [`detect_face_pixel_grid`] via caller-reusable
+//!   [`PgocScratch`] (which owns reusable flat outline, analysis, and emboldening buffers).
+//!   Note: the slice-returning convenience function [`compensate_contours`] allocates its returned
+//!   `Vec<Vec<ContourCmd>>`; prefer [`PgocPen`] or [`compensate_in_scratch`] for allocation-free hot loops.
 //! - **Hardened overflow & validation**: explicit parameter bounds, finite-coordinate guards,
 //!   safe no-op on point/contour scratch overflow, and graceful hydraulic fallback on segment overflow.
 
 use core::fmt;
 
-use crate::darken::{ContourCmd, StemDarkening, embolden_contours};
+use crate::darken::{ContourCmd, signed_area};
 
 /// Maximum flattened vertices held in [`PgocScratch`] before triggering safe no-op.
 pub const PGOC_MAX_FLAT_PTS: usize = 4096;
@@ -27,10 +30,15 @@ pub const PGOC_MAX_SEGS: usize = 128;
 /// Maximum absolute coordinate magnitude (pixels) accepted before rejecting an outline.
 pub const PGOC_MAX_COORD_PX: f64 = 8_000_000.0;
 
-/// Promising experimentally selected operating point for stock sRGB compositing.
+/// Promising experimentally selected operating point for stock sRGB compositing (`pgoc:0.35`).
 ///
 /// Treated explicitly as an experimental candidate, **not** a universally validated optimum.
 pub const PGOC_WEAK_SRGB_CANDIDATE_STRENGTH: f64 = 0.35;
+
+/// Automatic geometry-derived stock-sRGB transition width (gentle 20–32 ppem continuity).
+pub const PGOC_AUTO_W0_PX: f64 = 2.10;
+/// Automatic geometry-derived stock-sRGB per-edge offset ceiling (`auto` mode at `strength = 1.0`).
+pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.105;
 
 /// Optical compensation algorithm selection.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -115,6 +123,24 @@ impl PgocParams {
         }
     }
 
+    /// Principled automatic stock-sRGB smoothing (`w0 = 2.10 px`, `delta_max = 0.105 px`, `strength = 1.0`).
+    ///
+    /// Matches FreeType `smooth:optical-compensation=auto` — enables automatic geometry-derived
+    /// smoothing without requiring a user-tuned strength number.
+    #[must_use]
+    pub fn auto() -> Self {
+        Self::auto_scaled(1.0)
+    }
+
+    /// Automatic stock-sRGB smoothing with an optional advanced strength multiplier in `0.0..=2.0`.
+    #[must_use]
+    pub fn auto_scaled(scale: f64) -> Self {
+        let mut p = Self::new(PgocMode::Pgoc, scale);
+        p.w0_px = PGOC_AUTO_W0_PX;
+        p.delta_max_px = PGOC_AUTO_DELTA_MAX_PX;
+        p
+    }
+
     /// Experimentally selected weak sRGB candidate (`PgocMode::Pgoc`, `strength = 0.35`).
     ///
     /// Treated as a promising experimentally selected operating point, not a universally
@@ -187,9 +213,19 @@ struct Seg {
     dir: i8,
 }
 
-/// Caller-owned reusable workspace eliminating steady-state heap allocations during glyph analysis.
+/// Caller-owned reusable workspace eliminating steady-state heap allocations across glyph
+/// collection, geometry analysis, and miter-bisector emboldening.
 #[derive(Debug, Clone)]
 pub struct PgocScratch {
+    // Reusable input/output flat outline storage
+    in_cmds: Vec<ContourCmd>,
+    in_contours: Vec<(usize, usize)>,
+    out_cmds: Vec<ContourCmd>,
+    // Reusable embolden scratch
+    emb_pts: Vec<(f32, f32)>,
+    emb_pt_ranges: Vec<(usize, usize)>,
+    emb_shifted: Vec<(f32, f32)>,
+    // Reusable geometry analysis workspace
     pts: Vec<(f64, f64)>,
     c_ranges: Vec<(usize, usize)>,
     vsegs: Vec<Seg>,
@@ -211,10 +247,16 @@ impl Default for PgocScratch {
 }
 
 impl PgocScratch {
-    /// Pre-allocate fixed-capacity scratch buffers once for reuse across glyphs.
+    /// Pre-allocate reusable outline, analysis, and emboldening buffers once for steady-state reuse.
     #[must_use]
     pub fn new() -> Self {
         Self {
+            in_cmds: Vec::with_capacity(256),
+            in_contours: Vec::with_capacity(32),
+            out_cmds: Vec::with_capacity(256),
+            emb_pts: Vec::with_capacity(512),
+            emb_pt_ranges: Vec::with_capacity(32),
+            emb_shifted: Vec::with_capacity(256),
             pts: Vec::with_capacity(512),
             c_ranges: Vec::with_capacity(32),
             vsegs: Vec::with_capacity(64),
@@ -230,7 +272,12 @@ impl PgocScratch {
         }
     }
 
-    fn clear(&mut self) {
+    fn clear_input(&mut self) {
+        self.in_cmds.clear();
+        self.in_contours.clear();
+    }
+
+    fn clear_analysis(&mut self) {
         self.pts.clear();
         self.c_ranges.clear();
         self.vsegs.clear();
@@ -243,6 +290,12 @@ impl PgocScratch {
         self.overflow_pts = false;
         self.overflow_contours = false;
         self.overflow_segs = false;
+    }
+
+    /// Borrow the flat compensated output commands produced by [`compensate_in_scratch`].
+    #[must_use]
+    pub fn output_commands(&self) -> &[ContourCmd] {
+        &self.out_cmds
     }
 
     fn flat_push(&mut self, c_start: usize, x: f64, y: f64) {
@@ -262,7 +315,15 @@ impl PgocScratch {
         self.pts.push((x, y));
     }
 
-    fn flat_quad(&mut self, c_start: usize, p0: (f64, f64), p1: (f64, f64), p2: (f64, f64), tol: f64, depth: u8) {
+    fn flat_quad(
+        &mut self,
+        c_start: usize,
+        p0: (f64, f64),
+        p1: (f64, f64),
+        p2: (f64, f64),
+        tol: f64,
+        depth: u8,
+    ) {
         if self.overflow_pts || self.overflow_contours {
             return;
         }
@@ -319,6 +380,18 @@ impl PgocScratch {
         self.flat_cubic(c_start, p0, p01, p012, p0123, tol, depth + 1);
         self.flat_cubic(c_start, p0123, p123, p23, p3, tol, depth + 1);
     }
+
+    fn load_slice_contours(&mut self, contours: &[Vec<ContourCmd>]) {
+        self.clear_input();
+        for c in contours {
+            if c.is_empty() {
+                continue;
+            }
+            let start = self.in_cmds.len();
+            self.in_cmds.extend_from_slice(c);
+            self.in_contours.push((start, self.in_cmds.len()));
+        }
+    }
 }
 
 fn check_coord(x: f32, y: f32) -> Result<(f64, f64), PgocError> {
@@ -328,6 +401,16 @@ fn check_coord(x: f32, y: f32) -> Result<(f64, f64), PgocError> {
         return Err(PgocError::InvalidOutline("non-finite or out-of-range coordinate"));
     }
     Ok((xd, yd))
+}
+
+#[inline]
+fn normalize_f32(dx: f32, dy: f32) -> Option<(f32, f32)> {
+    let len = dx.hypot(dy);
+    if len > 1e-6 {
+        Some((dx / len, dy / len))
+    } else {
+        None
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy)]
@@ -342,12 +425,11 @@ struct OutlineStats {
     fallback_hydraulic: bool,
 }
 
-fn analyze_contours(
-    contours: &[Vec<ContourCmd>],
+fn analyze_scratch_input(
     compute_hv_pairs: bool,
     sc: &mut PgocScratch,
 ) -> Result<OutlineStats, PgocError> {
-    sc.clear();
+    sc.clear_analysis();
     let mut st = OutlineStats {
         w_x: 1.5,
         w_y: 1.5,
@@ -357,9 +439,11 @@ fn analyze_contours(
     };
 
     const FLAT_TOL: f64 = 0.15;
+    let n_in_contours = sc.in_contours.len();
 
-    for contour in contours {
-        if contour.is_empty() {
+    for ci in 0..n_in_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        if cmd_s == cmd_e {
             continue;
         }
         if sc.c_ranges.len() >= PGOC_MAX_CONTOURS {
@@ -370,7 +454,8 @@ fn analyze_contours(
         let mut cur = (0.0f64, 0.0f64);
         let mut started = false;
 
-        for &cmd in contour {
+        for idx in cmd_s..cmd_e {
+            let cmd = sc.in_cmds[idx];
             match cmd {
                 ContourCmd::MoveTo(x, y) => {
                     let p = check_coord(x, y)?;
@@ -622,6 +707,141 @@ fn analyze_contours(
     Ok(st)
 }
 
+/// Zero-allocation-in-steady-state centered miter-bisector emboldener operating on
+/// `sc.in_cmds` / `sc.in_contours` and writing shifted commands into `sc.out_cmds`.
+fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32) {
+    sc.out_cmds.clear();
+    if (sx <= 0.0 && sy <= 0.0) || sc.in_contours.is_empty() {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return;
+    }
+
+    let hx = 0.5 * sx;
+    let hy = 0.5 * sy;
+
+    sc.emb_pts.clear();
+    sc.emb_pt_ranges.clear();
+
+    let mut total_area = 0.0f32;
+    for &(cmd_s, cmd_e) in &sc.in_contours {
+        let p_start = sc.emb_pts.len();
+        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) => sc.emb_pts.push((x, y)),
+                ContourCmd::QuadTo(cx, cy, x, y) => {
+                    sc.emb_pts.push((cx, cy));
+                    sc.emb_pts.push((x, y));
+                }
+                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                    sc.emb_pts.push((c1x, c1y));
+                    sc.emb_pts.push((c2x, c2y));
+                    sc.emb_pts.push((x, y));
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let p_end = sc.emb_pts.len();
+        total_area += signed_area(&sc.emb_pts[p_start..p_end]);
+        sc.emb_pt_ranges.push((p_start, p_end));
+    }
+
+    if total_area.abs() < 1e-5 {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return;
+    }
+    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
+
+    let n_contours = sc.in_contours.len();
+    for ci in 0..n_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        let (p_start, p_end) = sc.emb_pt_ranges[ci];
+        let n = p_end - p_start;
+        if n < 2 {
+            sc.out_cmds.extend_from_slice(&sc.in_cmds[cmd_s..cmd_e]);
+            continue;
+        }
+
+        sc.emb_shifted.clear();
+        for i in 0..n {
+            let cur = sc.emb_pts[p_start + i];
+            let mut prev = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + n - step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    prev = p;
+                    break;
+                }
+            }
+            let mut next = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    next = p;
+                    break;
+                }
+            }
+
+            let in_dir = normalize_f32(cur.0 - prev.0, cur.1 - prev.1);
+            let out_dir = normalize_f32(next.0 - cur.0, next.1 - cur.1);
+
+            let (ox, oy) = match (in_dir, out_dir) {
+                (Some((ix, iy)), Some((ox_d, oy_d))) => {
+                    let n1 = (sign * iy, -sign * ix);
+                    let n2 = (sign * oy_d, -sign * ox_d);
+                    let bx = n1.0 + n2.0;
+                    let by = n1.1 + n2.1;
+                    let blen = bx.hypot(by);
+                    if blen > 1e-4 {
+                        let ux = bx / blen;
+                        let uy = by / blen;
+                        let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
+                        let miter = 1.0 / cos_half;
+                        (ux * miter * hx, uy * miter * hy)
+                    } else {
+                        (n1.0 * hx, n1.1 * hy)
+                    }
+                }
+                (Some((ix, iy)), None) => (sign * iy * hx, -sign * ix * hy),
+                (None, Some((ox_d, oy_d))) => (sign * oy_d * hx, -sign * ox_d * hy),
+                (None, None) => (0.0, 0.0),
+            };
+            sc.emb_shifted.push((cur.0 + ox, cur.1 + oy));
+        }
+
+        let mut idx = 0usize;
+        for ci_cmd in cmd_s..cmd_e {
+            let cmd = sc.in_cmds[ci_cmd];
+            let new_cmd = match cmd {
+                ContourCmd::MoveTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::MoveTo(x, y)
+                }
+                ContourCmd::LineTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::LineTo(x, y)
+                }
+                ContourCmd::QuadTo(_, _, _, _) => {
+                    let (cx, cy) = sc.emb_shifted[idx];
+                    let (x, y) = sc.emb_shifted[idx + 1];
+                    idx += 2;
+                    ContourCmd::QuadTo(cx, cy, x, y)
+                }
+                ContourCmd::CurveTo(_, _, _, _, _, _) => {
+                    let (c1x, c1y) = sc.emb_shifted[idx];
+                    let (c2x, c2y) = sc.emb_shifted[idx + 1];
+                    let (x, y) = sc.emb_shifted[idx + 2];
+                    idx += 3;
+                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y)
+                }
+                ContourCmd::Close => ContourCmd::Close,
+            };
+            sc.out_cmds.push(new_cmd);
+        }
+    }
+}
+
 fn delta_opt(w_px: f64, p: &PgocParams) -> f64 {
     if p.strength <= 0.0 || !w_px.is_finite() || w_px <= 1e-4 {
         return 0.0;
@@ -636,27 +856,13 @@ fn delta_opt(w_px: f64, p: &PgocParams) -> f64 {
     if raw.is_finite() && raw > 0.0 { raw } else { 0.0 }
 }
 
-/// Measure the pixel-grid alignment fraction `f_grid` (`0.0..=1.0`) of a scaled outline.
-pub fn measure_contours_grid_fraction(
-    contours: &[Vec<ContourCmd>],
-    scratch: &mut PgocScratch,
-) -> Result<f64, PgocError> {
-    let st = analyze_contours(contours, false, scratch)?;
-    if st.scratch_overflow || st.degenerate {
-        return Ok(0.0);
-    }
-    Ok(st.f_grid)
-}
-
-/// Compute optical compensation `(dx_px, dy_px)` for scaled glyph contours without modifying them.
-pub fn compute_pgoc_result(
-    contours: &[Vec<ContourCmd>],
+fn compute_result_from_scratch(
     params: &PgocParams,
     scratch: &mut PgocScratch,
 ) -> Result<PgocResult, PgocError> {
     params.validate()?;
 
-    if contours.is_empty() {
+    if scratch.in_contours.is_empty() {
         return Ok(PgocResult {
             bypassed: true,
             ..PgocResult::default()
@@ -674,7 +880,7 @@ pub fn compute_pgoc_result(
         });
     }
 
-    let st = analyze_contours(contours, params.mode == PgocMode::Pgoc, scratch)?;
+    let st = analyze_scratch_input(params.mode == PgocMode::Pgoc, scratch)?;
     if st.scratch_overflow || st.degenerate {
         return Ok(PgocResult {
             bypassed: true,
@@ -730,24 +936,65 @@ pub fn compute_pgoc_result(
     })
 }
 
-/// Apply centered PGOC / Hydraulic optical compensation to a set of contours.
+/// Measure the pixel-grid alignment fraction `f_grid` (`0.0..=1.0`) of a scaled outline.
+pub fn measure_contours_grid_fraction(
+    contours: &[Vec<ContourCmd>],
+    scratch: &mut PgocScratch,
+) -> Result<f64, PgocError> {
+    scratch.load_slice_contours(contours);
+    let st = analyze_scratch_input(false, scratch)?;
+    if st.scratch_overflow || st.degenerate {
+        return Ok(0.0);
+    }
+    Ok(st.f_grid)
+}
+
+/// Compute optical compensation `(dx_px, dy_px)` for scaled glyph contours without modifying them.
+pub fn compute_pgoc_result(
+    contours: &[Vec<ContourCmd>],
+    params: &PgocParams,
+    scratch: &mut PgocScratch,
+) -> Result<PgocResult, PgocError> {
+    scratch.load_slice_contours(contours);
+    compute_result_from_scratch(params, scratch)
+}
+
+/// Apply centered PGOC / Hydraulic optical compensation directly into `scratch.output_commands()`,
+/// performing zero heap allocations in steady state.
+pub fn compensate_in_scratch(
+    contours: &[Vec<ContourCmd>],
+    params: &PgocParams,
+    scratch: &mut PgocScratch,
+) -> Result<PgocResult, PgocError> {
+    scratch.load_slice_contours(contours);
+    let res = compute_result_from_scratch(params, scratch)?;
+    if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
+        scratch.out_cmds.clear();
+        scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
+    } else {
+        embolden_scratch_in_place(scratch, res.dx_px as f32, res.dy_px as f32);
+    }
+    Ok(res)
+}
+
+/// Apply centered PGOC / Hydraulic optical compensation and return owned per-contour command lists.
+///
+/// Note: allocates the returned `Vec<Vec<ContourCmd>>`. For allocation-free steady-state loops,
+/// use [`PgocPen`] (with `skrifa`) or [`compensate_in_scratch`].
 pub fn compensate_contours(
     contours: &[Vec<ContourCmd>],
     params: &PgocParams,
     scratch: &mut PgocScratch,
 ) -> Result<(Vec<Vec<ContourCmd>>, PgocResult), PgocError> {
-    let res = compute_pgoc_result(contours, params, scratch)?;
+    let res = compensate_in_scratch(contours, params, scratch)?;
     if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
         return Ok((contours.to_vec(), res));
     }
-    let emb = embolden_contours(
-        contours,
-        StemDarkening {
-            sx: res.dx_px as f32,
-            sy: res.dy_px as f32,
-        },
-    );
-    Ok((emb, res))
+    let mut out = Vec::with_capacity(scratch.in_contours.len());
+    for &(s, e) in &scratch.in_contours {
+        out.push(scratch.out_cmds[s..e].to_vec());
+    }
+    Ok((out, res))
 }
 
 #[cfg(feature = "skrifa")]
@@ -757,57 +1004,63 @@ mod skrifa_pgoc {
     use skrifa::{FontRef, MetadataProvider};
 
     use super::{
-        PgocError, PgocParams, PgocResult, PgocScratch, compensate_contours,
-        measure_contours_grid_fraction,
+        PgocError, PgocParams, PgocResult, PgocScratch, analyze_scratch_input,
+        compute_result_from_scratch, embolden_scratch_in_place,
     };
     use crate::darken::ContourCmd;
 
-    /// Collect contours from a `skrifa::outline::OutlineGlyph` into a `Vec<Vec<ContourCmd>>`.
-    #[derive(Debug, Default)]
-    struct CollectPen {
-        contours: Vec<Vec<ContourCmd>>,
-        current: Vec<ContourCmd>,
+    /// Collect contours directly into `scratch.in_cmds` / `scratch.in_contours` with zero allocations.
+    struct ScratchCollectPen<'a> {
+        scratch: &'a mut PgocScratch,
+        cur_start: usize,
     }
 
-    impl CollectPen {
-        fn finish(mut self) -> Vec<Vec<ContourCmd>> {
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
+    impl<'a> ScratchCollectPen<'a> {
+        fn new(scratch: &'a mut PgocScratch) -> Self {
+            scratch.clear_input();
+            Self {
+                scratch,
+                cur_start: 0,
             }
-            self.contours
+        }
+
+        fn flush_open_contour(&mut self) {
+            let end = self.scratch.in_cmds.len();
+            if end > self.cur_start {
+                self.scratch.in_contours.push((self.cur_start, end));
+                self.cur_start = end;
+            }
         }
     }
 
-    impl OutlinePen for CollectPen {
+    impl OutlinePen for ScratchCollectPen<'_> {
         fn move_to(&mut self, x: f32, y: f32) {
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
-            }
-            self.current.push(ContourCmd::MoveTo(x, y));
+            self.flush_open_contour();
+            self.cur_start = self.scratch.in_cmds.len();
+            self.scratch.in_cmds.push(ContourCmd::MoveTo(x, y));
         }
         fn line_to(&mut self, x: f32, y: f32) {
-            self.current.push(ContourCmd::LineTo(x, y));
+            self.scratch.in_cmds.push(ContourCmd::LineTo(x, y));
         }
         fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-            self.current.push(ContourCmd::QuadTo(cx0, cy0, x, y));
+            self.scratch.in_cmds.push(ContourCmd::QuadTo(cx0, cy0, x, y));
         }
         fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-            self.current
+            self.scratch
+                .in_cmds
                 .push(ContourCmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
         }
         fn close(&mut self) {
-            self.current.push(ContourCmd::Close);
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
-            }
+            self.scratch.in_cmds.push(ContourCmd::Close);
+            self.flush_open_contour();
         }
     }
 
     /// Face/strike-level pixel-grid detector matching FreeType's `ft_oc_is_strike_pixel_grid`.
     ///
-    /// Samples representative unhinted outlines at `ppem` and returns `(is_pixel_grid, mean_f_grid)`.
-    /// Cache this result per `(font, ppem, coords)` strike so single rectangular glyphs in ordinary
-    /// typefaces never toggle compensation off mid-word.
+    /// Samples representative unhinted outlines at `ppem` directly into `scratch` (zero steady-state
+    /// allocations) and returns `(is_pixel_grid, mean_f_grid)`. Cache this result per
+    /// `(font, ppem, coords)` strike so single rectangular glyphs never toggle compensation off.
     #[must_use]
     pub fn detect_face_pixel_grid(
         font: &FontRef<'_>,
@@ -836,14 +1089,18 @@ mod skrifa_pgoc {
             let Some(og) = outlines.get(gid) else {
                 continue;
             };
-            let mut pen = CollectPen::default();
-            if og.draw(DrawSettings::unhinted(size, loc), &mut pen).is_err() {
-                continue;
+            {
+                let mut pen = ScratchCollectPen::new(scratch);
+                if og.draw(DrawSettings::unhinted(size, loc), &mut pen).is_err() {
+                    continue;
+                }
+                pen.flush_open_contour();
             }
-            let contours = pen.finish();
-            if let Ok(fg) = measure_contours_grid_fraction(&contours, scratch) {
-                sum_f += fg;
-                counted += 1;
+            if let Ok(st) = analyze_scratch_input(false, scratch) {
+                if !st.scratch_overflow && !st.degenerate {
+                    sum_f += st.f_grid;
+                    counted += 1;
+                }
             }
         }
 
@@ -857,6 +1114,9 @@ mod skrifa_pgoc {
     /// Drop-in [`OutlinePen`] adapter applying foreground-agnostic PGOC or Hydraulic optical
     /// compensation before replaying the compensated outline into `inner`.
     ///
+    /// Uses `scratch`'s reusable flat input/analysis/output buffers for genuinely zero
+    /// steady-state heap allocations per glyph.
+    ///
     /// Hinting-orthogonal: works identically with `DrawSettings::unhinted(...)` and
     /// `DrawSettings::hinted(...)`.
     #[derive(Debug)]
@@ -864,45 +1124,53 @@ mod skrifa_pgoc {
         inner: P,
         params: PgocParams,
         scratch: &'a mut PgocScratch,
-        contours: Vec<Vec<ContourCmd>>,
-        current: Vec<ContourCmd>,
+        cur_start: usize,
     }
 
     impl<'a, P: OutlinePen> PgocPen<'a, P> {
         /// Create a new [`PgocPen`] wrapping `inner` and borrowing a reusable [`PgocScratch`].
         #[must_use]
         pub fn new(inner: P, params: PgocParams, scratch: &'a mut PgocScratch) -> Self {
+            scratch.clear_input();
             Self {
                 inner,
                 params,
                 scratch,
-                contours: Vec::new(),
-                current: Vec::new(),
+                cur_start: 0,
             }
         }
 
-        /// Finalize outline collection, apply validated PGOC/Hydraulic compensation, and replay
-        /// the resulting outline into `inner`.
+        fn flush_open_contour(&mut self) {
+            let end = self.scratch.in_cmds.len();
+            if end > self.cur_start {
+                self.scratch.in_contours.push((self.cur_start, end));
+                self.cur_start = end;
+            }
+        }
+
+        /// Finalize outline collection, apply validated PGOC/Hydraulic compensation in-place
+        /// inside `scratch`, and replay the resulting outline into `inner`.
         ///
         /// On invalid parameters or corrupted coordinates, returns `Err(PgocError)` without
         /// emitting half-mutated commands into `inner`.
         pub fn finish(mut self) -> Result<(P, PgocResult), PgocError> {
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
-            }
-            let (out_contours, res) =
-                compensate_contours(&self.contours, &self.params, self.scratch)?;
-            for contour in out_contours {
-                for cmd in contour {
-                    match cmd {
-                        ContourCmd::MoveTo(x, y) => self.inner.move_to(x, y),
-                        ContourCmd::LineTo(x, y) => self.inner.line_to(x, y),
-                        ContourCmd::QuadTo(cx, cy, x, y) => self.inner.quad_to(cx, cy, x, y),
-                        ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
-                            self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
-                        }
-                        ContourCmd::Close => self.inner.close(),
+            self.flush_open_contour();
+            let res = compute_result_from_scratch(&self.params, self.scratch)?;
+            let cmds: &[ContourCmd] = if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
+                &self.scratch.in_cmds
+            } else {
+                embolden_scratch_in_place(self.scratch, res.dx_px as f32, res.dy_px as f32);
+                &self.scratch.out_cmds
+            };
+            for &cmd in cmds {
+                match cmd {
+                    ContourCmd::MoveTo(x, y) => self.inner.move_to(x, y),
+                    ContourCmd::LineTo(x, y) => self.inner.line_to(x, y),
+                    ContourCmd::QuadTo(cx, cy, x, y) => self.inner.quad_to(cx, cy, x, y),
+                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                        self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
                     }
+                    ContourCmd::Close => self.inner.close(),
                 }
             }
             Ok((self.inner, res))
@@ -911,26 +1179,24 @@ mod skrifa_pgoc {
 
     impl<P: OutlinePen> OutlinePen for PgocPen<'_, P> {
         fn move_to(&mut self, x: f32, y: f32) {
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
-            }
-            self.current.push(ContourCmd::MoveTo(x, y));
+            self.flush_open_contour();
+            self.cur_start = self.scratch.in_cmds.len();
+            self.scratch.in_cmds.push(ContourCmd::MoveTo(x, y));
         }
         fn line_to(&mut self, x: f32, y: f32) {
-            self.current.push(ContourCmd::LineTo(x, y));
+            self.scratch.in_cmds.push(ContourCmd::LineTo(x, y));
         }
         fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-            self.current.push(ContourCmd::QuadTo(cx0, cy0, x, y));
+            self.scratch.in_cmds.push(ContourCmd::QuadTo(cx0, cy0, x, y));
         }
         fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-            self.current
+            self.scratch
+                .in_cmds
                 .push(ContourCmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
         }
         fn close(&mut self) {
-            self.current.push(ContourCmd::Close);
-            if !self.current.is_empty() {
-                self.contours.push(core::mem::take(&mut self.current));
-            }
+            self.scratch.in_cmds.push(ContourCmd::Close);
+            self.flush_open_contour();
         }
     }
 }

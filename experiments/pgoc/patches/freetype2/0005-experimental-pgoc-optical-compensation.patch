@@ -1,5 +1,5 @@
 diff --git i/include/freetype/internal/ftobjs.h w/include/freetype/internal/ftobjs.h
-index f97262f..eef7978 100644
+index f97262f..7fd062d 100644
 --- i/include/freetype/internal/ftobjs.h
 +++ w/include/freetype/internal/ftobjs.h
 @@ -385,6 +385,7 @@ FT_BEGIN_HEADER
@@ -10,18 +10,21 @@ index f97262f..eef7978 100644
  
      FT_Int  refcount;
  
-@@ -474,6 +475,10 @@ FT_BEGIN_HEADER
+@@ -474,6 +475,13 @@ FT_BEGIN_HEADER
      FT_Render_Mode   autohint_mode;
      FT_Size_Metrics  autohint_metrics;
  
 +    FT_Byte          optcomp_grid_state;
-+    FT_UShort        optcomp_grid_x_ppem;
-+    FT_UShort        optcomp_grid_y_ppem;
++    FT_Byte          optcomp_grid_has_matrix;
++    FT_Fixed         optcomp_grid_x_scale;
++    FT_Fixed         optcomp_grid_y_scale;
++    FT_Matrix        optcomp_grid_matrix;
++    FT_UInt32        optcomp_grid_var_hash;
 +
    } FT_Size_InternalRec;
  
  
-@@ -893,6 +898,28 @@ FT_BEGIN_HEADER
+@@ -893,6 +901,28 @@ FT_BEGIN_HEADER
     *     @FT_Done_Library only destroys a library if the counter is~1,
     *     otherwise it simply decrements it.
     */
@@ -50,7 +53,7 @@ index f97262f..eef7978 100644
    typedef struct  FT_LibraryRec_
    {
      FT_Memory          memory;           /* library's memory manager */
-@@ -916,11 +943,28 @@ FT_BEGIN_HEADER
+@@ -916,11 +946,28 @@ FT_BEGIN_HEADER
      FT_Vector                lcd_geometry[3];  /* RGB subpixel positions */
  #endif
  
@@ -192,10 +195,10 @@ index acefdf4..ed8aa35 100644
      /* That's ok now */
 diff --git i/src/base/ftoptcomp.c w/src/base/ftoptcomp.c
 new file mode 100644
-index 0000000..c732d58
+index 0000000..f47ffd8
 --- /dev/null
 +++ w/src/base/ftoptcomp.c
-@@ -0,0 +1,1297 @@
+@@ -0,0 +1,1416 @@
 +/****************************************************************************
 + *
 + * ftoptcomp.c
@@ -220,6 +223,7 @@ index 0000000..c732d58
 +#include <freetype/internal/ftdebug.h>
 +#include <freetype/internal/ftobjs.h>
 +#include <freetype/internal/ftmemory.h>
++#include <freetype/internal/services/svmm.h>
 +#include <freetype/ftoutln.h>
 +
 +#include "ftbase.h"
@@ -245,18 +249,21 @@ index 0000000..c732d58
 +
 +typedef struct  FT_OcPt_
 +{
-+  double  x;
-+  double  y;
++  float  x;
++  float  y;
 +} FT_OcPt;
 +
 +typedef struct  FT_OcSeg_
 +{
-+  double  coord;
-+  double  lo;
-+  double  hi;
++  float   coord;
++  float   lo;
++  float   hi;
 +  FT_Int  dir;
 +} FT_OcSeg;
 +
++/* Compact per-face scratch (~38.9 KB only when optical compensation is active;
++ * 0 bytes when disabled). Strike-probe temporary buffers are allocated only
++ * transiently during the once-per-strike probe and freed immediately. */
 +typedef struct  FT_OptCompScratchRec_
 +{
 +  FT_OcPt   pts[FT_OC_MAX_FLAT_PTS];
@@ -273,11 +280,6 @@ index 0000000..c732d58
 +  FT_Bool   overflow_pts;
 +  FT_Bool   overflow_contours;
 +  FT_Bool   overflow_segs;
-+
-+  /* Reusable temporary buffers for strike-level pixel-grid probing */
-+  FT_Vector       probe_pts[FT_OC_MAX_FLAT_PTS];
-+  unsigned char   probe_tags[FT_OC_MAX_FLAT_PTS];
-+  unsigned short  probe_cont[FT_OC_MAX_CONTOURS];
 +} FT_OptCompScratchRec;
 +
 +
@@ -570,32 +572,61 @@ index 0000000..c732d58
 +      if ( !ft_strcmp( s, "off" ) || !ft_strcmp( s, "none" ) ||
 +           !ft_strcmp( s, "0" ) )
 +      {
-+        next.mode     = FT_OPTCOMP_OFF;
-+        next.strength = 0;
++        ft_optcomp_init_defaults( &next );
++      }
++      else if ( ( !ft_strcmp( s, "auto" ) || !ft_strcmp( s, "on" ) ) ||
++                ( !ft_strncmp( s, "auto:", 5 ) ) )
++      {
++        /* Automatic geometry-derived optical smoothing for stock sRGB:
++         * w0 = 2.10 px (gentle 20-32 ppem continuity), delta_max = 0.105 px,
++         * natural strength = 1.0 (optional advanced scale via auto:<scale>). */
++        ft_optcomp_init_defaults( &next );
++        next.mode         = FT_OPTCOMP_PGOC;
++        next.w0_px        = 137626L;  /* 2.10 in 16.16 */
++        next.delta_max_px = 6881L;    /* 0.105 in 16.16 */
++        if ( !ft_strncmp( s, "auto:", 5 ) )
++        {
++          if ( !ft_oc_parse_fixed_nonneg( s + 5, &next.strength ) )
++            return FT_THROW( Invalid_Argument );
++        }
++        else
++          next.strength = 65536L;     /* 1.0 in 16.16 */
 +      }
 +      else if ( !ft_strncmp( s, "pgoc", 4 ) &&
 +                ( s[4] == '\0' || s[4] == ':' ) )
 +      {
++        FT_Fixed  prev_strength = next.strength;
++
++
++        ft_optcomp_init_defaults( &next );
 +        next.mode = FT_OPTCOMP_PGOC;
 +        if ( s[4] == ':' )
 +        {
 +          if ( !ft_oc_parse_fixed_nonneg( s + 5, &next.strength ) )
 +            return FT_THROW( Invalid_Argument );
 +        }
-+        else if ( next.strength == 0 )
-+          next.strength = FT_OC_DEFAULT_WEAK_SRGB_STRENGTH_16_16;
++        else
++          next.strength = prev_strength > 0
++                            ? prev_strength
++                            : FT_OC_DEFAULT_WEAK_SRGB_STRENGTH_16_16;
 +      }
 +      else if ( !ft_strncmp( s, "hydraulic", 9 ) &&
 +                ( s[9] == '\0' || s[9] == ':' ) )
 +      {
++        FT_Fixed  prev_strength = next.strength;
++
++
++        ft_optcomp_init_defaults( &next );
 +        next.mode = FT_OPTCOMP_HYDRAULIC;
 +        if ( s[9] == ':' )
 +        {
 +          if ( !ft_oc_parse_fixed_nonneg( s + 10, &next.strength ) )
 +            return FT_THROW( Invalid_Argument );
 +        }
-+        else if ( next.strength == 0 )
-+          next.strength = FT_OC_DEFAULT_WEAK_SRGB_STRENGTH_16_16;
++        else
++          next.strength = prev_strength > 0
++                            ? prev_strength
++                            : FT_OC_DEFAULT_WEAK_SRGB_STRENGTH_16_16;
 +      }
 +      else
 +        return FT_THROW( Invalid_Argument );
@@ -661,10 +692,16 @@ index 0000000..c732d58
 +
 +/* ---- Hardened outline flattening & geometry analysis ---- */
 +
++typedef struct  FT_OcPtD_
++{
++  double  x;
++  double  y;
++} FT_OcPtD;
++
 +typedef struct  FT_OcFlatCtx_
 +{
 +  FT_OptCompScratchRec*  sc;
-+  FT_OcPt                cur;
++  FT_OcPtD               cur;
 +  double                 tol;
 +  FT_Bool                in_contour;
 +} FT_OcFlatCtx;
@@ -688,26 +725,26 @@ index 0000000..c732d58
 +    FT_OcPt  prev = sc->pts[sc->n_pts - 1];
 +
 +
-+    if ( ft_oc_fabs( prev.x - x ) < 1e-6 &&
-+         ft_oc_fabs( prev.y - y ) < 1e-6 )
++    if ( ft_oc_fabs( (double)prev.x - x ) < 1e-6 &&
++         ft_oc_fabs( (double)prev.y - y ) < 1e-6 )
 +      return;
 +  }
 +
-+  sc->pts[sc->n_pts].x = x;
-+  sc->pts[sc->n_pts].y = y;
++  sc->pts[sc->n_pts].x = (float)x;
++  sc->pts[sc->n_pts].y = (float)y;
 +  sc->n_pts++;
 +}
 +
 +static void
 +ft_oc_flat_quad( FT_OptCompScratchRec*  sc,
-+                 FT_OcPt                p0,
-+                 FT_OcPt                p1,
-+                 FT_OcPt                p2,
++                 FT_OcPtD               p0,
++                 FT_OcPtD               p1,
++                 FT_OcPtD               p2,
 +                 double                 tol,
 +                 int                    depth )
 +{
-+  double   mx, my, lx, ly;
-+  FT_OcPt  q0, q1, m;
++  double    mx, my, lx, ly;
++  FT_OcPtD  q0, q1, m;
 +
 +
 +  if ( sc->overflow_pts || sc->overflow_contours )
@@ -734,15 +771,15 @@ index 0000000..c732d58
 +
 +static void
 +ft_oc_flat_cubic( FT_OptCompScratchRec*  sc,
-+                  FT_OcPt                p0,
-+                  FT_OcPt                p1,
-+                  FT_OcPt                p2,
-+                  FT_OcPt                p3,
++                  FT_OcPtD               p0,
++                  FT_OcPtD               p1,
++                  FT_OcPtD               p2,
++                  FT_OcPtD               p3,
 +                  double                 tol,
 +                  int                    depth )
 +{
-+  double   dx, dy, len, d1, d2;
-+  FT_OcPt  p01, p12, p23, p012, p123, p0123;
++  double    dx, dy, len, d1, d2;
++  FT_OcPtD  p01, p12, p23, p012, p123, p0123;
 +
 +
 +  if ( sc->overflow_pts || sc->overflow_contours )
@@ -829,7 +866,7 @@ index 0000000..c732d58
 +                void*             user )
 +{
 +  FT_OcFlatCtx*  c = (FT_OcFlatCtx*)user;
-+  FT_OcPt        p1, p2;
++  FT_OcPtD       p1, p2;
 +
 +
 +  if ( !c->in_contour || c->sc->overflow_pts || c->sc->overflow_contours )
@@ -849,7 +886,7 @@ index 0000000..c732d58
 +                void*             user )
 +{
 +  FT_OcFlatCtx*  c = (FT_OcFlatCtx*)user;
-+  FT_OcPt        p1, p2, p3;
++  FT_OcPtD       p1, p2, p3;
 +
 +
 +  if ( !c->in_contour || c->sc->overflow_pts || c->sc->overflow_contours )
@@ -1024,9 +1061,9 @@ index 0000000..c732d58
 +              FT_OcSeg*  seg = &sc->vsegs[sc->n_vsegs++];
 +
 +
-+              seg->coord = 0.5 * ( p0.x + p1.x );
-+              seg->lo    = ft_oc_fmin( p0.y, p1.y );
-+              seg->hi    = ft_oc_fmax( p0.y, p1.y );
++              seg->coord = (float)( 0.5 * ( (double)p0.x + (double)p1.x ) );
++              seg->lo    = (float)ft_oc_fmin( (double)p0.y, (double)p1.y );
++              seg->hi    = (float)ft_oc_fmax( (double)p0.y, (double)p1.y );
 +              seg->dir   = ( dy > 0.0 ) ? 1 : -1;
 +            }
 +            else
@@ -1035,7 +1072,7 @@ index 0000000..c732d58
 +        }
 +        else if ( ft_oc_fabs( dy ) < 0.06 * len )
 +        {
-+          if ( ft_oc_fabs( p0.y - ft_oc_round_d( p0.y ) ) < 1.0 / 32.0 )
++          if ( ft_oc_fabs( (double)p0.y - ft_oc_round_d( (double)p0.y ) ) < 1.0 / 32.0 )
 +            grid_aligned_len += len;
 +
 +          if ( compute_hv_pairs )
@@ -1045,9 +1082,9 @@ index 0000000..c732d58
 +              FT_OcSeg*  seg = &sc->hsegs[sc->n_hsegs++];
 +
 +
-+              seg->coord = 0.5 * ( p0.y + p1.y );
-+              seg->lo    = ft_oc_fmin( p0.x, p1.x );
-+              seg->hi    = ft_oc_fmax( p0.x, p1.x );
++              seg->coord = (float)( 0.5 * ( (double)p0.y + (double)p1.y ) );
++              seg->lo    = (float)ft_oc_fmin( (double)p0.x, (double)p1.x );
++              seg->hi    = (float)ft_oc_fmax( (double)p0.x, (double)p1.x );
 +              seg->dir   = ( dx > 0.0 ) ? 1 : -1;
 +            }
 +            else
@@ -1200,10 +1237,44 @@ index 0000000..c732d58
 +}
 +
 +
-+/* ---- Strike-level pixel-grid detection (non-reentrant, cached per size) ---- */
++/* ---- Strike-level pixel-grid detection (non-reentrant, full strike key) ---- */
++
++static FT_UInt32
++ft_oc_var_coords_hash( FT_Face  face )
++{
++  FT_Service_MultiMasters  mm_service = NULL;
++  FT_Fixed                 coords[16];
++  FT_UInt32                h = 2166136261U;
++  FT_UInt                  i;
++
++
++  if ( !FT_HAS_MULTIPLE_MASTERS( face ) )
++    return 0;
++
++  FT_FACE_FIND_SERVICE( face, mm_service, MULTI_MASTERS );
++  if ( !mm_service || !mm_service->get_mm_blend )
++    return 0;
++
++  FT_MEM_ZERO( coords, sizeof ( coords ) );
++  if ( mm_service->get_mm_blend( face, 16, coords ) != FT_Err_Ok )
++    return 0;
++
++  for ( i = 0; i < 16; i++ )
++  {
++    FT_UInt32  w = (FT_UInt32)coords[i];
++
++
++    h ^= ( w & 0xFFU );           h *= 16777619U;
++    h ^= ( ( w >> 8 ) & 0xFFU );  h *= 16777619U;
++    h ^= ( ( w >> 16 ) & 0xFFU ); h *= 16777619U;
++    h ^= ( ( w >> 24 ) & 0xFFU ); h *= 16777619U;
++  }
++  return h;
++}
 +
 +static FT_Bool
 +ft_oc_is_strike_pixel_grid( FT_Face                face,
++                            FT_Int32               load_flags,
 +                            FT_OptCompScratchRec*  sc )
 +{
 +  static const FT_ULong  probes[] = {
@@ -1211,35 +1282,66 @@ index 0000000..c732d58
 +  };
 +  const FT_UInt  n_probes = (FT_UInt)( sizeof ( probes ) / sizeof ( probes[0] ) );
 +
-+  FT_Size_Internal  sz_int = face->size->internal;
-+  FT_UShort         x_ppem = face->size->metrics.x_ppem;
-+  FT_UShort         y_ppem = face->size->metrics.y_ppem;
-+  FT_GlyphSlot      tmp_slot = NULL;
++  FT_Size_Internal  sz_int     = face->size->internal;
++  FT_Fixed          x_scale    = face->size->metrics.x_scale;
++  FT_Fixed          y_scale    = face->size->metrics.y_scale;
++  FT_Byte           has_matrix = FT_BOOL( ( load_flags & FT_LOAD_IGNORE_TRANSFORM ) == 0 &&
++                                          ( face->internal->transform_flags & 1 ) != 0 );
++  FT_Matrix         matrix     = face->internal->transform_matrix;
++  FT_UInt32         var_hash   = ft_oc_var_coords_hash( face );
++  FT_GlyphSlot      tmp_slot   = NULL;
++  FT_Memory         memory     = face->memory;
++  FT_Vector*        probe_pts  = NULL;
++  unsigned char*    probe_tags = NULL;
++  unsigned short*   probe_cont = NULL;
 +  FT_Error          error;
-+  double            scale, sum_f = 0.0;
++  double            sum_f = 0.0;
 +  FT_UInt           i, counted = 0;
 +
 +
-+  if ( sz_int->optcomp_grid_state != 0 &&
-+       sz_int->optcomp_grid_x_ppem == x_ppem &&
-+       sz_int->optcomp_grid_y_ppem == y_ppem )
++  if ( !has_matrix )
++  {
++    matrix.xx = 0x10000L; matrix.xy = 0;
++    matrix.yx = 0;        matrix.yy = 0x10000L;
++  }
++
++  /* Cache key covers fractional/nonuniform scales, active transform matrix,
++   * and variable-font normalized blend coordinates. */
++  if ( sz_int->optcomp_grid_state != 0                   &&
++       sz_int->optcomp_grid_x_scale == x_scale           &&
++       sz_int->optcomp_grid_y_scale == y_scale           &&
++       sz_int->optcomp_grid_has_matrix == has_matrix     &&
++       sz_int->optcomp_grid_matrix.xx == matrix.xx       &&
++       sz_int->optcomp_grid_matrix.xy == matrix.xy       &&
++       sz_int->optcomp_grid_matrix.yx == matrix.yx       &&
++       sz_int->optcomp_grid_matrix.yy == matrix.yy       &&
++       sz_int->optcomp_grid_var_hash == var_hash )
 +    return FT_BOOL( sz_int->optcomp_grid_state == 2 );
 +
 +  /* Default to normal if probing cannot run. */
-+  sz_int->optcomp_grid_x_ppem = x_ppem;
-+  sz_int->optcomp_grid_y_ppem = y_ppem;
-+  sz_int->optcomp_grid_state  = 1;
++  sz_int->optcomp_grid_x_scale    = x_scale;
++  sz_int->optcomp_grid_y_scale    = y_scale;
++  sz_int->optcomp_grid_has_matrix = has_matrix;
++  sz_int->optcomp_grid_matrix     = matrix;
++  sz_int->optcomp_grid_var_hash   = var_hash;
++  sz_int->optcomp_grid_state      = 1;
 +
 +  if ( !FT_IS_SCALABLE( face ) || face->units_per_EM == 0 ||
-+       x_ppem == 0 || y_ppem == 0 || x_ppem > 4096 || y_ppem > 4096 )
++       x_scale <= 0 || y_scale <= 0 ||
++       face->size->metrics.x_ppem == 0 || face->size->metrics.y_ppem == 0 ||
++       face->size->metrics.x_ppem > 4096 || face->size->metrics.y_ppem > 4096 )
 +    return FALSE;
++
++  /* Allocate temporary probe buffers transiently (freed before returning). */
++  if ( FT_NEW_ARRAY( probe_pts,  FT_OC_MAX_FLAT_PTS ) ||
++       FT_NEW_ARRAY( probe_tags, FT_OC_MAX_FLAT_PTS ) ||
++       FT_NEW_ARRAY( probe_cont, FT_OC_MAX_CONTOURS ) )
++    goto Cleanup;
 +
 +  /* Use a temporary glyph slot so the caller's face->glyph is never clobbered. */
 +  error = FT_New_GlyphSlot( face, &tmp_slot );
 +  if ( error || !tmp_slot )
-+    return FALSE;
-+
-+  scale = ( (double)y_ppem * 64.0 ) / (double)face->units_per_EM;
++    goto Cleanup;
 +
 +  for ( i = 0; i < n_probes; i++ )
 +  {
@@ -1273,30 +1375,34 @@ index 0000000..c732d58
 +    scaled.n_points   = src->n_points;
 +    scaled.n_contours = src->n_contours;
 +    scaled.flags      = src->flags;
-+    scaled.points     = sc->probe_pts;
-+    scaled.tags       = sc->probe_tags;
-+    scaled.contours   = sc->probe_cont;
++    scaled.points     = probe_pts;
++    scaled.tags       = probe_tags;
++    scaled.contours   = probe_cont;
 +
 +    for ( k = 0; k < (FT_UInt)src->n_points; k++ )
 +    {
-+      double  sx = (double)src->points[k].x * scale;
-+      double  sy = (double)src->points[k].y * scale;
++      FT_Vector  v;
 +
 +
-+      if ( ft_oc_fabs( sx ) > (double)FT_OC_MAX_COORD_26_6 ||
-+           ft_oc_fabs( sy ) > (double)FT_OC_MAX_COORD_26_6 )
++      /* Exact fractional and nonuniform X/Y scaling to 26.6 device pixels */
++      v.x = FT_MulFix( src->points[k].x, x_scale );
++      v.y = FT_MulFix( src->points[k].y, y_scale );
++      if ( has_matrix )
++        FT_Vector_Transform( &v, &matrix );
++
++      if ( v.x > FT_OC_MAX_COORD_26_6 || v.x < -FT_OC_MAX_COORD_26_6 ||
++           v.y > FT_OC_MAX_COORD_26_6 || v.y < -FT_OC_MAX_COORD_26_6 )
 +      {
 +        coord_ok = FALSE;
 +        break;
 +      }
-+      sc->probe_pts[k].x = ft_oc_round_pos( sx );
-+      sc->probe_pts[k].y = ft_oc_round_pos( sy );
-+      sc->probe_tags[k]  = src->tags[k];
++      probe_pts[k]  = v;
++      probe_tags[k] = src->tags[k];
 +    }
 +    if ( !coord_ok )
 +      continue;
 +
-+    FT_MEM_COPY( sc->probe_cont, src->contours,
++    FT_MEM_COPY( probe_cont, src->contours,
 +                 (FT_ULong)src->n_contours * sizeof ( unsigned short ) );
 +
 +    if ( ft_oc_analyze_outline( &scaled, FALSE, sc, &st ) == FT_Err_Ok &&
@@ -1307,7 +1413,12 @@ index 0000000..c732d58
 +    }
 +  }
 +
-+  FT_Done_GlyphSlot( tmp_slot );
++Cleanup:
++  if ( tmp_slot )
++    FT_Done_GlyphSlot( tmp_slot );
++  FT_FREE( probe_pts );
++  FT_FREE( probe_tags );
++  FT_FREE( probe_cont );
 +
 +  if ( counted >= 3 && ( sum_f / (double)counted ) >= 0.85 )
 +  {
@@ -1404,8 +1515,8 @@ index 0000000..c732d58
 +    face->internal->optcomp_scratch = sc;
 +  }
 +
-+  /* Strike-level pixel-grid preservation bypass (cached per size). */
-+  if ( ft_oc_is_strike_pixel_grid( face, sc ) )
++  /* Strike-level pixel-grid preservation bypass (cached per full strike key). */
++  if ( ft_oc_is_strike_pixel_grid( face, load_flags, sc ) )
 +    return FT_Err_Ok;
 +
 +  error = ft_oc_analyze_outline(
@@ -1465,7 +1576,10 @@ index 0000000..c732d58
 +  FT_Outline_Translate( &slot->outline, -xstr / 2, -ystr / 2 );
 +
 +  /* Update untransformed glyph ink metrics cleanly via cbox deltas while
-+   * strictly preserving horiAdvance, vertAdvance, advance, and linearAdvances. */
++   * strictly preserving horiAdvance, vertAdvance, advance, and linearAdvances.
++   * Transformed glyphs leave untransformed slot->metrics intact (matching
++   * FreeType's FT_Load_Glyph contract) while bitmap presets/renders use the
++   * compensated transformed outline. */
 +  if ( ( load_flags & FT_LOAD_IGNORE_TRANSFORM ) != 0 ||
 +       face->internal->transform_flags == 0 )
 +  {
@@ -1486,6 +1600,14 @@ index 0000000..c732d58
 +      slot->metrics.width += dx_lo + dx_hi;
 +    if ( dy_lo + dy_hi > 0 )
 +      slot->metrics.height += dy_lo + dy_hi;
++
++    if ( FT_HAS_VERTICAL( face ) || slot->metrics.vertAdvance != 0 )
++    {
++      if ( dx_lo > 0 )
++        slot->metrics.vertBearingX -= dx_lo;
++      if ( dy_hi > 0 )
++        slot->metrics.vertBearingY -= dy_hi;
++    }
 +  }
 +
 +  return FT_Err_Ok;

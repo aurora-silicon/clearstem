@@ -1,125 +1,129 @@
-# Maintainer Discussion Notes: Experimental Optical Stem Compensation (PGOC & Hydraulic)
+# Maintainer & Desktop Evaluation Notes: Experimental Optical Smoothing (PGOC & Auto-Smooth)
 
 > **Status:** Experimental integration on Draft PR #15 (`experiment/pgoc-optical-compensation`).
-> Shipping defaults are **not** changed; no toolkit/compositor patches are introduced; no external upstream submissions have been opened.
+> Shipping defaults (`coretext`) are **not** changed; all existing presets are preserved; no toolkit/compositor patches are introduced in this PR; no external upstream submissions have been opened.
 
 ---
 
-## 1. Architectural Goal
+## 1. Product Philosophy & Automatic Smoothing Direction
 
-Provide a minimal, display-agnostic, foreground-agnostic, hinting-orthogonal optical stem compensation capability for outline rasterizers (**FreeType 2.15.0** and **Skrifa / Fontations**), exposing:
+Font smoothing should work as a single coherent **ON/OFF** feature that users simply enable and enjoy—automatically deriving the appropriate intervention from measurable glyph-geometry and rasterization properties rather than forcing users to pick between algorithms, display presets, gamma curves, or strength numbers (`0.35`, `0.60`, etc.). Optional continuous strength adjustment remains available for advanced evaluation, without making customization compensate for an inadequate automatic default.
 
-- **`pgoc`** — Anisotropic H/V stem-width measurement (opposite-direction segment pairing with hydraulic fallback), hairline protection for high-contrast serifs, and smooth interior-hole + inter-stroke clearance bounds.
-- **`hydraulic`** — Simpler isotropic comparison model using hydraulic stem width $w_{\mathrm{hyd}} = 2|A|/P$ + clearance bounds (no H/V segment pairing).
-- **Adjustable strength** (`0.0..=1.5` recommended UI range, `0.0..=2.0` hard bound), defaulting to **`off` (`0.0`)**.
+### Native 1× Typography Evaluation (24-Face Unseen Corpus + Visual Inspection)
 
-`strength = 0.35` (`PGOC_WEAK_SRGB_CANDIDATE_STRENGTH`) is treated as a **promising experimentally selected operating point** for stock sRGB compositors—**not** a universally validated optimum, and not optimized solely for `Ink/GT = 1.0`.
+Evaluated across the 24-face unseen corpus (`experiments/pgoc/results/unseen_audit_manifest.tsv`, 10–24 ppem) AND visually inspected at **native 1× viewing sizes** (`experiments/pgoc/results/snapshots/native1x_light_dark_columns.png`, `native1x_preservation_stress.png`) covering UI/prose (Inter 12/14/20px), high-contrast CFF serif (Source Serif 4 14px), monospace code (JetBrains Mono 12px), Thin 100→Black 900 weight ladder, dense CJK (`鬱鑿響鷹`), colored text, and transparent-FBO compositing:
+
+| Candidate | BoW/GT | WoB/GT | WoB/BoW | PhCV% (10–16) | Geom% | OptBr% | Dx 12–16 | Dx 20–24 | Compositor |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| Stock Linux (sRGB) | `0.967` | `1.028` | `1.062` | `0.29%` (`0.32%`) | `0.00%` | `10.22%` | `0.000` | `0.000` | Stock sRGB |
+| TRUE `coretext` v2 (`0004` + `SkMask 1.8/0.25`) | `0.964` | `1.499` | `1.555` | `1.16%` (`1.30%`) | `1.15%` | `33.46%` | `0.215` | `0.122` | 1D `SkMask` LUT |
+| macOS PR #13 (Ref Fit + sRGB) | `1.130` | `1.455` | `1.288` | `0.27%` (`0.31%`) | `0.77%` | `2.17%` | `0.157` | `0.263` | Stock sRGB (5× cache) |
+| PGOC `0.35` + stock sRGB | `1.008` | `1.069` | `1.060` | `0.28%` (`0.32%`) | `0.38%` | `4.73%` | `0.055` | `0.046` | Stock sRGB |
+| PGOC `0.60` + stock sRGB | `1.037` | `1.098` | `1.059` | `0.28%` (`0.31%`) | `0.51%` | `4.34%` | `0.094` | `0.079` | Stock sRGB |
+| PGOC `1.00` + stock sRGB | `1.091` | `1.153` | `1.057` | `0.27%` (`0.30%`) | `1.15%` | `3.19%` | `0.157` | `0.133` | Stock sRGB |
+| **`pgoc-auto` (Auto-Smooth, stock sRGB)** | **`1.060`** | **`1.122`** | **`1.058`** | **`0.28%` (`0.31%`)** | **`0.51%`** | **`3.96%`** | **`0.121`** | **`0.103`** | **Stock sRGB (0 toolkit patches)** |
+| *Research: `Auto-Smooth+` (+ 1D BalLUT 1.32/0.88)* | `1.033` | `1.083` | `1.048` | `0.41%` (`0.45%`) | `1.02%` | `8.17%` | `0.149` | `0.130` | 1D fg-luma LUT (`0.00 ΔE` FBO) |
+
+### Candid Aesthetic vs. Objective Preservation Trade-Offs
+
+1. **Why `PGOC 0.35 + sRGB` is visually too timid as an automatic default:** At native 1× viewing size, `0.35` (`Dx12-16 = 0.055 px`) is barely distinguishable from Stock Linux on light backgrounds—it hits `BoW/GT = 1.008` numerically, yet leaves 12px UI, 14px Source Serif 4, and 12px monospace looking frail and under-inked compared to `coretext`.
+2. **Why `coretext` v2 looks compelling on Light mode yet fails on Dark mode & thin counters:** `coretext` combines strong stem emboldening (`0.215 px`) with `SkMaskGamma(1.8, 0.25)`, which trims outer BoW halos for a crisp, velvety light-mode look—but causes severe **dark-mode bloom (`WoB/GT = 1.499`, `WoB/BoW = 1.555`)**, 4× worse subpixel phase shimmer (`1.16%`), and `33.46%` optical counter breakage.
+3. **Why `pgoc-auto` (`w0 = 2.10 px, delta_max = 0.105 px`, stock sRGB) is our best zero-toolkit-patch automatic mode:** Visually delivers noticeable optical solidity, smooth 20–32 ppem Retina continuity (`w0 = 2.10`), crisp serif hairlines, open dense CJK (`鬱鑿響鷹`), clear `100→900` weight separation, and near-identical Light/Dark weight (`WoB/BoW = 1.058`), while beating Stock Linux by 2.6× on optical counter breaks (`3.96%` vs `10.22%`) and requiring **zero** toolkit patches.
+4. **Why a polarity-balanced 1D `BalLUT` (`Auto-Smooth+`) remains worth future toolkit evaluation:** Pairing `Auto-PGOC` (`d = 0.135, w0 = 2.10`) with a compositor-safe 1D foreground-luma LUT (`g = 1.32, c = 0.25` on dark ink → `g = 0.88, c = 0.00` on light ink; `1×` glyph cache, `0.0000 ΔE` transparent-FBO drift, zero destination readback) captures CoreText's crisp light-mode edge polish with **the tightest Light/Dark balance (`WoB/BoW = 1.048`)** and zero dark-mode bloom—at the modest cost of `+0.13%` phase CV, `+4.2%` optical counter break (still better than stock), and toolkit LUT plumbing. It is kept out of production toolkits in this PR.
 
 ---
 
-## 2. FreeType 2.15.0 Integration Architecture
+## 2. FreeType 2.15.0 Integration & Hardening Fixes
 
 Patch: [`experiments/pgoc/patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch)
 
-### Minimal footprint (128 lines across existing files + 1 self-contained file)
+### Source-review findings resolved
 
-| File | Diff | Responsibility |
-|---|---|---|
-| `include/freetype/internal/ftobjs.h` | `+44` | Neutral `FT_Optical_Compensation_Mode` / `FT_OptCompConfigRec` in `FT_LibraryRec`; per-face lazy `optcomp_scratch`; strike-cached `optcomp_grid_state` + `(x_ppem, y_ppem)` in `FT_Size_InternalRec` |
-| `src/base/ftbase.c`, `src/base/ftbase.h` | `+6` | Unity-build inclusion of `ftoptcomp.c` (zero build-system changes) |
-| `src/base/ftobjs.c` | `+30` | Default init (`OFF`) in `FT_New_Library`, free scratch in `destroy_face`, suppress driver/autofit double-darkening via `face->internal->no_stem_darkening` during load when active, call `ft_optcomp_apply_slot` post-transform / pre-render |
-| `src/smooth/ftsmooth.c` | `+48/-3` | Minimal `FT_SERVICE_ID_PROPERTIES` exposing neutral `smooth:optical-compensation` and `smooth:optical-compensation-strength` via `FT_Property_Set`/`FT_Property_Get` and `FREETYPE_PROPERTIES` |
-| `src/base/ftoptcomp.c` | new | Self-contained pure-C implementation (**zero `libm` dependency**, zero project-branded API names) |
+1. **Exact outline & pixel parity (`test_ft_patch.c`, 1,301 assertions):** Replaced bitmap-sum assertions with **exact vertex-by-vertex outline** (`n_points`, `n_contours`, `contours[]`, `tags[]`, `points[k].x/y`) AND **exact pixel-by-pixel `memcmp` bitmap** equality against standalone `pgoc_geom.c` across TrueType (`InterVariable`, `JetBrainsMono`), CFF (`SourceSerif4`), Variable (`wght=400`), and CJK (`NotoSansCJK`) for `auto`, `pgoc:0.20`, `pgoc:0.35`, `pgoc:0.60`, `pgoc:1.00`, and `hydraulic:0.50`.
+2. **Bit-exact OFF regression check vs. pristine upstream FreeType 2.15.0:** Verified identical FNV-1a digest (`glyphs=156, hash=4f72fb7b927da3b4`) across outlines, bitmaps, horizontal & vertical metrics, and transformed loads between pristine upstream FreeType 2.15.0 and patched FreeType (`optcomp=off`).
+3. **Hardened strike-cache invalidation (`FT_Size_InternalRec`):** Cache key now tracks `optcomp_grid_x_scale` (16.16), `optcomp_grid_y_scale` (16.16), `optcomp_grid_has_matrix`, full 2×2 `optcomp_grid_matrix`, and `optcomp_grid_var_hash` (FNV-1a of `FT_Service_MultiMasters::get_mm_blend` normalized coordinates). Strike probing uses exact `FT_MulFix(x, x_scale)` / `FT_MulFix(y, y_scale)` + `FT_Vector_Transform`. Verified invalidation across fractional sizes (`13.25` vs `13.75`), nonuniform scales (`14×14` vs `14×20`), active transforms, and variable `wght` changes (`200` vs `800`).
+4. **Vertical & transformed glyph metrics:** Untransformed glyphs update `horiBearingX/Y`, `width`, `height`, AND `vertBearingX/Y` (`FT_HAS_VERTICAL` / `vertAdvance != 0`) while keeping `horiAdvance`, `vertAdvance`, `advance`, and `linear*Advance` strictly invariant. Transformed glyphs preserve untransformed `slot->metrics` (per FreeType's `FT_Load_Glyph` contract) and transformed `slot->advance` while compensating the transformed outline/bitmap cleanly.
+5. **Cache compatibility:** Verified bit-for-bit equality through FreeType `FTC_Manager` / `FTC_ImageCache` AND foreground-agnostic Cairo scaled-font glyph caching.
+6. **Arch `0001..0004` + `0005` coexistence:** Verified clean patch application, zero-warning build, and 1,301/1,301 runtime parity assertions on a combined `0004+0005` FreeType 2.15.0 library.
 
-### Key design invariants
+### Measured Memory & Performance Overhead (`bench_ft_pgoc.c`, 4 fonts: TT/CFF/Mono/CJK @ 14 ppem)
 
-1. **Zero ABI breakage / zero new exported symbols:** Configured exclusively through FreeType's standard `FT_Property_Set` / `FT_Property_Get` and `FREETYPE_PROPERTIES` (`smooth:optical-compensation=pgoc:0.35`, `smooth:optical-compensation=hydraulic:0.35`, `smooth:optical-compensation=off`).
-2. **Format-agnostic & no double-darkening:** Running at the post-load / post-transform outline stage in `FT_Load_Glyph` covers TrueType, CFF, CFF2, Type 1, and autohinted glyphs uniformly. While active (and unless the face opted out via `FT_PARAM_TAG_STEM_DARKENING = FALSE`), `face->internal->no_stem_darkening` is temporarily set to `1` around driver/autofit loading and restored unconditionally on both success and `Exit` paths—suppressing CFF/Type 1/autofitter double-darkening without touching driver internals.
-3. **Hinting-orthogonal:** Applies identically after `FT_LOAD_NO_HINTING` or `FT_LOAD_TARGET_LIGHT` (no forced continuous Y-alignment).
-4. **1× foreground-agnostic cache semantics:** Produces bit-exact identical coverage bitmaps regardless of foreground/background colors; no compositor or toolkit glyph-atlas expansion.
-5. **Glyph-slot ownership & metrics safety:**
-   - Skips non-outline slots, color faces (`FT_HAS_COLOR`), monochrome (`FT_LOAD_MONOCHROME` / `FT_RENDER_MODE_MONO`), unscaled (`FT_LOAD_NO_SCALE`), `FT_LOAD_NO_RECURSE`, `FT_LOAD_BITMAP_METRICS_ONLY`, zero-ppem, and per-face opted-out faces.
-   - Non-reentrant strike-level pixel-grid detection runs once per `(x_ppem, y_ppem)` using a temporary `FT_New_GlyphSlot` / `FT_Done_GlyphSlot` so the caller's `face->glyph` is never clobbered.
-   - `FT_Outline_EmboldenXY` validates orientation before modifying points; checking its return code guarantees zero half-mutated outline state on error.
-   - Untransformed `slot->metrics` (`horiBearingX`, `horiBearingY`, `width`, `height`) are updated via post-embolden `cbox` deltas while `horiAdvance`, `vertAdvance`, `advance`, `linearHoriAdvance`, and `linearVertAdvance` remain strictly invariant.
+- **Per-face persistent scratch (`sizeof(FT_OptCompScratchRec)`):** **`0 bytes`** when disabled (`optcomp_scratch == NULL`); **`38,932 bytes` (~38.0 KB)** per active `FT_Face` when enabled (`float` flattened points/segments + transient strike-probe buffers freed immediately after probe).
+- **Full `FT_Load_Glyph` + `FT_Render_Glyph` (13,200 uncached glyph loads):**
 
----
+| Build / Mode | µs / glyph | kGlyphs / s | Delta vs. Upstream |
+|---|---:|---:|---:|
+| Pristine Upstream 2.15.0 | `1.94 µs` | `514.4` | baseline |
+| Patched (`optcomp=off`) | `2.08 µs` | `479.6` | `+0.14 µs` (noise; bit-exact output) |
+| Patched (`hydraulic:0.35`) | `4.08 µs` | `244.9` | `+2.14 µs` on cache miss |
+| Patched (`pgoc:0.35`) | `4.87 µs` | `205.3` | `+2.93 µs` on cache miss |
+| Patched (`auto`) | `5.19 µs` | `192.8` | `+3.25 µs` on cache miss |
 
-## 3. Skrifa (Fontations) Integration Architecture
-
-Module: [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`)
-
-- Mirrors the FreeType math, constants, 1/64 px quantization, and hardening invariants directly in pure Rust.
-- `PgocPen<'a, P: OutlinePen>` wraps any `skrifa::outline::OutlinePen` (e.g., `kurbo::BezPath`, `vello`, `tiny-skia`) with a caller-reusable `PgocScratch` (zero steady-state allocations) and works identically with `DrawSettings::unhinted(...)` and `DrawSettings::hinted(...)`.
-- `detect_face_pixel_grid(&FontRef, ppem, coords, &mut PgocScratch)` mirrors FreeType's strike-level pixel-grid detector for caller strike caches.
-- Shipping `Mode::Stock`, `Mode::CoreText`, `DarkeningParams`, and `EmboldenPen` are untouched.
+*Known geometric nuance noted for maintainers:* On single-contour variable-font ribbons (e.g., `InterVariable.ttf` `'e'`, which has `n_contours=1`), interior hole clearance is absent (`c_eff=100`) and tiny vertical terminal notches can produce a smaller `w_x` than `w_hyd` at display sizes (`48 ppem`, yielding `0.14 px` on a `3.6 px` stem, `< 4%`). Ordinary multi-contour stemmed glyphs (`'H'`, `'n'`, CFF, static TTF) taper strictly with size.
 
 ---
 
-## 4. Hardening Summary (C11, FreeType 2.15.0, and Rust/Skrifa)
+## 3. Skrifa (Fontations) Reusable Storage Refactor (`rust/clearstem/src/pgoc.rs`)
 
-| Failure mode | Behavior |
-|---|---|
-| Invalid params (`NaN`, `Inf`, negative, out-of-range `mode`/`strength`/`w0`/`delta_max`/`w_min`/`rho_thin`/`beta_clear`) | Rejected with error (`PGOC_ERR_INVALID_PARAM` / `FT_Err_Invalid_Argument` / `PgocError::InvalidParam`); existing state untouched |
-| Extreme coordinates (`> ~8M px`) or malformed contour arrays | Rejected cleanly (`PGOC_ERR_INVALID_OUTLINE` / safe skip in FT / `PgocError::InvalidOutline`); outline untouched |
-| Degenerate / zero-area / collinear / empty outlines | Safe no-op (`bypassed = 1`, `dx = dy = 0`); outline untouched |
-| Scratch point overflow (`> 4096` flattened pts) or contour overflow (`> 256` contours) | Explicit `scratch_overflow = 1` safe no-op (never computes partial geometry with truncated holes); outline bit-exact untouched |
-| Scratch H/V segment table overflow (`> 128` V or H segments, while all contours/area/clearance fit) | Explicit `fallback_hydraulic = 1`: gracefully uses exact `w_hyd` + exact `c_eff` clearance cap |
-| FreeType `FT_Outline_Decompose` / `FT_Outline_EmboldenXY` error | Error checked and propagated; `FT_Outline_Translate` skipped; no half-mutated outline |
-
-Verified by:
-- C hardening suite: `experiments/pgoc/tests/test_pgoc_hardening.c` (48 assertions, `-Wall -Wextra -Werror`)
-- Live patched `libfreetype.so.6` suite: `experiments/pgoc/tests/test_ft_patch.c` (40 assertions; bit-exact parity `ref_ink = 6391 == ft_pgoc_ink = 6391` against standalone `pgoc_geom.c`)
-- Rust/Skrifa suite: `cargo test --all-features` and `cargo test --no-default-features` (`RUSTFLAGS="-D warnings"`, 11/11 tests passing)
+- `PgocScratch` now owns genuinely reusable flat input/output/embolden buffers (`in_cmds`, `in_contours`, `out_cmds`, `emb_pts`, `emb_pt_ranges`, `emb_shifted`) alongside its analysis buffers.
+- `PgocPen<'a, P: OutlinePen>`, `detect_face_pixel_grid`, and `compensate_in_scratch` execute with **0 steady-state heap allocations per glyph**, proved directly by a thread-local counting `#[global_allocator]` test (`pgoc_pen_zero_steady_state_allocations`) across repeated TTF and CFF draws.
+- Added `PgocParams::auto()` and `PgocParams::auto_scaled(scale)` matching FreeType `smooth:optical-compensation=auto`.
+- Convenience function `compensate_contours` is accurately documented as allocating its returned `Vec<Vec<ContourCmd>>`.
+- `RUSTFLAGS="-D warnings" cargo test --all-features` (12/12) and `--no-default-features` (6/6) pass cleanly.
 
 ---
 
-## 5. Real Application Evaluation (Pango + Cairo) vs. Shipping `coretext`
+## 4. Practical Desktop Evaluation: Install, Switch Modes & Clean Rollback
 
-Rendered via actual Pango 1.58.2 + Cairo 1.18.6 (`experiments/pgoc/src/app_eval_pango.c`), linking our patched `libfreetype.so.6` with **unmodified stock sRGB Cairo** (`CLEARSTEM_CAIRO_GAMMA=0`, zero toolkit patches) against shipping `coretext` (`0004` + `SkMaskGamma(1.8, 0.25)`):
+> **Note:** On Arch Linux, `experiments/pgoc/arch/freetype2-clearstem-pgoc/PKGBUILD` layers `0005` (default OFF) cleanly on top of shipping `0001..0004`, so **all shipping presets (`coretext`, `oled`, `accurate`, `retina`, `stock`) remain 100% functional** even while the experimental package is installed.
 
-| Configuration | Light Panel Ink Proxy | Dark Panel Ink Proxy | Dark / Light Ratio | Visual Assessment |
-|---|---:|---:|---:|---|
-| 1. Stock Linux (sRGB) | `17136.7` | `16619.2` | `0.970` | Clean & faithful, slightly airy at 10.5–14px |
-| 2. Shipping `coretext` | `22580.7` (`+31.8%`) | `18982.5` (`+14.2%`) | `0.841` | Noticeably heavier on light theme; shifts Inter 400 toward Medium, thickens Liberation Serif hairlines, muddies dense CJK (`鬱憂警響驚`), strong Light/Dark asymmetry |
-| 3. **PGOC `0.35` + stock sRGB** | `18039.3` (`+5.3%`) | `17463.7` (`+5.1%`) | `0.968` | Subtle, tasteful optical solidity; preserves Inter 100/300/400/700 weight separation, Liberation Serif hairlines, crisp dense CJK, and near-identical Light/Dark balance |
-| 4. PGOC `0.50` + stock sRGB | `18472.3` (`+7.8%`) | `17865.8` (`+7.5%`) | `0.967` | Richer optical presence for users preferring slightly firmer strokes, still far cleaner than `coretext` on serifs & CJK |
-| 5. Hydraulic `0.35` + stock sRGB | `18100.3` (`+5.6%`) | `17520.4` (`+5.4%`) | `0.968` | Nearly identical to PGOC on sans/mono; marginally heavier on serif hairlines |
+### A. Install experimental FreeType + CLI (opt-in)
 
-Hinting orthogonality in Pango + Cairo (`hintslight` via isolated Fontconfig):
-- `Stock + hintslight`: `17603.6` → `PGOC 0.35 + hintslight`: `18528.5` (`+5.25%`, matching `hintnone`'s `+5.27%`).
+```bash
+# 1. Build and install experimental FreeType 2.15.0 (0001..0004 + 0005, default OFF)
+cd experiments/pgoc/arch/freetype2-clearstem-pgoc
+makepkg -si
 
-Comparison sheets saved in `experiments/pgoc/results/app_eval/`:
-- `light_5way_pango_cairo.png`, `dark_5way_pango_cairo.png`, `hinting_orthogonality_pango_cairo.png`, `light_zoom2x_crops.png`, `dark_zoom2x_crops.png`.
+# 2. Install or run the updated clearstem CLI from this branch
+sudo install -Dm755 bin/clearstem /usr/local/bin/clearstem
+```
+
+### B. Switch between automatic mode, fixed strengths, and custom values
+
+All experimental PGOC / Hydraulic commands automatically configure **stock compositor behavior** and explicitly zero **all** legacy Clearstem / `cairo-macos` / `gtk4` / `freetype` gamma and stem-darkening variables (`CLEARSTEM_MODE=stock`, `CLEARSTEM_CAIRO_GAMMA=0`, `CLEARSTEM_GTK_GAMMA=0`, `CAIRO_MACOS_GAMMA=0`, `CLEARSTEM_FT_GAMMA=1.0`, `FREETYPE_MACOS_GAMMA=1.0`, `CLEARSTEM_DARKEN=0`, `FREETYPE_MACOS_DARKEN=0`), verified bit-exact against host `libcairo` in Pango+Cairo:
+
+```bash
+clearstem preset pgoc-auto     # Automatic ON mode (w0=2.10, d=0.105, stock sRGB)
+clearstem preset pgoc-0.20     # Subtle PGOC (strength 0.20)
+clearstem preset pgoc-0.35     # Light/balanced PGOC (strength 0.35)
+clearstem preset pgoc-0.60     # Medium PGOC (strength 0.60)
+clearstem preset pgoc-1.00     # Full PGOC (strength 1.00)
+
+# Continuous custom strength (any float in 0.0..2.0) or hydraulic comparison:
+clearstem pgoc 0.45
+clearstem pgoc auto:0.85
+clearstem hydraulic 0.35
+
+# Inspect active state:
+clearstem status
+```
+
+Restart open apps (or open a new window) to observe changes; note that live Pango+Cairo verification confirms monotonic Light/Dark scaling (`+2.7%` at `0.20`, `+5.2%` at `0.35`, `+8.2%` at `0.60`, `+10.9%` at `pgoc-auto`, `+15.2%` at `1.00`) with zero legacy gamma leakage (`cmp` bit-exact against isolated clean environment).
+
+### C. Clean Rollback to Shipping `coretext`
+
+```bash
+# 1. Restore shipping coretext runtime configuration immediately:
+clearstem preset coretext
+
+# 2. (Optional) Revert FreeType package to standard freetype2-clearstem or Arch stock:
+cd arch/freetype2-clearstem && makepkg -si
+# — or to revert to Arch upstream FreeType:
+# sudo pacman -S freetype2
+```
 
 ---
 
-## 6. Where Genuinely Linear-Light Compositing Requires a Different Response
+## 5. Linear-Light Compositing (Kept as Separate Research Problem)
 
-Sweep (`experiments/pgoc/src/linear_vs_srgb_sweep.c`, 4 typefaces × 6 sizes `10–24 ppem` × 12 glyphs, perceived CIE `L*` ink vs. uncompensated outline coverage GT):
-
-| Blend Space | PGOC Strength | BoW / GT | WoB / GT | WoB / BoW | 10–16 BoW | 10–16 WoB | 20–24 Avg | Mean `dx` (px) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **sRGB** | `0.00` | `0.969` | `1.028` | `1.060` | `0.964` | `1.032` | `1.000` | `0.0000` |
-| **sRGB** | `0.20` | `0.994` | `1.052` | `1.059` | `0.993` | `1.061` | `1.014` | `0.0302` |
-| **sRGB** | **`0.35`** | **`1.016`** | **`1.074`** | **`1.057`** | **`1.022`** | **`1.090`** | **`1.023`** | **`0.0573`** |
-| **sRGB** | `0.50` | `1.038` | `1.096` | `1.056` | `1.047` | `1.116` | `1.037` | `0.0843` |
-| **sRGB** | `1.00` | `1.107` | `1.165` | `1.053` | `1.131` | `1.199` | `1.078` | `0.1650` |
-| **Linear (IEC)** | `0.00` | **`0.653`** | **`1.378`** | **`2.110`** | `0.604` | `1.439` | `1.003` | `0.0000` |
-| **Linear (IEC)** | `0.35` | `0.693` | `1.433` | `2.066` | `0.653` | `1.507` | `1.028` | `0.0573` |
-| **Linear (IEC)** | `1.00` | `0.776` | `1.533` | `1.976` | `0.750` | `1.627` | `1.086` | `0.1650` |
-| **Linear (IEC)** | `1.50` | `0.836` | `1.604` | `1.917` | `0.822` | `1.712` | `1.126` | `0.2432` |
-
-### Takeaway for upstream maintainers
-
-- **sRGB / encoded-space stacks (Cairo, GTK, Qt, Skia sRGB):** sRGB's `~2.2` curve already sits close to CIE `L*` perceptual linearity (`WoB/BoW = 1.06×`). A weak, foreground-agnostic outline compensation (`~0.25–0.50`, experimental candidate `0.35`) gives clean optical stability with `1×` glyph caching and **zero** compositor changes.
-- **Genuinely linear-light compositors (Vello, linear `wgpu`/HDR render targets, Skia linear FBOs):** Linear-light alpha blending creates an inherent **`2.11×` WoB/BoW perceptual asymmetry** (`BoW/GT = 0.653`, `WoB/GT = 1.378` at `strength = 0`). Increasing foreground-agnostic outline expansion alone **cannot** fix both polarities: raising strength to `1.50` lifts BoW to `0.836` while inflating WoB to `1.604` (`1.712` at `10–16 ppem`).
-- Therefore, genuinely linear-light renderers require a **different, polarity-aware optical compensation response** (e.g., foreground-luminance-conditioned compensation—stronger positive stem compensation for dark-on-light foregrounds and near-zero or mild thinning for light-on-dark foregrounds—or compositor-side perceptual coverage remapping), **not** `C2_TRUE` background readback in production compositors and **not** applying the sRGB scalar globally in linear light.
-
----
-
-## 7. Open Questions for Upstream Discussion
-
-1. **PGOC vs. Hydraulic complexity trade-off:** Hydraulic (`2|A|/P` + clearance cap) eliminates H/V segment pairing (`~120` fewer lines) and performs within `~0.3%` ink of PGOC on sans/mono, while PGOC adds measurable hairline protection on high-contrast serifs. Is the anisotropic hairline safeguard worth the extra complexity upstream?
-2. **Module ownership in FreeType:** Should a format-agnostic optical compensation property live on `smooth` (as prototyped here for zero new symbols), on a dedicated library-level API (`FT_Library_SetOpticalCompensation`), or via `FT_DRIVER` properties?
-3. **User strength preference across stacks:** Weak `0.35` preserves typeface weight faithfully on sRGB, whereas users migrating from `coretext` / macOS smoothing may prefer `0.50–0.75`. Exposing a single continuous strength control (`0.0..1.5`) cleanly separates algorithm design from taste.
+As documented in `experiments/pgoc/src/linear_vs_srgb_sweep.c`, genuinely linear-light compositors (`GL_FRAMEBUFFER_SRGB` / linear Vello / HDR targets) exhibit a `2.11×` WoB/BoW perceptual asymmetry at `strength = 0` (`BoW/GT = 0.653`, `WoB/GT = 1.378`). Foreground-agnostic geometry compensation alone cannot solve both polarities in linear light and is explicitly kept separate from this sRGB/desktop evaluation work; no `C2_TRUE` destination readback or hardware-specific policy is introduced.
