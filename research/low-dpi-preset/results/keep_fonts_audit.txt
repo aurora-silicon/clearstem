@@ -1,0 +1,66 @@
+=== Profile: baseline_no_clearstem ===
+  [MATCH  ] sans-serif           -> Liberation Sans | hint=True style=1 rgba= lcd=1
+  [MATCH  ] serif                -> Liberation Serif | hint=True style=1 rgba= lcd=1
+  [MATCH  ] monospace            -> JetBrainsMono Nerd Font | hint=True style=1 rgba= lcd=1
+  [MATCH  ] ui-monospace         -> Liberation Sans | hint=True style=1 rgba= lcd=1
+  [MATCH  ] system-ui            -> Liberation Sans | hint=True style=1 rgba= lcd=1
+  [MATCH  ] sans-serif:lang=ar   -> Noto Naskh Arabic | hint=True style=1 rgba= lcd=1
+  [MATCH  ] serif:lang=ar        -> Noto Naskh Arabic | hint=True style=1 rgba= lcd=1
+  [MATCH  ] monospace:lang=ar    -> Noto Naskh Arabic | hint=True style=1 rgba= lcd=1
+  Summary: 8/8 fallback chains preserved identically
+
+=== Profile: old_buggy_60_clearstem ===
+  [MUTATED] sans-serif           -> Inter | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Liberation Sans', 'Adwaita Sans', 'Adwaita Sans', 'Noto Sans Arabic']
+            profile  stack: ['Inter', 'Inter', 'Noto Sans Arabic', 'Noto Naskh Arabic']
+  [MUTATED] serif                -> Source Serif 4 | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Liberation Serif', 'Liberation Serif', 'Noto Serif', 'Noto Sans Arabic']
+            profile  stack: ['Source Serif 4', 'Noto Serif', 'Noto Sans Arabic', 'Noto Naskh Arabic']
+  [MATCH  ] monospace            -> JetBrainsMono Nerd Font | hint=False style=0 rgba=5 lcd=0
+  [MUTATED] ui-monospace         -> Inter | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Liberation Sans', 'Noto Naskh Arabic', 'JetBrainsMono Nerd Font', 'Noto Color Emoji']
+            profile  stack: ['Inter', 'Inter', 'Noto Naskh Arabic', 'Noto Sans']
+  [MUTATED] system-ui            -> Inter | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Liberation Sans', 'Noto Naskh Arabic', 'JetBrainsMono Nerd Font', 'Noto Color Emoji']
+            profile  stack: ['Inter', 'Inter', 'Noto Naskh Arabic', 'Noto Sans']
+  [MUTATED] sans-serif:lang=ar   -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Noto Naskh Arabic', 'Liberation Sans', 'Adwaita Sans', 'Adwaita Sans']
+            profile  stack: ['Noto Naskh Arabic', 'Inter', 'Inter', 'Noto Sans']
+  [MUTATED] serif:lang=ar        -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+            baseline stack: ['Noto Naskh Arabic', 'Liberation Serif', 'Liberation Serif', 'Noto Serif']
+            profile  stack: ['Noto Naskh Arabic', 'Source Serif 4', 'Noto Serif', 'Noto Color Emoji']
+  [MATCH  ] monospace:lang=ar    -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+  Summary: 2/8 fallback chains preserved identically
+
+=== Profile: fixed_keep_fonts_rendering_only ===
+  [MATCH  ] sans-serif           -> Liberation Sans | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] serif                -> Liberation Serif | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] monospace            -> JetBrainsMono Nerd Font | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] ui-monospace         -> Liberation Sans | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] system-ui            -> Liberation Sans | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] sans-serif:lang=ar   -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] serif:lang=ar        -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+  [MATCH  ] monospace:lang=ar    -> Noto Naskh Arabic | hint=False style=0 rgba=5 lcd=0
+  Summary: 8/8 fallback chains preserved identically
+
+=== Profile: exp_lowdpi_gray ===
+  [MATCH  ] sans-serif           -> Liberation Sans | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] serif                -> Liberation Serif | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] monospace            -> JetBrainsMono Nerd Font | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] ui-monospace         -> Liberation Sans | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] system-ui            -> Liberation Sans | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] sans-serif:lang=ar   -> Noto Naskh Arabic | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] serif:lang=ar        -> Noto Naskh Arabic | hint=True style=1 rgba=5 lcd=0
+  [MATCH  ] monospace:lang=ar    -> Noto Naskh Arabic | hint=True style=1 rgba=5 lcd=0
+  Summary: 8/8 fallback chains preserved identically
+
+=== Profile: exp_lowdpi_rgb ===
+  [MATCH  ] sans-serif           -> Liberation Sans | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] serif                -> Liberation Serif | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] monospace            -> JetBrainsMono Nerd Font | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] ui-monospace         -> Liberation Sans | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] system-ui            -> Liberation Sans | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] sans-serif:lang=ar   -> Noto Naskh Arabic | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] serif:lang=ar        -> Noto Naskh Arabic | hint=True style=1 rgba=1 lcd=1
+  [MATCH  ] monospace:lang=ar    -> Noto Naskh Arabic | hint=True style=1 rgba=1 lcd=1
+  Summary: 8/8 fallback chains preserved identically

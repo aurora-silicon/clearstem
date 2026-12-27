@@ -1,0 +1,97 @@
+font,script,hint_mode,render_mode,af_darken,tt_darken,ink_sum,delta_vs_off_pct,bitmap_hash,active_driver
+Adwaita Sans,Latin,hintnone,gray,0,0,37.0353,+0.00,d38213f1bad7186d,baseline_off
+Adwaita Sans,Latin,hintnone,gray,1,0,37.0353,+0.00,d38213f1bad7186d,no_effect
+Adwaita Sans,Latin,hintnone,gray,0,1,42.0196,+13.46,004ac156ed06d0ac,truetype_active
+Adwaita Sans,Latin,hintnone,gray,1,1,42.0196,+13.46,004ac156ed06d0ac,truetype_only_no_double
+Adwaita Sans,Latin,hintnone,lcd,0,0,36.8431,+0.00,441cd0d98eef061e,baseline_off
+Adwaita Sans,Latin,hintnone,lcd,1,0,36.8431,+0.00,441cd0d98eef061e,no_effect
+Adwaita Sans,Latin,hintnone,lcd,0,1,41.7333,+13.27,22bcd368091be0dd,truetype_active
+Adwaita Sans,Latin,hintnone,lcd,1,1,41.7333,+13.27,22bcd368091be0dd,truetype_only_no_double
+Adwaita Sans,Latin,hintslight,gray,0,0,35.7059,+0.00,2603dc4d3b9666d6,baseline_off
+Adwaita Sans,Latin,hintslight,gray,1,0,37.9804,+6.37,2aa124472d06ed2e,autofitter_active
+Adwaita Sans,Latin,hintslight,gray,0,1,35.7059,+0.00,2603dc4d3b9666d6,no_effect
+Adwaita Sans,Latin,hintslight,gray,1,1,37.9804,+6.37,2aa124472d06ed2e,autofitter_only_no_double
+Adwaita Sans,Latin,hintslight,lcd,0,0,35.6497,+0.00,1e46fdea35fe978f,baseline_off
+Adwaita Sans,Latin,hintslight,lcd,1,0,37.9229,+6.38,c42da3256d1da0da,autofitter_active
+Adwaita Sans,Latin,hintslight,lcd,0,1,35.6497,+0.00,1e46fdea35fe978f,no_effect
+Adwaita Sans,Latin,hintslight,lcd,1,1,37.9229,+6.38,c42da3256d1da0da,autofitter_only_no_double
+Adwaita Sans,Latin,hintfull,gray,0,0,37.3922,+0.00,7639a3fb591bc756,baseline_off
+Adwaita Sans,Latin,hintfull,gray,1,0,37.3922,+0.00,7639a3fb591bc756,no_effect
+Adwaita Sans,Latin,hintfull,gray,0,1,37.3922,+0.00,7639a3fb591bc756,no_effect
+Adwaita Sans,Latin,hintfull,gray,1,1,37.3922,+0.00,7639a3fb591bc756,neither_active
+Adwaita Sans,Latin,hintfull,lcd,0,0,35.6497,+0.00,1e46fdea35fe978f,baseline_off
+Adwaita Sans,Latin,hintfull,lcd,1,0,35.6497,+0.00,1e46fdea35fe978f,no_effect
+Adwaita Sans,Latin,hintfull,lcd,0,1,35.6497,+0.00,1e46fdea35fe978f,no_effect
+Adwaita Sans,Latin,hintfull,lcd,1,1,35.6497,+0.00,1e46fdea35fe978f,neither_active
+Noto Serif,Latin,hintnone,gray,0,0,30.4431,+0.00,853ae18641bc54a4,baseline_off
+Noto Serif,Latin,hintnone,gray,1,0,30.4431,+0.00,853ae18641bc54a4,no_effect
+Noto Serif,Latin,hintnone,gray,0,1,35.0196,+15.03,95db6a08f06d582d,truetype_active
+Noto Serif,Latin,hintnone,gray,1,1,35.0196,+15.03,95db6a08f06d582d,truetype_only_no_double
+Noto Serif,Latin,hintnone,lcd,0,0,30.2170,+0.00,7afb210508c00f41,baseline_off
+Noto Serif,Latin,hintnone,lcd,1,0,30.2170,+0.00,7afb210508c00f41,no_effect
+Noto Serif,Latin,hintnone,lcd,0,1,34.7425,+14.98,28454499748ea7df,truetype_active
+Noto Serif,Latin,hintnone,lcd,1,1,34.7425,+14.98,28454499748ea7df,truetype_only_no_double
+Noto Serif,Latin,hintslight,gray,0,0,30.2784,+0.00,a661a3a91d205504,baseline_off
+Noto Serif,Latin,hintslight,gray,1,0,33.6235,+11.05,75852b70f1e126cb,autofitter_active
+Noto Serif,Latin,hintslight,gray,0,1,30.2784,+0.00,a661a3a91d205504,no_effect
+Noto Serif,Latin,hintslight,gray,1,1,33.6235,+11.05,75852b70f1e126cb,autofitter_only_no_double
+Noto Serif,Latin,hintslight,lcd,0,0,29.8510,+0.00,22ee532c7f77fe1b,baseline_off
+Noto Serif,Latin,hintslight,lcd,1,0,33.5425,+12.37,70d1b5fde28776ad,autofitter_active
+Noto Serif,Latin,hintslight,lcd,0,1,29.8510,+0.00,22ee532c7f77fe1b,no_effect
+Noto Serif,Latin,hintslight,lcd,1,1,33.5425,+12.37,70d1b5fde28776ad,autofitter_only_no_double
+Noto Serif,Latin,hintfull,gray,0,0,29.3490,+0.00,7e7fa3d4114be2e3,baseline_off
+Noto Serif,Latin,hintfull,gray,1,0,29.3490,+0.00,7e7fa3d4114be2e3,no_effect
+Noto Serif,Latin,hintfull,gray,0,1,33.8196,+15.23,2e9cee06225940af,truetype_active
+Noto Serif,Latin,hintfull,gray,1,1,33.8196,+15.23,2e9cee06225940af,truetype_only_no_double
+Noto Serif,Latin,hintfull,lcd,0,0,28.9464,+0.00,784d25eba6d9df31,baseline_off
+Noto Serif,Latin,hintfull,lcd,1,0,28.9464,+0.00,784d25eba6d9df31,no_effect
+Noto Serif,Latin,hintfull,lcd,0,1,33.3987,+15.38,13ecf14328bc3885,truetype_active
+Noto Serif,Latin,hintfull,lcd,1,1,33.3987,+15.38,13ecf14328bc3885,truetype_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,gray,0,0,34.3529,+0.00,da44c1a01413bbe1,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,gray,1,0,34.3529,+0.00,da44c1a01413bbe1,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,gray,0,1,39.2745,+14.33,6b69338b15fbef72,truetype_active
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,gray,1,1,39.2745,+14.33,6b69338b15fbef72,truetype_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,lcd,0,0,34.5399,+0.00,ad9e7628e85e34a8,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,lcd,1,0,34.5399,+0.00,ad9e7628e85e34a8,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,lcd,0,1,39.3124,+13.82,b2f1e64aa25647d1,truetype_active
+JetBrainsMono Nerd Font,Latin/Mono,hintnone,lcd,1,1,39.3124,+13.82,b2f1e64aa25647d1,truetype_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,gray,0,0,32.9647,+0.00,cab7b5582de51a59,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,gray,1,0,37.5490,+13.91,5dadee36ae2fdace,autofitter_active
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,gray,0,1,32.9647,+0.00,cab7b5582de51a59,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,gray,1,1,37.5490,+13.91,5dadee36ae2fdace,autofitter_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,lcd,0,0,33.1804,+0.00,7dce38b089f7e508,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,lcd,1,0,37.6170,+13.37,0ddf672130d95e20,autofitter_active
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,lcd,0,1,33.1804,+0.00,7dce38b089f7e508,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintslight,lcd,1,1,37.6170,+13.37,0ddf672130d95e20,autofitter_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,gray,0,0,38.5176,+0.00,0179c4bda82a2c0d,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,gray,1,0,38.5176,+0.00,0179c4bda82a2c0d,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,gray,0,1,43.3569,+12.56,ceafb487d4738ca3,truetype_active
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,gray,1,1,43.3569,+12.56,ceafb487d4738ca3,truetype_only_no_double
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,lcd,0,0,38.3242,+0.00,f05d36b10020c565,baseline_off
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,lcd,1,0,38.3242,+0.00,f05d36b10020c565,no_effect
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,lcd,0,1,43.1987,+12.72,f3e968005c4607fe,truetype_active
+JetBrainsMono Nerd Font,Latin/Mono,hintfull,lcd,1,1,43.1987,+12.72,f3e968005c4607fe,truetype_only_no_double
+Noto Sans Arabic,Arabic,hintnone,gray,0,0,28.9882,+0.00,55971285b6a35d57,baseline_off
+Noto Sans Arabic,Arabic,hintnone,gray,1,0,28.9882,+0.00,55971285b6a35d57,no_effect
+Noto Sans Arabic,Arabic,hintnone,gray,0,1,33.3961,+15.21,08702a1c1cd8b55f,truetype_active
+Noto Sans Arabic,Arabic,hintnone,gray,1,1,33.3961,+15.21,08702a1c1cd8b55f,truetype_only_no_double
+Noto Sans Arabic,Arabic,hintnone,lcd,0,0,28.8824,+0.00,ff5ff9f46f85ba6c,baseline_off
+Noto Sans Arabic,Arabic,hintnone,lcd,1,0,28.8824,+0.00,ff5ff9f46f85ba6c,no_effect
+Noto Sans Arabic,Arabic,hintnone,lcd,0,1,33.3124,+15.34,9fee56fbde51f0eb,truetype_active
+Noto Sans Arabic,Arabic,hintnone,lcd,1,1,33.3124,+15.34,9fee56fbde51f0eb,truetype_only_no_double
+Noto Sans Arabic,Arabic,hintslight,gray,0,0,28.5451,+0.00,c456aa032e0a537e,baseline_off
+Noto Sans Arabic,Arabic,hintslight,gray,1,0,33.5804,+17.64,caf7dcf0922aa874,autofitter_active
+Noto Sans Arabic,Arabic,hintslight,gray,0,1,28.5451,+0.00,c456aa032e0a537e,no_effect
+Noto Sans Arabic,Arabic,hintslight,gray,1,1,33.5804,+17.64,caf7dcf0922aa874,autofitter_only_no_double
+Noto Sans Arabic,Arabic,hintslight,lcd,0,0,28.5320,+0.00,3ad3bef14bef8504,baseline_off
+Noto Sans Arabic,Arabic,hintslight,lcd,1,0,33.5059,+17.43,9be8fb923e925ab3,autofitter_active
+Noto Sans Arabic,Arabic,hintslight,lcd,0,1,28.5320,+0.00,3ad3bef14bef8504,no_effect
+Noto Sans Arabic,Arabic,hintslight,lcd,1,1,33.5059,+17.43,9be8fb923e925ab3,autofitter_only_no_double
+Noto Sans Arabic,Arabic,hintfull,gray,0,0,28.7216,+0.00,dde3a007b602d7e3,baseline_off
+Noto Sans Arabic,Arabic,hintfull,gray,1,0,28.7216,+0.00,dde3a007b602d7e3,no_effect
+Noto Sans Arabic,Arabic,hintfull,gray,0,1,33.1725,+15.50,0fbb673701dd83dc,truetype_active
+Noto Sans Arabic,Arabic,hintfull,gray,1,1,33.1725,+15.50,0fbb673701dd83dc,truetype_only_no_double
+Noto Sans Arabic,Arabic,hintfull,lcd,0,0,28.7007,+0.00,b0d011c0bbf18a5d,baseline_off
+Noto Sans Arabic,Arabic,hintfull,lcd,1,0,28.7007,+0.00,b0d011c0bbf18a5d,no_effect
+Noto Sans Arabic,Arabic,hintfull,lcd,0,1,33.0876,+15.29,b541b249f06bad93,truetype_active
+Noto Sans Arabic,Arabic,hintfull,lcd,1,1,33.0876,+15.29,b541b249f06bad93,truetype_only_no_double
