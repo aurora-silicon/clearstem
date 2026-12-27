@@ -19,7 +19,7 @@ Pure Outline (FT_LOAD_NO_SCALE × ppem/upem)
                Invariants: foreground-luminance polarity handling in compositor (0 extra glyph atlas bytes)
 ```
 
-Every stage allocates zero steady-state heap memory inside the inner glyph loop (reusing a single `GeomScratch` workspace struct).
+Every stage in the audited harness ([`harness/audit_harness.c`](harness/audit_harness.c)) allocates **verified zero (`0`) steady-state heap memory** inside Stage 2 by copying outlines into preallocated `GeomScratch` arrays. *(Audit correction: v1 `ref_renderer.c` had mistakenly called `FT_Outline_New()` inside `apply_stage2_geometry()`; fixed and instrumented in `audit_harness.c`.)*
 
 ---
 
@@ -35,7 +35,7 @@ $$\delta_{\text{raw}}(w, s) = s \cdot \frac{\delta_{\max}}{1 + (w / w_0)^2} \cdo
 
 $$\delta_{\text{opt}}(w, s) = \delta_{\text{rel}} \cdot \tanh\!\left(\frac{\delta_{\text{raw}}(w, s)}{\delta_{\text{rel}}}\right), \qquad \delta_{\text{rel}} = s \cdot \rho \cdot w$$
 
-with physically anchored constants:
+with **physically anchored structure** (`(1 + (w/w0)^2)^(-1)` decay, `c·tanh(x/c)` saturation) and **empirically chosen constants** (dev-only sensitivity audited in [`06-methodological-audit.md`](06-methodological-audit.md#item-11--derived-vs-empirical-constants-dev-only-sensitivity-sweep--simpler-alternative)):
 - $\delta_{\max} = 0.16\text{ px}$ per edge (`0.32 px` asymptotic total expansion ceiling),
 - $w_0 = 1.80\text{ px}$ (Nyquist transition width — remains gently active through `20–28 ppem` Retina Regular text where $w \approx 1.5\text{–}2.1\text{ px}$, then smoothly approaches zero at display sizes with **zero cliffs**),
 - $w_{\min} = 0.55\text{ px}$ and $\rho = 0.14$ (proportional thin-stem guard ensuring a `wght=200` Thin stem is never fattened by more than `~28%` total relative to itself, preserving the `Thin → Regular → Bold` weight hierarchy).
@@ -57,11 +57,11 @@ with physically anchored constants:
 
 ### 2.3 Candidate B — Fast Analytical Approximation (`G4`: **PGOC** — Principled Geometry-Aware Optical Compensation)
 
-`G4` approximates `G3` in **$O(N)$ time and `0` heap allocations** (`2.56 µs/glyph` held-out — **`37×` faster than `G3`**, only **`+1.1 µs/glyph`** over unmodified identity rasterization!):
+`G4` approximates `G3` in **$O(N)$ time and `0` heap allocations** (`3.07 µs/glyph` isolated Stage-2 cost on unseen faces — **`39×` faster than `G3`'s `119 µs`**, though `3.3×` slower than `A4`'s `0.93 µs` metadata lookup). We also evaluate a **simpler upstream candidate `G5` (`A9_simple_hyd_c2`)** that drops step 2's H/V segment pairing entirely and uses only hydraulic width $w_{\text{hyd}} = 2|A|/P$ + step 4's hole-clearance cap (~50% less code; see [`06-methodological-audit.md`](06-methodological-audit.md) for the exact trade-off):
 
-1. **Automatic Pixel-Aligned Bypass ($g_{\text{pixel}}$):** On coarse-flattened contours (`0.15 px` tolerance, exact on line segments), compute the fraction $f_{\text{grid}}$ of H/V segments ($\text{len} \ge 0.40\text{ px}$) whose coordinate lies within `1/32 px` of an integer pixel line. Gate all geometry modification by:
+1. **Pixel-Aligned Bypass ($g_{\text{pixel}}$):** On coarse-flattened contours (`0.15 px` tolerance, exact on line segments), compute the fraction $f_{\text{grid}}$ of H/V segments ($\text{len} \ge 0.40\text{ px}$) whose coordinate lies within `1/32 px` of an integer pixel line. Gate all geometry modification by:
    $$g_{\text{pixel}} = 1 - \operatorname{smoothstep}(0.82, 0.94, f_{\text{grid}})$$
-   When $f_{\text{grid}} \ge 0.94$ (e.g. `Unbroken-Regular` at `10` and `20 ppem`, or synthetic pixel-grid fonts), $g_{\text{pixel}} = 0$ identically — **doing nothing** and also signaling the compositor to bypass contrast warping for bit-exact `0.00%` pixel modification!
+   When $f_{\text{grid}} \ge 0.94$ (e.g. `Unbroken-Regular` at `10, 20, 30 ppem`), $g_{\text{pixel}} = 0$ identically and Stage 3 bypasses contrast warping for **strict `0`-tolerance byte-exact preservation (`8/8` across 4 fractional origins & both polarities)**. *Audit caveat (Item 8):* Per-glyph evaluation has a `0.03%` (`5 / 16,224`) false-positive rate on ordinary rectangular glyphs (`ו`, bars); production implementations should aggregate `f_grid` at the **face/strike level** (`0 / 936` FPs) or rely on explicit `opticalcompensation=none` opt-outs.
 2. **Geometry-Derived Anisotropic Stroke Width ($w_x, w_y$):** Collect up to 64 vertical and 64 horizontal segments; match overlapping opposite-direction pairs whose interior normals face one another ($O(K^2)$ with $K \le 64 \Rightarrow O(1)$ bounded), taking the median vertical-stem width $w_x$ and median horizontal-stem width $w_y$. Fall back smoothly to the exact hydraulic width $w_{\text{hyd}} = 2|A|/P$ (computed via Shoelace signed area $A$ and perimeter $P$) on purely curved or diagonal glyphs (e.g., Arabic Nastaliq, cursive italic `o/s`). **Zero reliance on `OS/2 usWeightClass`!**
 3. **High-Contrast Serif Protection:** Cap raw vertical dilation $\delta_{y,\text{raw}}$ proportionally when $w_y \ll w_x$:
    $$\delta_{y,\text{raw}} \leftarrow \min\!\left(\delta_{y,\text{raw}},\; \max(\delta_{x,\text{raw}}, \delta_{\text{opt}}(w_{\text{dom}}, s)) \cdot \operatorname{clamp}(w_y / w_x,\, 0.35,\, 1.15)\right)$$
@@ -76,8 +76,9 @@ Pairs `G4` with **Stage 1 `H2`**, which smoothly blends vertical vertex coordina
 $$\lambda_y(\text{ppem}) = \operatorname{smoothstep}(22, 13, \text{ppem}), \qquad x_i' = x_{i,\text{unhinted}}, \qquad y_i' = (1 - \lambda_y) y_{i,\text{unhinted}} + \lambda_y y_{i,\text{Y-hinted}}$$
 
 - Above `22 ppem` (Retina UI & display sizes): $\lambda_y = 0 \Rightarrow$ **identical to pure unhinted `G4`**.
-- At `10–16 ppem` (100–150 PPI displays): smooth Y alignment raises horizontal stroke sharpness by `+12.4%` (`0.501 → 0.563` dev; `0.503 → 0.553` held-out) and reduces fractional-phase shimmer by `-16%` (`3.41% → 2.87%` dev; `2.45% → 2.02%` held-out) with **`0.000000 px`** horizontal layout distortion.
-- On pixel-aligned outlines ($f_{\text{grid}} \ge 0.90$): `H2` automatically bypasses hinting as well (`0.00%` pixels altered on native grids).
+- At `10–16 ppem` (100–150 PPI displays): Y alignment raises horizontal stroke sharpness by `+0.046` on unseen faces (`0.480 → 0.526`) — **note (Audit Item 3):** this entire sharpness gain comes from FreeType `FT_LOAD_TARGET_LIGHT` (`H2`), not PGOC geometry!
+- **Audit caveats (Items 5 & 9):** Callers MUST read `linearHoriAdvance` (`0.000203 px` max error) rather than rounded `horiAdvance` (`0.507812 px` max error). Furthermore, while contour/point/tag correspondence had `0` mismatches across all 24 unseen faces, in the `10–13 ppem` full-snap zone (`λ_y = 1`) `H2` still inherits FreeType's **up to `2.06 px` discrete per-`0.25 ppem` Y vertex jumps** (vs `0.27 px` for `H0`). `H2` softens the `13–22 ppem` transition only; it is not smoothly zoom-invariant below `14 ppem`.
+- On pixel-aligned outlines ($f_{\text{grid}} \ge 0.90$): `H2` bypasses hinting (`8/8` byte-exact at `10/20/30 ppem`).
 
 ### 2.5 Stage 3 Compositor — Foreground-Aware Perceptual Blending (`C2`, `1×` Glyph Cache)
 
@@ -91,22 +92,22 @@ For pixel-aligned outlines (`bypass_contrast_lut = 1`), Stage 3 falls back clean
 
 ---
 
-## 3. How Close Is Fast `G4` (`2.56 µs`) to Reference `G3` (`95.11 µs`)?
+## 3. How Close Are Fast `G4` (`3.07 µs`) & Simpler `G5` (`2.92 µs`) to Oracle `G3` (`119.0 µs`)?
 
-Direct comparison on the strictly disjoint **25-face held-out corpus (`10–32 ppem`)**:
+Direct audited comparison on the **brand-new unseen 24-face corpus (`10–32 ppem`, [`results/audit_factorial_unseen.csv`](results/audit_factorial_unseen.csv))**:
 
-| Metric (Held-Out 25 Faces) | `A8_g3_ref_opt` (Oracle) | `A6_pgoc_principled` (Fast $O(N)$) | Difference (`G4 − G3`) |
+| Metric (Unseen 24 Faces) | `A8_g3_ref_opt_c2` (Oracle) | `A6_pgoc_c2` (`G4` H/V) | `A9_simple_hyd_c2` (`G5` Hyd-Only) |
 |---|---:|---:|---:|
-| Geometry runtime (`µs/glyph`) | `95.11 µs` | **`2.56 µs`** | **`37.2×` faster** |
-| Mean geometry expansion `Δx` | `0.127 px` | `0.138 px` | `+0.011 px` |
-| Fractional-phase shimmer `PhCV` ↓ | `1.29%` | **`1.24%`** | `-0.05 pp` |
-| BoW perceptual ink / GT (`1.0` ideal) | `0.959` | **`0.962`** | `+0.003` |
-| `WoB / BoW` symmetry (`1.0` ideal) | `1.200` | **`1.198`** | `-0.002` |
-| Horizontal edge sharpness `ShH` | `0.538` | `0.538` | `0.000` |
-| Counter openness (mean BoW lum) | `0.974` | `0.973` | `-0.001` |
-| Counter plugging rate (`%`) | `0.43%` | `0.43%` | `0.00 pp` |
+| Isolated Stage-2 runtime (`µs/glyph`) | `119.0 µs` | `3.07 µs` (`39×` faster) | **`2.92 µs`** (~50% less code) |
+| Mean geometry expansion `Δx` | `0.130 px` | `0.137 px` | `0.149 px` |
+| Fractional-phase shimmer `PhCV` ↓ | `1.45%` | `1.50%` | `1.57%` |
+| BoW perceptual ink / GT (`1.0` ideal) | `0.957` | `0.953` | `0.950` |
+| `WoB / BoW` symmetry (`1.0` ideal) | `1.231` | `1.230` | `1.231` |
+| Horizontal edge sharpness `ShH` | `0.521` | `0.521` | `0.520` |
+| 4-connected counter hole loss `%` ↓ | `11.20%` (`136` glyphs) | `11.37%` (`132` glyphs) | `13.89%` (`141` glyphs) |
+| Thin/ExtraLight hole loss `%` ↓ | — | **`7.90%`** | `16.46%` |
 
-**Takeaway:** `G4 (PGOC)` reproduces the per-vertex ray-cast reference `G3` within **`0.003`** on perceptual ink fidelity, **`0.001`** on counter openness, and **`0.000`** on edge sharpness — at **`37×` lower CPU cost**. Where `G3` retains a slight advantage is extreme single-glyph stroke contrast (e.g., our synthetic `3.33:1` Didone `H` fixture: `G3` achieves ratio `3.893` vs `G4` `4.246`, both far better than pure linear light's `5.718` and PR #13's `4.591`).
+**Honest audit takeaway (Item 12):** Corpus means match closely (`0.004` in `Ink/GT`), **but** on individual glyphs across `n = 3,072` paired unseen evaluations, `|G4 − G3|` has median `0.0154`, p90 `0.0428`, p99 `0.0975`, and **`max = 0.1642`** (`unseen_noto_serif_tamil_reg gid=60@10ppem`). Meanwhile, dropping H/V segment pairing (`A9_simple_hyd_c2`) gives up negligible corpus-mean ink/polarity/sharpness (`0.001–0.003`) while costing `+2.5–4.3 pp` more hole loss overall (and `+8.6 pp` on Thin/ExtraLight).
 
 ---
 

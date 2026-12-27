@@ -1,2 +1,3 @@
-# Ignore compiled binary from local benchmark runs
+# Ignore compiled binaries from local benchmark runs
 harness/ref_renderer
+harness/audit_harness

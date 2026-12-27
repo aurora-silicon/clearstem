@@ -1,0 +1,6 @@
+corpus,face_id,category,ppem,n_glyphs,n_fp_glyphs_ge90,n_fp_glyphs_ge82,face_mean_fgrid,fp_glyph_list
+dev,noto_sans_hebrew_reg,script-hebrew,32,13,1,1,0.374,3(1.00,4);
+dev,noto_sans_hebrew_bold,script-hebrew,10,13,1,1,0.386,3(1.00,4);
+heldout,heldout_lib_serif_it_cyr,non-latin-cyrillic,24,11,1,1,0.286,1011(1.00,4);
+heldout,heldout_lib_sans_it_grk,non-latin-greek,16,16,1,1,0.153,845(1.00,4);
+heldout,heldout_lib_sans_it_grk,non-latin-greek,32,16,1,1,0.161,845(1.00,4);
