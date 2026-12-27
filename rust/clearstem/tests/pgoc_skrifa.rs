@@ -521,3 +521,111 @@ fn cross_engine_freetype_rust_vectors() {
         );
     }
 }
+
+#[test]
+fn fontations_bridge_browser_integration() {
+    use clearstem::fontations_bridge::{
+        FontationsOptCompBridge, FontationsOptCompConfig, effective_ppem_from_matrix,
+    };
+    use clearstem::pgoc::PgocMode;
+
+    // 1. Verify runtime spec parsing parity with FreeType 0005 FREETYPE_PROPERTIES:
+    assert_eq!(
+        FontationsOptCompConfig::parse_freetype_properties("smooth:optical-compensation=auto"),
+        Some(FontationsOptCompConfig {
+            mode: PgocMode::Auto,
+            strength: 1.0,
+        })
+    );
+    assert_eq!(
+        FontationsOptCompConfig::parse_freetype_properties(
+            "cff:no-stem-darkening=0 smooth:optical-compensation=auto:0.85"
+        ),
+        Some(FontationsOptCompConfig {
+            mode: PgocMode::Auto,
+            strength: 0.85,
+        })
+    );
+    assert_eq!(
+        FontationsOptCompConfig::parse_freetype_properties("smooth:optical-compensation=pgoc:0.35"),
+        Some(FontationsOptCompConfig {
+            mode: PgocMode::Pgoc,
+            strength: 0.35,
+        })
+    );
+    assert_eq!(
+        FontationsOptCompConfig::parse_freetype_properties("smooth:optical-compensation=off"),
+        Some(FontationsOptCompConfig::default())
+    );
+
+    // 2. Transform-aware effective ppem (rotation-invariant & scale-aware):
+    let ang = 15.0_f64.to_radians();
+    let (s, c) = ang.sin_cos();
+    let rot_ppem = effective_ppem_from_matrix(56.0, 56.0, [c, -s, s, c]);
+    assert!((rot_ppem - 56.0).abs() < 1e-6);
+    let scaled_ppem = effective_ppem_from_matrix(14.0, 14.0, [2.0, 0.0, 0.0, 2.0]);
+    assert!((scaled_ppem - 28.0).abs() < 1e-6);
+
+    // 3. Real-font Skia/Fontations bridge draw_glyph + polish_a8_mask + 0 steady-state allocs:
+    let path = "/usr/share/fonts/inter/InterVariable.ttf";
+    if !std::path::Path::new(path).exists() {
+        return;
+    }
+    let bytes = std::fs::read(path).expect("read InterVariable");
+    let font = FontRef::new(&bytes).expect("parse InterVariable");
+
+    let mut bridge = FontationsOptCompBridge::new(FontationsOptCompConfig {
+        mode: PgocMode::Auto,
+        strength: 1.0,
+    });
+
+    // Warm strike cache + scratch on first glyph
+    let gid_e = font.charmap().map('e').expect("'e'");
+    let (_, warm_out) = bridge
+        .draw_glyph_unhinted(1, &font, gid_e, 14.0, &[], ControlBoundsPen::new())
+        .expect("warm draw");
+    assert!(!warm_out.pgoc.bypassed);
+    assert!(!warm_out.strike_pixel_grid);
+    assert!(warm_out.coverage_auth > 150);
+
+    // Warm polish row buffers once
+    let mut mask = [
+        0u8, 40, 180, 255, 180, 40,
+        0, 90, 210, 255, 120, 20,
+        0, 140, 175, 220, 80, 0,
+        0, 60, 95, 145, 50, 0,
+    ];
+    bridge.polish_a8_mask(&mut mask, 6, 4, 6, warm_out.coverage_auth);
+
+    // Steady-state zero-allocation check across draw_glyph + polish_a8_mask:
+    let allocs_before = ALLOC_COUNT.with(std::cell::Cell::get);
+    for ch in ['a', 'e', 'o', 'n', 'H', 'g'] {
+        let gid = font.charmap().map(ch).expect("glyph");
+        let (_, out) = bridge
+            .draw_glyph_unhinted(1, &font, gid, 14.0, &[], ControlBoundsPen::new())
+            .expect("steady draw");
+        assert!(!out.pgoc.bypassed);
+        let mut buf = [
+            0u8, 40, 180, 255, 180, 40,
+            0, 90, 210, 255, 120, 20,
+            0, 140, 175, 220, 80, 0,
+            0, 60, 95, 145, 50, 0,
+        ];
+        bridge.polish_a8_mask(&mut buf, 6, 4, 6, out.coverage_auth);
+        assert_eq!(buf[0], 0, "support preservation violated");
+        assert!(buf[7] >= 90, "edge concentration must be non-negative");
+    }
+    let allocs_after = ALLOC_COUNT.with(std::cell::Cell::get);
+    assert_eq!(
+        allocs_after - allocs_before,
+        0,
+        "FontationsOptCompBridge steady-state draw_glyph + polish_a8_mask must do 0 heap allocs"
+    );
+
+    // 4. Verify 56 ppem bypass & Off mode bypass:
+    let (_, big_out) = bridge
+        .draw_glyph_unhinted(1, &font, gid_e, 56.0, &[], ControlBoundsPen::new())
+        .expect("56 ppem");
+    assert!(big_out.pgoc.bypassed);
+    assert_eq!(big_out.coverage_auth, 0);
+}

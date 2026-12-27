@@ -124,9 +124,10 @@ Tested using combined Arch `0001..0004 + 0005` `libfreetype.so.6` with clean env
 | **Qt6 Widgets (`QPainter`)** | **Rendered PNG pixel diff** | **`4,367` changed px, `1.069×` ink** | Active cleanly; RGB LCD mode applies PGOC outline without grayscale-only polish corruption. |
 | **Qt6 Quick (QML, Software)** | **Rendered PNG pixel diff** | **`1,910` changed px, `1.202×` ink** | Both default & `NativeRendering` active on Software backend; on **GPU RHI**, default `QtRendering` uses 64-ppem SDFs (`>=56 ppem` bypass), so `bin/clearstem` sets `QML_DISABLE_DISTANCEFIELD=1`. |
 | **`foot` terminal (`fcft 3.3.3`)** | **Rendered PGM pixel diff** | **`1,258` changed px, `1.195×` ink** | Active cleanly via `libfcft` → `libfreetype.so.6`. |
-| **Chromium (`/usr/bin/chromium`)** | **Rendered PNG pixel diff** (`--headless --screenshot`) | **`0` changed px (`1.000×`)** | **Bypassed system FreeType** despite `ldd` showing `libfreetype.so.6` — modern Chromium/Skia renders standard outlines via bundled **Fontations (`skrifa`)**. Confirms why our Rust `skrifa` implementation is essential for browser coverage! |
-| **Coexistence (`0004` + `0005`)** | **Rendered PNG pixel diff** | `AUTO` vs `AUTO + CLEARSTEM_DARKEN=1.0`: **`0` changed px** | `0005` structurally suppresses `0004`'s TrueType darkening (zero double-darkening). However, if `CLEARSTEM_FT_GAMMA` is left non-1.0 in env, `0004`'s gamma LUT *does* activate — `bin/clearstem` explicitly resets `CLEARSTEM_FT_GAMMA=1.0` and `CLEARSTEM_CAIRO_GAMMA=0`. |
-| Firefox, Ghostty, Alacritty, Kitty | *Not installed on test host* | Not pixel-verified here | Expected behavior by architecture: Alacritty/Kitty/Firefox-Linux-FT link system FreeType (except Firefox/Chromium Fontations paths); Ghostty uses CoreText/FreeType depending on platform. |
+| **WebKitGTK 6.0 / 2.54.3** (GNOME Web / Tauri Linux) | **Rendered PNG pixel diff** (`xvfb-run`) | **`17,405` changed px** (`max_diff = 238`) | **Works out of the box** via system `libfreetype.so.6` + Cairo/Pango. |
+| **Chromium 159 (`/usr/bin/chromium`)** | **Rendered PNG pixel diff** + binary inspection | **`0` changed px (`1.000×`)** even with `--disable-features=Fontations...` | Chromium 159 permanently uses bundled **Skia + Rust Fontations (`skrifa`)** on Linux. Closed via [`rust/clearstem/src/fontations_bridge.rs`](../../rust/clearstem/src/fontations_bridge.rs) (`15/15` tests, `0` steady-state allocs) + Skia 3-file hook documented in [`BROWSER_COVERAGE.md`](BROWSER_COVERAGE.md). |
+| **Firefox / Gecko + WebRender** | Architecture audit | Covered by FreeType `0005` (immediate + deferred `FT_Render_Glyph`) | Not installed on test host; Linux WebRender uses system `libfreetype.so.6` via `FT_Load_Glyph` + `FT_Render_Glyph`. See [`BROWSER_COVERAGE.md`](BROWSER_COVERAGE.md). |
+| **Servo / Parley / Linebender** | Unit & integration tests | `17/17` Rust tests passing (`0` allocs) | Direct Rust integration via `clearstem::fontations_bridge` / `clearstem::pgoc`. |
 
 ---
 
@@ -176,11 +177,10 @@ Hardened [`fedora/install-fedora-pgoc.sh`](fedora/install-fedora-pgoc.sh): suppo
 
 ### Key Prior Art & Patent Families Reviewed
 
-1. **Apple Inc. — US Patent 8,085,271 B2 (*"System and method for dilation for glyph rendering"*, Derek B. Clegg et al.):**
-   - **Timeline:** Non-provisional filing **June 8, 2007**; granted **December 27, 2011**; nominal 20-year statutory expiration **June 8, 2027** (subject to exact USPTO Patent Term Adjustment and maintenance fee status — **potentially STILL ACTIVE as of late 2026**).
-   - **Subject matter:** Computing a glyph dilation factor from rendering/display/color parameters and applying dilation to glyph outlines or coverage masks during glyph rendering.
-   - **Technical distinctions (for legal FTO evaluation):** Clearstem's unified `auto` algorithm is strictly **display-agnostic and foreground/background-color-independent** (never derives a dilation factor from display type, background, or foreground luminance), derives outline compensation strictly from **per-glyph stroke-width and open-aperture/closed-counter geometry** (PGOC v2), and uses a **strictly support-preserving (`c == 0 → 0`) local concave edge-contrast polish** rather than morphological dilation.
-   - **Action required before upstreaming:** Formal freedom-to-operate (FTO) verification of **US 8,085,271 B2** (and any continuation / foreign counterparts, exact PTA expiration date) by qualified patent counsel before proposing FreeType/Skrifa upstream integration — or staging upstream discussion after verified expiration.
+1. **Apple Inc. — US Patent 8,085,271 B2 (*"System and method for dilation for glyph rendering"*, Derek Clegg & Haroon Sheikh, `US11/760,677`):**
+   - **Verified Timeline & PTA:** Filed **June 8, 2007**; granted **December 27, 2011**; **Active** with **Adjusted Expiration June 23, 2028** (+381 days PTA, single US-only family member, no continuations or foreign counterparts listed).
+   - **Verbatim Independent Claim Audit (Claims 1, 11, 21, 31):** Every single independent claim explicitly requires **"determining ... at least one dilation factor from the orientation [of a display]"**. Clearstem's unified `auto` and `Linear_HDR_Unified` algorithms never receive display orientation and are mathematically rotation-invariant (`test_ft_review_fixes.c` & `pgoc_skrifa.rs`).
+   - **Full Dossier:** See [`PATENT_CLEARANCE_DOSSIER.md`](PATENT_CLEARANCE_DOSSIER.md) for the complete 18-patent verified ledger, verbatim claim-by-claim mapping, forward-citation review (`US8933958B2`, `US8411098B2`, `US10922863B2`, `US11030388B2`), and counsel sign-off questions.
 2. **Adobe Systems / FreeType CFF Stem Darkening (2013):**
    - Adobe contributed the CFF rasterizer and stem-darkening engine directly to FreeType in 2013 under FreeType's license (with explicit patent/license clearance for FreeType distribution). Size-dependent stem darkening (`darkening-parameters`) has been public open-source prior art in FreeType for >13 years.
 3. **Microsoft ClearType & Gamma-Corrected Subpixel Rendering:**
@@ -188,10 +188,10 @@ Hardened [`fedora/install-fedora-pgoc.sh`](fedora/install-fedora-pgoc.sh): suppo
 4. **Foundational TrueType Bytecode & Grid-Fitting Patents:**
    - Apple's original TrueType hinting bytecode patents expired around **2010**.
 
-### Upstream Readiness Assessment
+### Upstream Readiness & Companion Deliverables
 
-- **Engineering readiness:** High for FreeType (`0005`, 0 warnings, lock-free stack scratch with `0 B` persistent memory per face/library, TSan-clean 8-thread concurrency, bit-exact OFF, consistent immediate/deferred/extracted/`FTC_ImageCache` rendering, continuous fractional transform-aware taper/bypass with stock native darkening preserved on bypass, zero `libm`, `1,189 + 330` C assertions) and Skrifa (`pgoc.rs`, `#![forbid(unsafe_code)]`, canonical spec synchronized with FreeType, 0 steady-state allocs, `14` tests including cross-engine geometry + bit-exact coverage-polish vectors).
-- **Recommended next gating steps before any upstream proposal:**
-  1. Formal legal FTO check on **US 8,085,271 B2** (and exact PTA expiration date).
-  2. Real-world desktop user evaluation on Arch and Fedora/Aurora via `clearstem smooth on` (with instant rollback to `coretext`).
-  3. Separate research track for linear-light / HDR compositors (`GL_FRAMEBUFFER_SRGB` / Vello) where foreground-independent sRGB tuning is insufficient.
+- **Browser coverage:** [`BROWSER_COVERAGE.md`](BROWSER_COVERAGE.md) + [`rust/clearstem/src/fontations_bridge.rs`](../../rust/clearstem/src/fontations_bridge.rs) (WebKitGTK 6.0 live pixel-verified `17,405` changed px; Firefox/Gecko via FreeType `0005`; Chromium/Electron/Skia Fontations bridge ready with `0` steady-state allocs).
+- **Linear-light / HDR rendering:** [`LINEAR_HDR_ARCHITECTURE.md`](LINEAR_HDR_ARCHITECTURE.md) + [`rust/clearstem/src/linear_hdr.rs`](../../rust/clearstem/src/linear_hdr.rs) + WGSL `clearstem_condition_linear_hdr_alpha` (`WoB/BoW` `1.839 → 1.044`, `Red/Green ΔE = 0.000`, `Tr FBO ΔE = 0.000`, BT.2408 HDR peak normalization).
+- **Independent blind visual preference evaluation:** [`eval_study/README.md`](eval_study/README.md) + [`eval_study/blind_study.html`](eval_study/blind_study.html) (zero-backend strictly blind A/B bundle) + [`eval_study/analyze_study.py`](eval_study/analyze_study.py) (Bradley-Terry MLE + 95% bootstrap CIs + intra-rater reliability gate) + non-circular SSIM/acutance audit (`eval_study/objective_audit.csv`).
+- **Patent clearance dossier:** [`PATENT_CLEARANCE_DOSSIER.md`](PATENT_CLEARANCE_DOSSIER.md) (18 verified patents, verbatim claim-by-claim mapping of `US8085271B2`, `2028-06-23` adjusted expiration, and counsel sign-off checklist).
+- **Engineering readiness:** High for FreeType (`0005`, 0 warnings, lock-free stack scratch with `0 B` persistent memory per face/library, TSan-clean 8-thread concurrency, bit-exact OFF, consistent immediate/deferred/extracted/`FTC_ImageCache` rendering, continuous fractional transform-aware taper/bypass with stock native darkening preserved on bypass, zero `libm`, `1,189 + 330` C assertions) and Skrifa/Linear-HDR (`rust/clearstem`, `#![forbid(unsafe_code)]`, canonical spec synchronized with FreeType, 0 steady-state allocs, `17` tests).

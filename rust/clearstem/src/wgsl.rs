@@ -89,4 +89,41 @@ fn clearstem_blend_true_linear(fg_srgb: vec3<f32>, bg_srgb: vec3<f32>, alpha: f3
         clearstem_srgb_from_linear_1(out_lin.b),
     );
 }
+
+// HDR / Linear-light foreground-luminance-only coverage conditioning (0 px padding, 0.00 dE FBO drift).
+// fg_lin is linear RGB in scRGB or nit units; y_sdr_white is SDR paper white (1.0 scRGB or 203.0 nits).
+// neighbor_lrtb = vec4(left, right, top, bottom) sampled from the glyph A8 mask.
+fn clearstem_condition_linear_hdr_alpha(
+    alpha: f32,
+    neighbor_lrtb: vec4<f32>,
+    fg_lin: vec3<f32>,
+    y_sdr_white: f32,
+) -> f32 {
+    if (alpha <= 0.0 || alpha >= 1.0) {
+        return alpha;
+    }
+    let y_fg = 0.2126 * fg_lin.r + 0.7152 * fg_lin.g + 0.0722 * fg_lin.b;
+    let y_rel = clamp(y_fg / max(y_sdr_white, 1e-6), 0.0, 1.0);
+    let lp = clearstem_srgb_from_linear_1(y_rel);
+    let t_dark = select(0.0, 1.0 - 2.0 * lp, lp < 0.5);
+    let t_light = select(0.0, 2.0 * lp - 1.0, lp > 0.5);
+    if (t_dark < 1e-4 && t_light < 1e-4) {
+        return alpha;
+    }
+    let vdepth = max(0.0, max(min(neighbor_lrtb.x, neighbor_lrtb.y) - alpha,
+                              min(neighbor_lrtb.z, neighbor_lrtb.w) - alpha));
+    let gv = max(0.0, 1.0 - 3.5 * vdepth);
+    let nmax = max(max(neighbor_lrtb.x, neighbor_lrtb.y), max(neighbor_lrtb.z, neighbor_lrtb.w));
+    let gc = clamp((nmax - 0.55) / 0.35, 0.0, 1.0);
+    if (t_dark > 0.0) {
+        let gpow = 1.0 + t_dark * (0.56 - 1.0);
+        let lift = (pow(alpha, gpow) - alpha) * gv * (0.65 + 0.35 * gc);
+        let conc = 0.50 * t_dark * gv * gc * alpha * (1.0 - alpha);
+        return clamp(alpha + lift + conc, 1.0 / 255.0, 1.0);
+    }
+    let gpow = 1.0 + t_light * (1.55 - 1.0);
+    let trim = (alpha - pow(alpha, gpow)) * (0.35 + 0.65 * gc);
+    let conc = 0.48 * t_light * gc * alpha * (1.0 - alpha);
+    return clamp(alpha - trim - conc, 1.0 / 255.0, 1.0);
+}
 "#;

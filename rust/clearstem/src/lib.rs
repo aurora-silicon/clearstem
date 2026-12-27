@@ -19,9 +19,13 @@
 #![forbid(unsafe_code)]
 
 pub mod darken;
+pub mod linear_hdr;
 pub mod mode;
 pub mod pgoc;
 pub mod wgsl;
+
+#[cfg(feature = "skrifa")]
+pub mod fontations_bridge;
 
 #[cfg(feature = "skrifa")]
 pub mod skrifa_ext;
