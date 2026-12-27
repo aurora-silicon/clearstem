@@ -203,11 +203,9 @@ static void test_transform(FT_Library lib, const char *path, const char *driver)
         "%s: slanting should not change darkening (%ld vs %ld)",
         driver, slanted - slant_off, plain - plain_off);
 
-  if (strcmp(driver, "truetype") == 0) {
-    FT_Pos ignored = outline_width(face, gid, 14, &twice, FT_LOAD_IGNORE_TRANSFORM);
-    CHECK(ignored == plain, "FT_LOAD_IGNORE_TRANSFORM should ignore the scale (%ld vs %ld)",
-          ignored, plain);
-  }
+  FT_Pos ignored = outline_width(face, gid, 14, &twice, FT_LOAD_IGNORE_TRANSFORM);
+  CHECK(ignored == plain, "%s: FT_LOAD_IGNORE_TRANSFORM should ignore the scale (%ld vs %ld)",
+        driver, ignored, plain);
   FT_Done_Face(face);
 }
 
