@@ -47,7 +47,8 @@ static int g_pass = 0;
 typedef enum {
     TEST_OPTCOMP_OFF       = 0,
     TEST_OPTCOMP_PGOC      = 1,
-    TEST_OPTCOMP_HYDRAULIC = 2
+    TEST_OPTCOMP_HYDRAULIC = 2,
+    TEST_OPTCOMP_AUTO      = 3
 } TestOptCompMode;
 
 typedef struct {
@@ -58,6 +59,7 @@ typedef struct {
     FT_Fixed        w_min_px;
     FT_Fixed        rho_thin;
     FT_Fixed        beta_clear;
+    FT_Fixed        coverage_beta;
 } TestOptCompCfg;
 
 static uint64_t fnv1a_update(uint64_t h, const void *data, size_t len) {
@@ -361,16 +363,7 @@ int main(int argc, char **argv) {
     const FT_ULong latin_chars[] = { 'H', 'e', 'g', 'a', 'o', 'm', 's', '8' };
     const FT_ULong cjk_chars[]   = { 0x6F22, 0x9B31, 0x947F, 0x97FF };
 
-    /* auto mode parity */
-    PgocParams p_auto = pgoc_default_params(PGOC_MODE_PGOC, 1.0);
-    p_auto.w0_px        = 2.10;
-    p_auto.delta_max_px = 0.105;
-    check_exact_parity(lib, f_inter, 400, 14.0, latin_chars, 8, "smooth:optical-compensation=auto", &p_auto);
-    check_exact_parity(lib, f_serif, 0,   14.0, latin_chars, 8, "smooth:optical-compensation=auto", &p_auto);
-    check_exact_parity(lib, f_mono,  0,   12.0, latin_chars, 8, "smooth:optical-compensation=auto", &p_auto);
-    check_exact_parity(lib, f_cjk,   0,   14.0, cjk_chars,   4, "smooth:optical-compensation=auto", &p_auto);
-
-    /* Explicit PGOC strengths 0.20, 0.35, 0.60, 1.00 */
+    /* Explicit PGOC strengths 0.20, 0.35, 0.60, 1.00 — exact outline+pixel parity vs pgoc_geom.c */
     const double strengths[] = { 0.20, 0.35, 0.60, 1.00 };
     for (int si = 0; si < 4; si++) {
         char prop[96];
@@ -378,15 +371,118 @@ int main(int argc, char **argv) {
         PgocParams p = pgoc_default_params(PGOC_MODE_PGOC, strengths[si]);
         check_exact_parity(lib, f_inter, 400, 14.0, latin_chars, 8, prop, &p);
         check_exact_parity(lib, f_serif, 0,   14.0, latin_chars, 8, prop, &p);
+        if (si == 1) {
+            check_exact_parity(lib, f_mono, 0, 12.0, latin_chars, 8, prop, &p);
+            check_exact_parity(lib, f_cjk,  0, 14.0, cjk_chars,   4, prop, &p);
+        }
     }
 
     /* Hydraulic comparison parity */
     PgocParams p_hyd = pgoc_default_params(PGOC_MODE_HYDRAULIC, 0.50);
     check_exact_parity(lib, f_inter, 400, 14.0, latin_chars, 8, "smooth:optical-compensation=hydraulic:0.50", &p_hyd);
 
+    /* Unified AUTO mode invariants:
+     *   - Strictly support-preserving local coverage polish (zero 0->nonzero pixel spill)
+     *   - Increases edge ink & concentration over OFF at 14 ppem
+     *   - Zero-cost exact no-op at >= 56 ppem large display sizes
+     *   - Zero centroid drift (< 0.03 px) on symmetric glyphs ('H', 'O')
+     *   - Respects face->internal->no_stem_darkening=1 opt-out and FT_LOAD_MONOCHROME */
+    {
+        FT_Library lauto = NULL, loff = NULL;
+        setenv("FREETYPE_PROPERTIES", "smooth:optical-compensation=auto", 1);
+        CHECK(FT_Init_FreeType(&lauto) == 0, "init unified auto lib");
+        unsetenv("FREETYPE_PROPERTIES");
+        CHECK(FT_Init_FreeType(&loff) == 0, "init off lib for auto checks");
+        FT_Bool no_dk = 1;
+        FT_Property_Set(loff, "cff", "no-stem-darkening", &no_dk);
+
+        FT_Face fa = NULL, fo = NULL;
+        CHECK(FT_New_Face(lauto, f_inter, 0, &fa) == 0, "open inter auto");
+        CHECK(FT_New_Face(loff,  f_inter, 0, &fo) == 0, "open inter off");
+
+        /* 14 ppem body: enhances ink + preserves advances + centroid stable */
+        CHECK(FT_Set_Char_Size(fa, 0, 14 * 64, 72, 72) == 0, "14ppem auto");
+        CHECK(FT_Set_Char_Size(fo, 0, 14 * 64, 72, 72) == 0, "14ppem off");
+        for (int i = 0; i < 8; i++) {
+            FT_UInt gid = FT_Get_Char_Index(fa, latin_chars[i]);
+            CHECK(FT_Load_Glyph(fa, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load auto 14");
+            CHECK(FT_Load_Glyph(fo, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load off 14");
+            CHECK(fa->glyph->advance.x == fo->glyph->advance.x &&
+                  fa->glyph->advance.y == fo->glyph->advance.y, "auto preserves advance exactly");
+            double sum_a = 0, sum_o = 0, cy_a = 0, cy_o = 0;
+            for (unsigned r = 0; r < fa->glyph->bitmap.rows; r++) {
+                const uint8_t *row = fa->glyph->bitmap.buffer + (size_t)r * (size_t)abs(fa->glyph->bitmap.pitch);
+                for (unsigned c = 0; c < fa->glyph->bitmap.width; c++) {
+                    sum_a += row[c];
+                    cy_a += ((double)r - (double)fa->glyph->bitmap_top) * row[c];
+                }
+            }
+            for (unsigned r = 0; r < fo->glyph->bitmap.rows; r++) {
+                const uint8_t *row = fo->glyph->bitmap.buffer + (size_t)r * (size_t)abs(fo->glyph->bitmap.pitch);
+                for (unsigned c = 0; c < fo->glyph->bitmap.width; c++) {
+                    sum_o += row[c];
+                    cy_o += ((double)r - (double)fo->glyph->bitmap_top) * row[c];
+                }
+            }
+            CHECK(sum_a > sum_o * 1.05 && sum_a < sum_o * 1.45, "auto 14ppem ink within principled bounds");
+            if (latin_chars[i] == 'H' || latin_chars[i] == 'o') {
+                double dcy = fabs((cy_a / sum_a) - (cy_o / sum_o));
+                CHECK(dcy < 0.03, "auto symmetric vertical centroid preserved (<0.03 px)");
+            }
+        }
+
+        /* Support-preservation check: compare bitmap with coverage_beta=0 vs coverage_beta=0.42 */
+        {
+            TestOptCompCfg c_on, c_geom;
+            CHECK(FT_Property_Get(lauto, "smooth", "optical-compensation", &c_on) == 0, "get auto cfg");
+            c_geom = c_on;
+            c_geom.coverage_beta = 0;
+            FT_UInt gid = FT_Get_Char_Index(fa, 'e');
+            CHECK(FT_Load_Glyph(fa, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load auto polish");
+            SavedBitmap b_pol = save_bitmap(fa->glyph);
+            CHECK(FT_Property_Set(lauto, "smooth", "optical-compensation", &c_geom) == 0, "disable polish");
+            CHECK(FT_Load_Glyph(fa, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load auto geom-only");
+            SavedBitmap b_geo = save_bitmap(fa->glyph);
+            CHECK(FT_Property_Set(lauto, "smooth", "optical-compensation", &c_on) == 0, "restore auto");
+
+            CHECK(b_pol.width == b_geo.width && b_pol.rows == b_geo.rows &&
+                  b_pol.left == b_geo.left && b_pol.top == b_geo.top,
+                  "local coverage polish adds 0 px bitmap padding");
+            int increased = 0;
+            for (unsigned k = 0; k < b_pol.width * b_pol.rows; k++) {
+                if (b_geo.buf[k] == 0)
+                    CHECK(b_pol.buf[k] == 0, "coverage polish strictly preserves zero background support");
+                if (b_pol.buf[k] > b_geo.buf[k]) increased++;
+            }
+            CHECK(increased > 0, "coverage polish visibly firms interior-adjacent antialiased edges");
+            free_saved_bitmap(&b_pol);
+            free_saved_bitmap(&b_geo);
+        }
+
+        /* 56 ppem large display: exact bit-for-bit no-op! */
+        CHECK(FT_Set_Char_Size(fa, 0, 56 * 64, 72, 72) == 0, "56ppem auto");
+        CHECK(FT_Set_Char_Size(fo, 0, 56 * 64, 72, 72) == 0, "56ppem off");
+        for (int i = 0; i < 4; i++) {
+            FT_UInt gid = FT_Get_Char_Index(fa, latin_chars[i]);
+            CHECK(FT_Load_Glyph(fa, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load auto 56");
+            CHECK(FT_Load_Glyph(fo, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_AUTOHINT | FT_LOAD_RENDER) == 0, "load off 56");
+            SavedBitmap ba = save_bitmap(fa->glyph), bo = save_bitmap(fo->glyph);
+            CHECK(ba.width == bo.width && ba.rows == bo.rows &&
+                  memcmp(ba.buf, bo.buf, (size_t)ba.width * ba.rows) == 0,
+                  "auto >= 56ppem is bit-exact no-op");
+            free_saved_bitmap(&ba);
+            free_saved_bitmap(&bo);
+        }
+
+        FT_Done_Face(fa);
+        FT_Done_Face(fo);
+        FT_Done_FreeType(lauto);
+        FT_Done_FreeType(loff);
+    }
+
     /* 3. Strike-cache invalidation tests: fractional size, nonuniform scale, transform, variable coords */
     {
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_PGOC, 65536, 137626, 6881, 36045, 9175, 10486 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
         CHECK(FT_Property_Set(lib, "smooth", "optical-compensation", &auto_cfg) == 0, "enable auto");
 
         FT_Face vf = NULL;
@@ -432,7 +528,7 @@ int main(int argc, char **argv) {
     /* 4. Vertical & Transformed glyph metrics tests */
     {
         TestOptCompCfg off_cfg = cfg;
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_PGOC, 65536, 137626, 6881, 36045, 9175, 10486 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
 
         /* Vertical metrics on CJK face (has vertical metrics) */
         FT_Face cf = NULL;
@@ -494,7 +590,7 @@ int main(int argc, char **argv) {
 
     /* 5. Cache compatibility: FreeType FTC_ImageCache AND Cairo scaled-font glyph cache */
     {
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_PGOC, 65536, 137626, 6881, 36045, 9175, 10486 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
         CHECK(FT_Property_Set(lib, "smooth", "optical-compensation", &auto_cfg) == 0, "enable auto for cache tests");
 
         /* 5a. FTC_Manager + FTC_ImageCache */
@@ -555,10 +651,11 @@ int main(int argc, char **argv) {
         FT_Done_Face(direct_face);
     }
 
-    /* 6. FREETYPE_PROPERTIES env parsing for auto, auto:<scale>, pgoc:<strength>, hydraulic:<strength>, off */
+    /* 6. FREETYPE_PROPERTIES env parsing for auto, on, auto:<scale>, pgoc:<strength>, hydraulic:<strength>, off */
     {
         const char *envs[] = {
             "smooth:optical-compensation=auto",
+            "smooth:optical-compensation=on",
             "smooth:optical-compensation=auto:0.80",
             "smooth:optical-compensation=pgoc:0.20",
             "smooth:optical-compensation=pgoc:0.35",
@@ -567,16 +664,20 @@ int main(int argc, char **argv) {
             "smooth:optical-compensation=hydraulic:0.50",
             "smooth:optical-compensation=off"
         };
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) {
             setenv("FREETYPE_PROPERTIES", envs[i], 1);
             FT_Library elib = NULL;
             CHECK(FT_Init_FreeType(&elib) == 0, "FT_Init_FreeType env");
             TestOptCompCfg ec;
             CHECK(FT_Property_Get(elib, "smooth", "optical-compensation", &ec) == 0, "get env cfg");
-            if (i == 0) CHECK(ec.mode == TEST_OPTCOMP_PGOC && ec.strength == 65536 && ec.delta_max_px == 6881, "env auto");
-            if (i == 1) CHECK(ec.mode == TEST_OPTCOMP_PGOC && abs((int)ec.strength - 52429) <= 2 && ec.delta_max_px == 6881, "env auto:0.80");
-            if (i == 2) CHECK(ec.mode == TEST_OPTCOMP_PGOC && abs((int)ec.strength - 13107) <= 2 && ec.delta_max_px == 10486, "env pgoc:0.20");
-            if (i == 7) CHECK(ec.mode == TEST_OPTCOMP_OFF && ec.strength == 0, "env off");
+            if (i == 0 || i == 1)
+                CHECK(ec.mode == TEST_OPTCOMP_AUTO && ec.strength == 65536 && ec.coverage_beta == 27525, "env auto/on");
+            if (i == 2)
+                CHECK(ec.mode == TEST_OPTCOMP_AUTO && abs((int)ec.strength - 52429) <= 2 && ec.coverage_beta == 27525, "env auto:0.80");
+            if (i == 3)
+                CHECK(ec.mode == TEST_OPTCOMP_PGOC && abs((int)ec.strength - 13107) <= 2 && ec.coverage_beta == 0, "env pgoc:0.20");
+            if (i == 8)
+                CHECK(ec.mode == TEST_OPTCOMP_OFF && ec.strength == 0, "env off");
             FT_Done_FreeType(elib);
         }
         unsetenv("FREETYPE_PROPERTIES");

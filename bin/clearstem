@@ -13,6 +13,7 @@ usage() {
   cat <<'EOF'
 Usage:
   clearstem status
+  clearstem smooth <on|off|auto:<scale>>
   clearstem preset <coretext|oled|accurate|retina|stock|balanced|crisp|heavy>
   clearstem preset <pgoc-auto|pgoc-0.20|pgoc-0.35|pgoc-0.60|pgoc-1.00>
   clearstem pgoc <auto|auto:<scale>|<strength 0.0..2.0>|off>
@@ -32,13 +33,18 @@ Canonical Presets (v2):
             + perceptual 1.35 / 0.92 edges.
   stock     Revert runtime behavior to stock Linux FreeType + Cairo + GTK4.
 
+Experimental Automatic Font Smoothing (requires FreeType with 0005 patch; stock compositor):
+  clearstem smooth on         Enable unified automatic Font Smoothing (PGOC v2 + guarded coverage polish)
+  clearstem smooth off        Disable Font Smoothing (equivalent to 'clearstem preset stock')
+  clearstem smooth auto:0.80  Optional advanced scaling multiplier in [0.0, 2.0]
+
 Experimental PGOC Presets (requires FreeType with 0005 patch; stock compositor):
-  pgoc-auto Automatic geometry-derived optical smoothing (w0=2.10, d=0.105, stock sRGB).
+  pgoc-auto Unified automatic Font Smoothing (PGOC v2 + guarded coverage polish, stock sRGB).
             (Alias: auto-smooth)
-  pgoc-0.20 Subtle PGOC optical compensation (strength=0.20, stock compositor).
-  pgoc-0.35 Light/balanced PGOC optical compensation (strength=0.35, stock compositor).
-  pgoc-0.60 Medium PGOC optical compensation (strength=0.60, stock compositor).
-  pgoc-1.00 Full PGOC optical compensation (strength=1.00, stock compositor).
+  pgoc-0.20 Subtle geometry-only PGOC compensation (strength=0.20, stock compositor).
+  pgoc-0.35 Light/balanced geometry-only PGOC (strength=0.35, stock compositor).
+  pgoc-0.60 Medium geometry-only PGOC (strength=0.60, stock compositor).
+  pgoc-1.00 Full geometry-only PGOC (strength=1.00, stock compositor).
 
 Continuous Custom PGOC / Hydraulic Adjustment:
   clearstem pgoc auto         Enable automatic PGOC smoothing (stock compositor)
@@ -288,6 +294,10 @@ case "$cmd" in
       echo "  $(pacman -Q freetype2-clearstem-pgoc 2>/dev/null || pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
       echo "  $(pacman -Q cairo-clearstem 2>/dev/null || pacman -Q cairo-macos 2>/dev/null || pacman -Q cairo 2>/dev/null || true)"
       echo "  $(pacman -Q gtk4-clearstem 2>/dev/null || pacman -Q gtk4 2>/dev/null || true)"
+    elif command -v rpm >/dev/null 2>&1; then
+      echo "  $(rpm -q freetype 2>/dev/null || true)"
+      echo "  $(rpm -q cairo 2>/dev/null || true)"
+      echo "  $(rpm -q gtk4 2>/dev/null || true)"
     fi
     echo "Fontconfig:"
     printf "  sans-serif -> %s\n" "$(fc-match sans-serif)"
@@ -345,6 +355,23 @@ case "$cmd" in
         ;;
       pgoc-1.00)
         apply_optcomp "pgoc" "1.00"
+        ;;
+      *)
+        usage >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  smooth)
+    case "${2:-}" in
+      on|auto)
+        apply_optcomp "pgoc" "auto"
+        ;;
+      off)
+        apply_optcomp "pgoc" "off"
+        ;;
+      auto:*)
+        apply_optcomp "pgoc" "$2"
         ;;
       *)
         usage >&2

@@ -35,10 +35,16 @@ pub const PGOC_MAX_COORD_PX: f64 = 8_000_000.0;
 /// Treated explicitly as an experimental candidate, **not** a universally validated optimum.
 pub const PGOC_WEAK_SRGB_CANDIDATE_STRENGTH: f64 = 0.35;
 
-/// Automatic geometry-derived stock-sRGB transition width (gentle 20–32 ppem continuity).
+/// Automatic geometry-derived stock-sRGB transition width (`auto` mode).
 pub const PGOC_AUTO_W0_PX: f64 = 2.10;
-/// Automatic geometry-derived stock-sRGB per-edge offset ceiling (`auto` mode at `strength = 1.0`).
-pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.105;
+/// Automatic unified per-edge outline offset ceiling (`auto` mode at `strength = 1.0`).
+pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.072;
+/// Automatic unified thin-stem ramp scale (`auto` mode).
+pub const PGOC_AUTO_W_MIN_PX: f64 = 0.50;
+/// Automatic unified counter/aperture clearance cap fraction (`auto` mode).
+pub const PGOC_AUTO_BETA_CLEAR: f64 = 0.18;
+/// Automatic unified PGOC-gated concave coverage polish weight (`auto` mode).
+pub const PGOC_AUTO_COVERAGE_BETA: f64 = 0.42;
 
 /// Optical compensation algorithm selection.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -46,10 +52,14 @@ pub enum PgocMode {
     /// No outline modification (default).
     #[default]
     Off,
-    /// Full PGOC: anisotropic H/V stem pairing + hydraulic fallback + clearance cap.
+    /// Full PGOC: anisotropic H/V stem pairing + hydraulic fallback + clearance cap (geometry-only).
     Pgoc,
     /// Simpler comparison model: isotropic hydraulic width `2|A|/P` + clearance cap.
     Hydraulic,
+    /// Unified automatic Font Smoothing: PGOC v2 geometry authority (open-aperture clearance,
+    /// per-contour detached-dot attenuation, large-size taper) + PGOC-gated strictly
+    /// support-preserving local coverage polish.
+    Auto,
 }
 
 /// Validation or outline error returned by PGOC entry points.
@@ -89,6 +99,10 @@ pub struct PgocParams {
     pub rho_thin: f64,
     /// Counter / inter-stroke clearance cap fraction (`0.0..=0.5`, default `0.16`).
     pub beta_clear: f64,
+    /// PGOC-gated strictly support-preserving local coverage polish weight (`0.0..=1.0`, `0.42` in `Auto`).
+    pub coverage_beta: f64,
+    /// Optional rasterization ppem for `Auto` smooth large-size taper (`32..56 ppem`; `0.0` disables taper).
+    pub ppem: f64,
     /// Explicit per-font or per-strike opt-out.
     pub force_bypass: bool,
     /// Strike-level pixel-grid detection bypass flag.
@@ -110,35 +124,43 @@ impl PgocParams {
         } else {
             0.0
         };
+        let is_auto = mode == PgocMode::Auto;
         Self {
             mode,
             strength: s,
-            w0_px: 1.80,
-            delta_max_px: 0.16,
-            w_min_px: 0.55,
+            w0_px: if is_auto { PGOC_AUTO_W0_PX } else { 1.80 },
+            delta_max_px: if is_auto { PGOC_AUTO_DELTA_MAX_PX } else { 0.16 },
+            w_min_px: if is_auto { PGOC_AUTO_W_MIN_PX } else { 0.55 },
             rho_thin: 0.14,
-            beta_clear: 0.16,
+            beta_clear: if is_auto { PGOC_AUTO_BETA_CLEAR } else { 0.16 },
+            coverage_beta: if is_auto { PGOC_AUTO_COVERAGE_BETA } else { 0.0 },
+            ppem: 0.0,
             force_bypass: false,
             pixel_grid_bypass: false,
         }
     }
 
-    /// Principled automatic stock-sRGB smoothing (`w0 = 2.10 px`, `delta_max = 0.105 px`, `strength = 1.0`).
-    ///
-    /// Matches FreeType `smooth:optical-compensation=auto` — enables automatic geometry-derived
-    /// smoothing without requiring a user-tuned strength number.
+    /// Unified automatic stock-sRGB Font Smoothing matching FreeType `smooth:optical-compensation=auto`.
     #[must_use]
     pub fn auto() -> Self {
         Self::auto_scaled(1.0)
     }
 
-    /// Automatic stock-sRGB smoothing with an optional advanced strength multiplier in `0.0..=2.0`.
+    /// Unified automatic smoothing with an optional advanced strength multiplier in `0.0..=2.0`.
     #[must_use]
     pub fn auto_scaled(scale: f64) -> Self {
-        let mut p = Self::new(PgocMode::Pgoc, scale);
-        p.w0_px = PGOC_AUTO_W0_PX;
-        p.delta_max_px = PGOC_AUTO_DELTA_MAX_PX;
-        p
+        Self::new(PgocMode::Auto, scale)
+    }
+
+    /// Attach rasterization ppem to enable smooth `32..56 ppem` display taper and `>= 56 ppem` early exit.
+    #[must_use]
+    pub fn with_ppem(mut self, ppem: f64) -> Self {
+        self.ppem = if ppem.is_finite() && ppem > 0.0 {
+            ppem
+        } else {
+            0.0
+        };
+        self
     }
 
     /// Experimentally selected weak sRGB candidate (`PgocMode::Pgoc`, `strength = 0.35`).
@@ -176,6 +198,12 @@ impl PgocParams {
         if !self.beta_clear.is_finite() || !(0.0..=0.5).contains(&self.beta_clear) {
             return Err(PgocError::InvalidParam("beta_clear must be finite in [0.0, 0.5]"));
         }
+        if !self.coverage_beta.is_finite() || !(0.0..=1.0).contains(&self.coverage_beta) {
+            return Err(PgocError::InvalidParam("coverage_beta must be finite in [0.0, 1.0]"));
+        }
+        if !self.ppem.is_finite() || self.ppem < 0.0 {
+            return Err(PgocError::InvalidParam("ppem must be finite and >= 0.0"));
+        }
         Ok(())
     }
 }
@@ -197,6 +225,8 @@ pub struct PgocResult {
     pub c_eff: f64,
     /// Measured pixel-grid alignment fraction in `0.0..=1.0`.
     pub f_grid: f64,
+    /// PGOC-derived local coverage polish authority (`0..=255`; non-zero only in `PgocMode::Auto`).
+    pub coverage_auth: u8,
     /// `true` if compensation was bypassed (opt-out, pixel-grid, degenerate, or scratch overflow).
     pub bypassed: bool,
     /// `true` if outline exceeded scratch point/contour capacity (safe no-op applied).
@@ -233,8 +263,11 @@ pub struct PgocScratch {
     c_area: Vec<f64>,
     c_perim: Vec<f64>,
     c_bbox: Vec<(f64, f64, f64, f64)>,
+    c_scale: Vec<f32>,
     vw_samples: Vec<f64>,
     hw_samples: Vec<f64>,
+    polish_row_prev: Vec<u8>,
+    polish_row_cur: Vec<u8>,
     overflow_pts: bool,
     overflow_contours: bool,
     overflow_segs: bool,
@@ -264,8 +297,11 @@ impl PgocScratch {
             c_area: Vec::with_capacity(32),
             c_perim: Vec::with_capacity(32),
             c_bbox: Vec::with_capacity(32),
+            c_scale: Vec::with_capacity(32),
             vw_samples: Vec::with_capacity(64),
             hw_samples: Vec::with_capacity(64),
+            polish_row_prev: Vec::with_capacity(256),
+            polish_row_cur: Vec::with_capacity(256),
             overflow_pts: false,
             overflow_contours: false,
             overflow_segs: false,
@@ -285,6 +321,7 @@ impl PgocScratch {
         self.c_area.clear();
         self.c_perim.clear();
         self.c_bbox.clear();
+        self.c_scale.clear();
         self.vw_samples.clear();
         self.hw_samples.clear();
         self.overflow_pts = false;
@@ -417,8 +454,12 @@ fn normalize_f32(dx: f32, dy: f32) -> Option<(f32, f32)> {
 struct OutlineStats {
     w_x: f64,
     w_y: f64,
+    w_x_min: f64,
+    w_y_min: f64,
     w_hyd: f64,
     c_eff: f64,
+    c_eff_x: f64,
+    c_eff_y: f64,
     f_grid: f64,
     degenerate: bool,
     scratch_overflow: bool,
@@ -427,14 +468,19 @@ struct OutlineStats {
 
 fn analyze_scratch_input(
     compute_hv_pairs: bool,
+    unified_auto: bool,
     sc: &mut PgocScratch,
 ) -> Result<OutlineStats, PgocError> {
     sc.clear_analysis();
     let mut st = OutlineStats {
         w_x: 1.5,
         w_y: 1.5,
+        w_x_min: 1.5,
+        w_y_min: 1.5,
         w_hyd: 1.5,
         c_eff: 100.0,
+        c_eff_x: 100.0,
+        c_eff_y: 100.0,
         ..OutlineStats::default()
     };
 
@@ -551,7 +597,8 @@ fn analyze_scratch_input(
             my0 = my0.min(p0.1);
             my1 = my1.max(p0.1);
 
-            if len >= 0.40 {
+            let seg_min_len = if unified_auto { 0.35 } else { 0.40 };
+            if len >= seg_min_len {
                 if dx.abs() < 0.06 * len {
                     if (p0.0 - p0.0.round()).abs() < 1.0 / 32.0 {
                         grid_aligned_len += len;
@@ -617,8 +664,11 @@ fn analyze_scratch_input(
     let main_sign = if total_signed_area >= 0.0 { 1.0 } else { -1.0 };
 
     let mut min_hole = 100.0f64;
+    let mut max_pos_area = 0.0f64;
     for ci in 0..sc.c_area.len() {
-        if sc.c_area[ci] * main_sign < -0.02 && sc.c_perim[ci] > 1e-3 {
+        if sc.c_area[ci] * main_sign > 0.0 {
+            max_pos_area = max_pos_area.max(sc.c_area[ci].abs());
+        } else if sc.c_area[ci] * main_sign < -0.02 && sc.c_perim[ci] > 1e-3 {
             let (x0, y0, x1, y1) = sc.c_bbox[ci];
             let hw = x1 - x0;
             let hh = y1 - y0;
@@ -630,78 +680,142 @@ fn analyze_scratch_input(
         }
     }
 
+    // Per-contour detached-dot / diacritic attenuation factors for `Auto`.
+    let n_contours = sc.c_area.len();
+    for ci in 0..n_contours {
+        let mut cs = 1.0f64;
+        if unified_auto && sc.c_area[ci] * main_sign > 0.0 {
+            let (x0, y0, x1, y1) = sc.c_bbox[ci];
+            let cw = x1 - x0;
+            let ch = y1 - y0;
+            let ca = sc.c_area[ci].abs();
+            let cdim = cw.max(ch);
+            if n_contours >= 2 && max_pos_area > 1e-4 && (ca < 0.14 * max_pos_area || cdim < 2.2) {
+                cs = (cdim / 3.0).clamp(0.20, 0.45);
+            } else if n_contours == 1 && cdim < 2.0 {
+                cs = (cdim / 2.5).clamp(0.25, 0.65);
+            }
+        }
+        sc.c_scale.push(cs as f32);
+    }
+
     let mut c_fill = 100.0f64;
     if sc.c_ranges.len() >= 3 && bbox_w > 1.0 && bbox_h > 1.0 {
         let white_area = (bbox_w * bbox_h - abs_area).max(0.0);
         c_fill = (2.0 * white_area / total_perim).max(0.25);
     }
     st.c_eff = min_hole.min(c_fill);
+    st.c_eff_x = st.c_eff;
+    st.c_eff_y = st.c_eff;
 
     if !compute_hv_pairs || sc.overflow_segs {
         st.w_x = st.w_hyd;
         st.w_y = st.w_hyd;
+        st.w_x_min = st.w_hyd;
+        st.w_y_min = st.w_hyd;
         if compute_hv_pairs && sc.overflow_segs {
             st.fallback_hydraulic = true;
         }
         return Ok(st);
     }
 
+    let ov_v_min = if unified_auto { (0.10 * bbox_h).max(0.25) } else { 0.25 };
+    let ov_h_min = if unified_auto { (0.10 * bbox_w).max(0.25) } else { 0.25 };
+    let mut min_gap_x = 100.0f64;
+    let mut min_gap_y = 100.0f64;
+
     for i in 0..sc.vsegs.len() {
         let si = sc.vsegs[i];
-        let mut best_d = 1e9f64;
+        let mut best_in = 1e9f64;
+        let mut best_out = 1e9f64;
         let in_dir = -main_sign * f64::from(si.dir);
         for (j, &sj) in sc.vsegs.iter().enumerate() {
             if i == j || si.dir == sj.dir {
                 continue;
             }
             let ov = si.hi.min(sj.hi) - si.lo.max(sj.lo);
-            if ov <= 0.25 {
-                continue;
-            }
             let diff = sj.coord - si.coord;
-            if diff * in_dir > 0.15 && diff.abs() < best_d {
-                best_d = diff.abs();
+            let signed = diff * in_dir;
+            if signed > 0.15 {
+                if ov > ov_v_min && signed < best_in {
+                    best_in = signed;
+                }
+            } else if unified_auto && signed < -0.12 && ov > 0.12 {
+                let ad = -signed;
+                if ad < best_out {
+                    best_out = ad;
+                }
             }
         }
-        if best_d < 1e8 && best_d < 0.65 * bbox_w.max(1.0) {
-            sc.vw_samples.push(best_d);
+        if best_in < 1e8 && best_in < 0.65 * bbox_w.max(1.0) {
+            sc.vw_samples.push(best_in);
+        }
+        if best_out < min_gap_x {
+            min_gap_x = best_out;
         }
     }
 
     for i in 0..sc.hsegs.len() {
         let si = sc.hsegs[i];
-        let mut best_d = 1e9f64;
+        let mut best_in = 1e9f64;
+        let mut best_out = 1e9f64;
         let in_dir = main_sign * f64::from(si.dir);
         for (j, &sj) in sc.hsegs.iter().enumerate() {
             if i == j || si.dir == sj.dir {
                 continue;
             }
             let ov = si.hi.min(sj.hi) - si.lo.max(sj.lo);
-            if ov <= 0.25 {
-                continue;
-            }
             let diff = sj.coord - si.coord;
-            if diff * in_dir > 0.15 && diff.abs() < best_d {
-                best_d = diff.abs();
+            let signed = diff * in_dir;
+            if signed > 0.15 {
+                if ov > ov_h_min && signed < best_in {
+                    best_in = signed;
+                }
+            } else if unified_auto && signed < -0.12 && ov > 0.12 {
+                let ad = -signed;
+                if ad < best_out {
+                    best_out = ad;
+                }
             }
         }
-        if best_d < 1e8 && best_d < 0.65 * bbox_h.max(1.0) {
-            sc.hw_samples.push(best_d);
+        if best_in < 1e8 && best_in < 0.65 * bbox_h.max(1.0) {
+            sc.hw_samples.push(best_in);
+        }
+        if best_out < min_gap_y {
+            min_gap_y = best_out;
         }
     }
 
     if sc.vw_samples.len() >= 2 {
         sc.vw_samples.sort_by(f64::total_cmp);
         st.w_x = sc.vw_samples[sc.vw_samples.len() / 2];
+        st.w_x_min = sc.vw_samples[0];
+        if unified_auto && n_contours == 1 && st.w_x < 0.55 * st.w_hyd {
+            st.w_x = st.w_hyd;
+            st.w_x_min = st.w_hyd;
+        }
     } else {
         st.w_x = st.w_hyd;
+        st.w_x_min = st.w_hyd;
     }
 
     if sc.hw_samples.len() >= 2 {
         sc.hw_samples.sort_by(f64::total_cmp);
         st.w_y = sc.hw_samples[sc.hw_samples.len() / 2];
+        st.w_y_min = sc.hw_samples[0];
+        if unified_auto && n_contours == 1 && st.w_y < 0.55 * st.w_hyd {
+            st.w_y = st.w_hyd;
+            st.w_y_min = st.w_hyd;
+        }
     } else {
         st.w_y = st.w_hyd;
+        st.w_y_min = st.w_hyd;
+    }
+
+    if unified_auto {
+        st.c_eff_x = st.c_eff.min(min_gap_x);
+        st.c_eff_y = st.c_eff.min(min_gap_y);
+        st.c_eff = st.c_eff_x.min(st.c_eff_y);
     }
 
     Ok(st)
@@ -709,15 +823,15 @@ fn analyze_scratch_input(
 
 /// Zero-allocation-in-steady-state centered miter-bisector emboldener operating on
 /// `sc.in_cmds` / `sc.in_contours` and writing shifted commands into `sc.out_cmds`.
-fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32) {
+fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32, per_contour_scale: bool) {
     sc.out_cmds.clear();
     if (sx <= 0.0 && sy <= 0.0) || sc.in_contours.is_empty() {
         sc.out_cmds.extend_from_slice(&sc.in_cmds);
         return;
     }
 
-    let hx = 0.5 * sx;
-    let hy = 0.5 * sy;
+    let base_hx = 0.5 * sx;
+    let base_hy = 0.5 * sy;
 
     sc.emb_pts.clear();
     sc.emb_pt_ranges.clear();
@@ -760,6 +874,13 @@ fn embolden_scratch_in_place(sc: &mut PgocScratch, sx: f32, sy: f32) {
             sc.out_cmds.extend_from_slice(&sc.in_cmds[cmd_s..cmd_e]);
             continue;
         }
+        let cs = if per_contour_scale {
+            sc.c_scale.get(ci).copied().unwrap_or(1.0)
+        } else {
+            1.0
+        };
+        let hx = base_hx * cs;
+        let hy = base_hy * cs;
 
         sc.emb_shifted.clear();
         for i in 0..n {
@@ -880,7 +1001,20 @@ fn compute_result_from_scratch(
         });
     }
 
-    let st = analyze_scratch_input(params.mode == PgocMode::Pgoc, scratch)?;
+    let unified_auto = params.mode == PgocMode::Auto;
+
+    if unified_auto && params.ppem >= 56.0 {
+        return Ok(PgocResult {
+            bypassed: true,
+            ..PgocResult::default()
+        });
+    }
+
+    let st = analyze_scratch_input(
+        params.mode == PgocMode::Pgoc || unified_auto,
+        unified_auto,
+        scratch,
+    )?;
     if st.scratch_overflow || st.degenerate {
         return Ok(PgocResult {
             bypassed: true,
@@ -889,33 +1023,83 @@ fn compute_result_from_scratch(
         });
     }
 
-    let (dx_raw, dy_raw) = if params.mode == PgocMode::Hydraulic || st.fallback_hydraulic {
-        let d = delta_opt(st.w_hyd, params);
-        (d, d)
-    } else {
-        let dx = delta_opt(st.w_x, params);
-        let mut dy = delta_opt(st.w_y, params);
-        if st.w_x > 1e-3 && st.w_y > 1e-3 {
-            let dom = delta_opt(st.w_x.max(st.w_y), params);
-            let ratio = (st.w_y / st.w_x).clamp(0.35, 1.15);
-            let y_cap = dx.max(dom) * ratio;
-            if dy > y_cap {
-                dy = y_cap;
-            }
+    let (dx_edge, dy_edge, coverage_auth) = if unified_auto {
+        let size_taper = if params.ppem > 32.0 {
+            let t = ((params.ppem - 32.0) / 24.0).clamp(0.0, 1.0);
+            1.0 - t * t * (3.0 - 2.0 * t)
+        } else {
+            1.0
+        };
+        let (wx, wy, wxmin, wymin) = if st.fallback_hydraulic {
+            (st.w_hyd, st.w_hyd, st.w_hyd, st.w_hyd)
+        } else {
+            (st.w_x, st.w_y, st.w_x_min, st.w_y_min)
+        };
+        let raw_x = params.strength
+            * (params.delta_max_px / (1.0 + (wx / params.w0_px).powi(2)))
+            * (1.0 - (-(wx * wx) / (params.w_min_px * params.w_min_px)).exp())
+            * size_taper;
+        let raw_y = params.strength
+            * (params.delta_max_px / (1.0 + (wy / params.w0_px).powi(2)))
+            * (1.0 - (-(wy * wy) / (params.w_min_px * params.w_min_px)).exp())
+            * size_taper;
+        let cap_x = params.strength * params.rho_thin * wx.min(1.6 * wxmin);
+        let cap_y = params.strength * params.rho_thin * wy.min(1.6 * wymin);
+        let mut dx = if cap_x > 1e-6 {
+            cap_x * (raw_x / cap_x).tanh()
+        } else {
+            0.0
+        };
+        let mut dy = if cap_y > 1e-6 {
+            cap_y * (raw_y / cap_y).tanh()
+        } else {
+            0.0
+        };
+        dx = dx.min(params.beta_clear * st.c_eff_x);
+        dy = dy.min(params.beta_clear * st.c_eff_y);
+        let avg = 0.5 * (dx + dy);
+        dx = dx.min(1.8 * avg + 0.015);
+        dy = dy.min(1.8 * avg + 0.015);
+        if dx < 0.008 && dy < 0.008 {
+            dx = 0.0;
+            dy = 0.0;
         }
-        (dx, dy)
-    };
 
-    let c_cap = params.beta_clear * st.c_eff;
-    let dx_edge = if c_cap > 1e-4 {
-        c_cap * (dx_raw / c_cap).tanh()
+        let clear_auth = ((st.c_eff - 0.55) / 0.85).clamp(0.0, 1.0);
+        let thin_auth = ((wx.min(wy) - 0.40) / 0.70).clamp(0.25, 1.0);
+        let thick_auth = 1.0 / (1.0 + (st.w_hyd / 2.8).powi(2));
+        let auth = (size_taper * clear_auth * thin_auth * (thick_auth * 1.4).min(1.0)).clamp(0.0, 1.0);
+        (dx, dy, (auth * 255.0).round() as u8)
     } else {
-        0.0
-    };
-    let dy_edge = if c_cap > 1e-4 {
-        c_cap * (dy_raw / c_cap).tanh()
-    } else {
-        0.0
+        let (dx_raw, dy_raw) = if params.mode == PgocMode::Hydraulic || st.fallback_hydraulic {
+            let d = delta_opt(st.w_hyd, params);
+            (d, d)
+        } else {
+            let dx = delta_opt(st.w_x, params);
+            let mut dy = delta_opt(st.w_y, params);
+            if st.w_x > 1e-3 && st.w_y > 1e-3 {
+                let dom = delta_opt(st.w_x.max(st.w_y), params);
+                let ratio = (st.w_y / st.w_x).clamp(0.35, 1.15);
+                let y_cap = dx.max(dom) * ratio;
+                if dy > y_cap {
+                    dy = y_cap;
+                }
+            }
+            (dx, dy)
+        };
+
+        let c_cap = params.beta_clear * st.c_eff;
+        let dx_e = if c_cap > 1e-4 {
+            c_cap * (dx_raw / c_cap).tanh()
+        } else {
+            0.0
+        };
+        let dy_e = if c_cap > 1e-4 {
+            c_cap * (dy_raw / c_cap).tanh()
+        } else {
+            0.0
+        };
+        (dx_e, dy_e, 0u8)
     };
 
     // Match FreeType 26.6 quantization (1/64 px steps) for cross-engine consistency.
@@ -930,10 +1114,99 @@ fn compute_result_from_scratch(
         w_hyd: st.w_hyd,
         c_eff: st.c_eff,
         f_grid: st.f_grid,
+        coverage_auth,
         bypassed: false,
         scratch_overflow: false,
         fallback_hydraulic: st.fallback_hydraulic,
     })
+}
+
+/// Apply the PGOC-gated, strictly support-preserving, valley- and core-support-guarded
+/// local coverage polish to an 8-bit grayscale rasterized glyph bitmap in-place.
+///
+/// Matches FreeType `ft_optcomp_polish_bitmap` bit-for-bit:
+/// - **0 px atlas padding & 0 neighbor bleed**: pixels with `c == 0` or `c == 255` are never altered.
+/// - **Valley guard**: suppresses boost inside 1-px counters and open apertures.
+/// - **Core-support ridge guard**: requires `max(L, R, T, B) > 140` (~0.55) so subpixel hairlines
+///   and detached dots/diacritics receive zero extra coverage bloat.
+/// - **Zero steady-state heap allocations** via reusable `scratch` row buffers.
+pub fn polish_grayscale_bitmap(
+    buf: &mut [u8],
+    width: usize,
+    rows: usize,
+    stride: usize,
+    params: &PgocParams,
+    auth: u8,
+    scratch: &mut PgocScratch,
+) {
+    if params.mode != PgocMode::Auto
+        || params.coverage_beta <= 0.0
+        || params.strength <= 0.0
+        || auth == 0
+        || width == 0
+        || rows == 0
+        || stride < width
+        || buf.len() < (rows - 1) * stride + width
+    {
+        return;
+    }
+
+    let beta_s = (params.coverage_beta * params.strength).clamp(0.0, 1.0);
+    let eff_q8 = (beta_s * f64::from(auth) * (256.0 / 255.0)).round() as i32;
+    if eff_q8 <= 0 {
+        return;
+    }
+
+    scratch.polish_row_prev.clear();
+    scratch.polish_row_prev.resize(width, 0u8);
+    scratch.polish_row_cur.clear();
+    scratch.polish_row_cur.extend_from_slice(&buf[..width]);
+
+    for y in 0..rows {
+        let next_start = (y + 1) * stride;
+        let has_next = y + 1 < rows;
+        let dst_start = y * stride;
+
+        for x in 0..width {
+            let c = i32::from(scratch.polish_row_cur[x]);
+            if c == 0 || c == 255 {
+                continue;
+            }
+            let l = if x > 0 { i32::from(scratch.polish_row_cur[x - 1]) } else { 0 };
+            let r = if x + 1 < width { i32::from(scratch.polish_row_cur[x + 1]) } else { 0 };
+            let t = i32::from(scratch.polish_row_prev[x]);
+            let b = if has_next { i32::from(buf[next_start + x]) } else { 0 };
+
+            let m4 = l.max(r).max(t).max(b);
+            if m4 <= 140 {
+                continue;
+            }
+            let gc = if m4 >= 230 { 256 } else { ((m4 - 140) * 256) / 90 };
+
+            let v = (l.min(r) - c).max(t.min(b) - c);
+            let gv = if v > 0 {
+                let g = 256 - ((v * 230_272) >> 16);
+                if g <= 0 {
+                    continue;
+                }
+                g
+            } else {
+                256
+            };
+
+            let conc = (c * (255 - c) + 127) / 255;
+            let boost = (eff_q8 * ((gv * gc) >> 8) * conc + 32_768) >> 16;
+            buf[dst_start + x] = (c + boost).min(255) as u8;
+        }
+
+        core::mem::swap(&mut scratch.polish_row_prev, &mut scratch.polish_row_cur);
+        if has_next {
+            scratch.polish_row_cur.clear();
+            scratch
+                .polish_row_cur
+                .extend_from_slice(&buf[next_start..next_start + width]);
+        }
+    }
 }
 
 /// Measure the pixel-grid alignment fraction `f_grid` (`0.0..=1.0`) of a scaled outline.
@@ -942,7 +1215,7 @@ pub fn measure_contours_grid_fraction(
     scratch: &mut PgocScratch,
 ) -> Result<f64, PgocError> {
     scratch.load_slice_contours(contours);
-    let st = analyze_scratch_input(false, scratch)?;
+    let st = analyze_scratch_input(false, false, scratch)?;
     if st.scratch_overflow || st.degenerate {
         return Ok(0.0);
     }
@@ -959,8 +1232,8 @@ pub fn compute_pgoc_result(
     compute_result_from_scratch(params, scratch)
 }
 
-/// Apply centered PGOC / Hydraulic optical compensation directly into `scratch.output_commands()`,
-/// performing zero heap allocations in steady state.
+/// Apply centered PGOC / Hydraulic / Auto optical compensation directly into
+/// `scratch.output_commands()`, performing zero heap allocations in steady state.
 pub fn compensate_in_scratch(
     contours: &[Vec<ContourCmd>],
     params: &PgocParams,
@@ -972,7 +1245,12 @@ pub fn compensate_in_scratch(
         scratch.out_cmds.clear();
         scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
     } else {
-        embolden_scratch_in_place(scratch, res.dx_px as f32, res.dy_px as f32);
+        embolden_scratch_in_place(
+            scratch,
+            res.dx_px as f32,
+            res.dy_px as f32,
+            params.mode == PgocMode::Auto,
+        );
     }
     Ok(res)
 }
@@ -1072,7 +1350,7 @@ mod skrifa_pgoc {
             return (false, 0.0);
         }
         const PROBES: [char; 14] = [
-            'H', 'E', 'F', 'L', 'T', 'I', 'O', 'a', 'e', 'n', 'o', 'm', '0', '8',
+            'o', 'e', 'a', '8', '0', 'O', 'm', 'n', 'H', 'E', 'F', 'L', 'T', 'I',
         ];
         let charmap = font.charmap();
         let outlines = font.outline_glyphs();
@@ -1082,7 +1360,7 @@ mod skrifa_pgoc {
         let mut sum_f = 0.0f64;
         let mut counted = 0usize;
 
-        for ch in PROBES {
+        for (i, ch) in PROBES.iter().copied().enumerate() {
             let Some(gid) = charmap.map(ch) else {
                 continue;
             };
@@ -1096,10 +1374,14 @@ mod skrifa_pgoc {
                 }
                 pen.flush_open_contour();
             }
-            if let Ok(st) = analyze_scratch_input(false, scratch) {
+            if let Ok(st) = analyze_scratch_input(false, false, scratch) {
                 if !st.scratch_overflow && !st.degenerate {
                     sum_f += st.f_grid;
                     counted += 1;
+                    let rem = PROBES.len() - 1 - i;
+                    if counted >= 3 && (sum_f + rem as f64) < 0.85 * (counted + rem) as f64 {
+                        return (false, sum_f / counted as f64);
+                    }
                 }
             }
         }
@@ -1159,7 +1441,12 @@ mod skrifa_pgoc {
             let cmds: &[ContourCmd] = if res.bypassed || (res.dx_px <= 0.0 && res.dy_px <= 0.0) {
                 &self.scratch.in_cmds
             } else {
-                embolden_scratch_in_place(self.scratch, res.dx_px as f32, res.dy_px as f32);
+                embolden_scratch_in_place(
+                    self.scratch,
+                    res.dx_px as f32,
+                    res.dy_px as f32,
+                    self.params.mode == super::PgocMode::Auto,
+                );
                 &self.scratch.out_cmds
             };
             for &cmd in cmds {

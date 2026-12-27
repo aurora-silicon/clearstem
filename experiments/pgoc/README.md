@@ -106,19 +106,26 @@ make all test snapshots
 
 ---
 
-## 6. Focused FreeType 2.15.0, Skrifa & Practical Desktop Evaluation (Experimental)
+## 6. Unified Automatic Font Smoothing, FreeType 2.15.0, Skrifa & Desktop Evaluation (Experimental)
 
-See [`MAINTAINER_NOTES.md`](MAINTAINER_NOTES.md) for the complete architecture notes, native 1× aesthetic-vs-metric evaluation, memory/latency benchmarks, and install/switch/rollback guide.
+See [`MAINTAINER_NOTES.md`](MAINTAINER_NOTES.md) for the complete macOS mechanism verification, 7-way candidate comparison (geometry-only vs. spatial-coverage-only vs. unified `auto`), pinned-core performance & shared-scratch benchmarks, fractional scaling & per-glyph preservation audits, real desktop application rendered-pixel coverage matrix, Arch + Fedora/Aurora install/rollback guides, and patent/prior-art review.
 
-### Native 1× Full-Typography Contact Sheets
+### Native 1× Reference & Preservation Contact Sheets
 
 | Light & Dark Full Typography (Native 1×) | Weight Ladder, Dense CJK, Color & Transparent FBO (Native 1×) |
 |---|---|
 | ![Native 1x Light & Dark](results/snapshots/native1x_light_dark_columns.png) | ![Native 1x Preservation Stress](results/snapshots/native1x_preservation_stress.png) |
 
+| macOS Reference Comparison — UI Light (Native 1×) | macOS Reference Comparison — UI Dark (Native 1×) | macOS Reference Comparison — Serif Light (Native 1×) |
+|---|---|---|
+| ![Unified vs Apple UI Light](results/snapshots/sheet_ui_light.png) | ![Unified vs Apple UI Dark](results/snapshots/sheet_ui_dark.png) | ![Unified vs Apple Serif Light](results/snapshots/sheet_serif_light.png) |
+
+| macOS Reference Comparison — Thin Dark (Native 1×) | macOS Reference Comparison — Japanese Dark (Native 1×) | macOS Reference Comparison — Pixel Grid (Native 1×) |
+|---|---|---|
+| ![Unified vs Apple Thin Dark](results/snapshots/sheet_thin_dark.png) | ![Unified vs Apple Japanese Dark](results/snapshots/sheet_japanese_dark.png) | ![Unified vs Apple Grid Light](results/snapshots/sheet_grid_light.png) |
+
 Key additions:
-- **FreeType 2.15.0 patch:** [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) — default `OFF` (bit-exact vs upstream 2.15.0), neutral `smooth:optical-compensation` (`auto`, `auto:<scale>`, `pgoc:<strength>`, `hydraulic:<strength>`, `off`), full strike-cache key (fractional/nonuniform scales, transform matrix, variable-font blend hash), vertical & transformed metrics safety, 38 KB lazy per-face scratch (`0 B` when `OFF`), zero `libm`, clean coexistence on top of Arch `0001..0004`.
-- **Skrifa (Fontations) integration:** [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`, `PgocParams::auto()`, `PgocPen`, `PgocScratch` with genuinely reusable flat input/analysis/output storage, verified **0 steady-state heap allocations per glyph** via counting `#[global_allocator]` in [`rust/clearstem/tests/pgoc_skrifa.rs`](../../rust/clearstem/tests/pgoc_skrifa.rs)).
-- **Hardening, parity & perf suites:** [`tests/test_pgoc_hardening.c`](tests/test_pgoc_hardening.c) (48 assertions), [`tests/test_ft_patch.c`](tests/test_ft_patch.c) (1,301 assertions: exact vertex-by-vertex outline + pixel-by-pixel `memcmp` parity, bit-exact OFF regression vs upstream 2.15.0, strike-cache invalidation, vertical/transformed metrics, `FTC_ImageCache` + Cairo glyph cache), and [`tests/bench_ft_pgoc.c`](tests/bench_ft_pgoc.c) (`~3 µs/glyph` on cold miss).
-- **Opt-in desktop evaluation & clean rollback:** [`arch/freetype2-clearstem-pgoc/PKGBUILD`](arch/freetype2-clearstem-pgoc/PKGBUILD) + [`bin/clearstem`](../../bin/clearstem) (`clearstem preset pgoc-auto | pgoc-0.20 | pgoc-0.35 | pgoc-0.60 | pgoc-1.00`, `clearstem pgoc <float>`, `clearstem hydraulic <float>`, and instant rollback via `clearstem preset coretext`), verified bit-exact for **zero** legacy Clearstem/Cairo/GTK4 gamma leakage.
-- **Native 1× evaluation renderer:** [`src/native_1x_eval.c`](src/native_1x_eval.c), plus Pango+Cairo app eval ([`src/app_eval_pango.c`](src/app_eval_pango.c)) and linear-light vs. sRGB sweep ([`src/linear_vs_srgb_sweep.c`](src/linear_vs_srgb_sweep.c)).
+- **FreeType 2.15.0 patch:** [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) — default `OFF` (bit-exact vs upstream 2.15.0, `0 B` scratch, `+0.5%` noise), neutral `smooth:optical-compensation` (`auto`/`on`, `auto:<scale>`, `pgoc:<strength>`, `hydraulic:<strength>`, `off`), **shared per-`FT_Library` scratch (`~40 KB` total, `0 B` per face)**, zero-division fast math, `>= 56 ppem` immediate early-exit (`1.01×` upstream), PGOC-gated strictly support-preserving 2-row local coverage polish (`0 px` atlas padding, valley + core-support ridge guards), zero `libm`, zero-fuzz coexistence on top of Arch `0001..0004`.
+- **Skrifa (Fontations) integration:** [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`, `PgocMode::Auto`, `PgocParams::auto()`, `polish_grayscale_bitmap`, `PgocPen`, `PgocScratch` verified **0 steady-state heap allocations per glyph** via counting `#[global_allocator]` in [`rust/clearstem/tests/pgoc_skrifa.rs`](../../rust/clearstem/tests/pgoc_skrifa.rs)).
+- **Hardening, parity & perf suites:** [`tests/test_pgoc_hardening.c`](tests/test_pgoc_hardening.c) (48 assertions), [`tests/test_ft_patch.c`](tests/test_ft_patch.c) (1,189 assertions across standalone and Arch `0001..0005` combo), and [`tests/bench_ft_pgoc.c`](tests/bench_ft_pgoc.c).
+- **Opt-in desktop install & rollback (Arch + Fedora / Aurora):** [`arch/install-arch-pgoc.sh`](arch/install-arch-pgoc.sh) + [`arch/freetype2-clearstem-pgoc/PKGBUILD`](arch/freetype2-clearstem-pgoc/PKGBUILD), [`fedora/install-fedora-pgoc.sh`](fedora/install-fedora-pgoc.sh) (`dnf` & `rpm-ostree`), and [`bin/clearstem`](../../bin/clearstem) (`clearstem smooth on|off`, `clearstem preset pgoc-auto`, instant rollback via `clearstem preset coretext`).

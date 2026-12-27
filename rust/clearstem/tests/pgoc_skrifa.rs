@@ -62,10 +62,11 @@ fn pgoc_parameter_validation_and_defaults() {
     assert!(def.validate().is_ok());
 
     let auto = PgocParams::auto();
-    assert_eq!(auto.mode, PgocMode::Pgoc);
+    assert_eq!(auto.mode, PgocMode::Auto);
     assert!((auto.strength - 1.0).abs() < 1e-12);
     assert!((auto.w0_px - PGOC_AUTO_W0_PX).abs() < 1e-12);
     assert!((auto.delta_max_px - PGOC_AUTO_DELTA_MAX_PX).abs() < 1e-12);
+    assert!((auto.coverage_beta - 0.42).abs() < 1e-12);
     assert!(auto.validate().is_ok());
 
     let auto_scaled = PgocParams::auto_scaled(0.8);
@@ -362,4 +363,47 @@ fn pgoc_pen_zero_steady_state_allocations() {
         total_allocs, 0,
         "expected ZERO steady-state heap allocations across {total_drawn} PgocPen draws, got {total_allocs}"
     );
+}
+
+#[test]
+fn pgoc_unified_auto_and_guarded_coverage_polish() {
+    use clearstem::pgoc::polish_grayscale_bitmap;
+
+    let mut sc = PgocScratch::new();
+    let auto = PgocParams::auto().with_ppem(14.0);
+    let stem = vec![make_rect_cw(1.0, 0.0, 2.3, 10.0)];
+    let (_, res) = clearstem::pgoc::compensate_contours(&stem, &auto, &mut sc).expect("auto stem");
+    assert!(res.dx_px > 0.0 && res.coverage_auth > 100);
+
+    // Large display (>= 56 ppem) is an immediate exact no-op
+    let auto_large = PgocParams::auto().with_ppem(56.0);
+    let (_, res_large) =
+        clearstem::pgoc::compensate_contours(&stem, &auto_large, &mut sc).expect("auto 56");
+    assert!(res_large.bypassed && res_large.dx_px == 0.0 && res_large.coverage_auth == 0);
+
+    // Local coverage polish: strictly support-preserving + valley guard + core-support ridge guard
+    // 5x3 test bitmap:
+    //   row 0: [0, 0, 0, 0, 0]
+    //   row 1: [0, 128, 255, 60, 255]  <- col 1 is outer AA edge next to core (boost!), col 3 is 1-px valley (protected!)
+    //   row 2: [0, 0, 0, 0, 0]
+    let mut bm = vec![
+        0, 0, 0, 0, 0,
+        0, 128, 255, 60, 255,
+        0, 0, 0, 0, 0,
+    ];
+    polish_grayscale_bitmap(&mut bm, 5, 3, 5, &auto, 255, &mut sc);
+    assert_eq!(bm[0], 0, "0 background must stay 0");
+    assert_eq!(bm[5], 0, "0 background adjacent to AA edge must stay 0 (0 px pad)");
+    assert_eq!(bm[7], 255, "255 core stays 255");
+    assert!(bm[6] > 128, "outer AA edge adjacent to core must firm up (got {})", bm[6]);
+    assert_eq!(bm[8], 60, "1-px valley between two 255 walls must be protected (got {})", bm[8]);
+
+    // Isolated subpixel hairline / dot (max 4-neighbor <= 140) must NOT be boosted
+    let mut hairline = vec![
+        0, 0, 0,
+        0, 110, 0,
+        0, 0, 0,
+    ];
+    polish_grayscale_bitmap(&mut hairline, 3, 3, 3, &auto, 255, &mut sc);
+    assert_eq!(hairline[4], 110, "isolated subpixel dot/hairline protected by core-support guard");
 }
