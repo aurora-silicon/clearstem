@@ -203,27 +203,224 @@ configure_gnome() {
   fi
 }
 
+# Generate canonical QFont::toString() descriptions for Qt6/Qt5 and verify
+# round-trip QFont::fromString() + resolved QFontInfo weight (never manually
+# construct a 14-field string, which Qt6 parses as legacy Qt5 and clamps
+# weight=400 to weight=900 / Black).
+#
+# Args: <qt_major: 6|5> <group|key|family|pt>...
+# Stdout lines: <group>|<key>|<serialized>|<resolved_desc>
+serialize_kde_fonts() {
+  local qt_major="$1"
+  shift
+  local specs=("$@")
+  local tmpdir=""
+  tmpdir="$(mktemp -d)"
+
+  # 1. Preferred: compile a tiny helper against the host Qt6Gui / Qt5Gui so we
+  #    invoke the exact installed QFont::toString() AND verify QFontInfo::weight().
+  local cxx="" pkg="Qt${qt_major}Gui"
+  if command -v c++ >/dev/null 2>&1; then
+    cxx="c++"
+  elif command -v g++ >/dev/null 2>&1; then
+    cxx="g++"
+  elif command -v clang++ >/dev/null 2>&1; then
+    cxx="clang++"
+  fi
+
+  if [[ -n "$cxx" ]] && command -v pkg-config >/dev/null 2>&1 && pkg-config --exists "$pkg" 2>/dev/null; then
+    cat >"$tmpdir/qfont_ser.cpp" <<'CPP'
+#include <QGuiApplication>
+#include <QFont>
+#include <QFontInfo>
+#include <QStringList>
+#include <iostream>
+
+int main(int argc, char **argv) {
+    QGuiApplication app(argc, argv);
+    for (int i = 1; i < argc; ++i) {
+        QStringList parts = QString::fromUtf8(argv[i]).split('|');
+        if (parts.size() != 4)
+            return 2;
+        const QString &group = parts[0];
+        const QString &key   = parts[1];
+        const QString &fam   = parts[2];
+        const int pt         = parts[3].toInt();
+
+        QFont f(fam, pt, QFont::Normal);
+        const QString serialized = f.toString();
+
+        QFont rt;
+        if (!rt.fromString(serialized) || rt.weight() != QFont::Normal) {
+            std::cerr << "QFont round-trip verification failed for "
+                      << fam.toStdString() << " " << pt << "pt\n";
+            return 3;
+        }
+        QFontInfo fi(rt);
+        std::cout << group.toStdString() << "|"
+                  << key.toStdString() << "|"
+                  << serialized.toStdString() << "|"
+                  << fi.family().toStdString() << " "
+                  << fi.styleName().toStdString()
+                  << " (weight=" << fi.weight() << ", Qt " << qVersion() << ")\n";
+    }
+    return 0;
+}
+CPP
+    local cflags libs
+    cflags="$(pkg-config --cflags "$pkg" 2>/dev/null || true)"
+    libs="$(pkg-config --libs "$pkg" 2>/dev/null || true)"
+    # shellcheck disable=SC2086
+    if "$cxx" -std=c++17 -fPIC "$tmpdir/qfont_ser.cpp" -o "$tmpdir/qfont_ser" $cflags $libs 2>/dev/null; then
+      local out=""
+      if out="$(QT_QPA_PLATFORM=offscreen "$tmpdir/qfont_ser" "${specs[@]}" 2>/dev/null)" && [[ -n "$out" ]]; then
+        rm -rf "$tmpdir"
+        printf '%s\n' "$out"
+        return 0
+      fi
+    fi
+  fi
+
+  # 2. Fallback: Python Qt bindings (PyQt6/PySide6 for Qt6; PyQt5/PySide2 for Qt5)
+  if command -v python3 >/dev/null 2>&1; then
+    local out=""
+    if out="$(QT_QPA_PLATFORM=offscreen python3 - "$qt_major" "${specs[@]}" 2>/dev/null <<'PY'
+import sys
+
+qt_major = sys.argv[1]
+specs = sys.argv[2:]
+mods = (
+    [("PyQt6.QtGui", True), ("PySide6.QtGui", True)]
+    if qt_major == "6"
+    else [("PyQt5.QtGui", False), ("PySide2.QtGui", False)]
+)
+QtGui = None
+is_qt6 = False
+for mod_name, m_qt6 in mods:
+    try:
+        QtGui = __import__(mod_name, fromlist=["QGuiApplication", "QFont", "QFontInfo"])
+        is_qt6 = m_qt6
+        break
+    except ImportError:
+        continue
+
+if QtGui is None:
+    sys.exit(1)
+
+app = QtGui.QGuiApplication([])
+normal = QtGui.QFont.Weight.Normal if is_qt6 else QtGui.QFont.Normal
+for spec in specs:
+    group, key, fam, pt_s = spec.split("|", 3)
+    f = QtGui.QFont(fam, int(pt_s), normal)
+    ser = f.toString()
+    rt = QtGui.QFont()
+    if not rt.fromString(ser) or rt.weight() != normal:
+        sys.exit(3)
+    fi = QtGui.QFontInfo(rt)
+    print(f"{group}|{key}|{ser}|{fi.family()} {fi.styleName()} (weight={fi.weight()}, PyQt/PySide)")
+PY
+    )" && [[ -n "$out" ]]; then
+      rm -rf "$tmpdir"
+      printf '%s\n' "$out"
+      return 0
+    fi
+  fi
+
+  # 3. Fallback: qml6 / qml runtime (ships with Plasma via qt6-declarative / qt5-declarative)
+  local qml_bin=""
+  if [[ "$qt_major" == "6" ]] && command -v qml6 >/dev/null 2>&1; then
+    qml_bin="qml6"
+  elif [[ "$qt_major" == "5" ]] && command -v qml >/dev/null 2>&1; then
+    qml_bin="qml"
+  fi
+  if [[ -n "$qml_bin" ]]; then
+    local qml_import="import QtQuick"
+    [[ "$qt_major" == "5" ]] && qml_import="import QtQuick 2.15"
+    {
+      echo "$qml_import"
+      echo "QtObject {"
+      echo "  Component.onCompleted: {"
+      local spec group key fam pt
+      for spec in "${specs[@]}"; do
+        IFS='|' read -r group key fam pt <<<"$spec"
+        printf '    console.log("CLEARSTEM_QFONT|%s|%s|" + Qt.font({family: "%s", pointSize: %s, weight: Font.Normal}).toString());\n' \
+          "$group" "$key" "$fam" "$pt"
+      done
+      echo "    Qt.quit();"
+      echo "  }"
+      echo "}"
+    } >"$tmpdir/qfont_ser.qml"
+
+    local qml_raw="" qml_parsed=""
+    if qml_raw="$(QT_QPA_PLATFORM=offscreen "$qml_bin" "$tmpdir/qfont_ser.qml" 2>&1)"; then
+      qml_parsed="$(python3 - "$qml_raw" "${#specs[@]}" <<'PY'
+import re, sys
+raw, expected = sys.argv[1], int(sys.argv[2])
+out = []
+for line in raw.splitlines():
+    m = re.search(r"CLEARSTEM_QFONT\|([^|]+)\|([^|]+)\|QFont\((.+)\)$", line.strip())
+    if m:
+        group, key, ser = m.group(1), m.group(2), m.group(3)
+        out.append(f"{group}|{key}|{ser}|QFont::toString() via QML (Normal)")
+if len(out) == expected:
+    print("\n".join(out))
+PY
+      )"
+      if [[ -n "$qml_parsed" ]]; then
+        rm -rf "$tmpdir"
+        printf '%s\n' "$qml_parsed"
+        return 0
+      fi
+    fi
+  fi
+
+  rm -rf "$tmpdir"
+
+  # 4. Last-resort cross-version fallback: canonical 10-field Qt5 format
+  #    with legacy weight=50 (Normal). Both Qt5 (weight=50) and Qt6
+  #    (fromLegacyWeight(50) -> weight=400 Regular) parse this safely.
+  local spec group key fam pt
+  for spec in "${specs[@]}"; do
+    IFS='|' read -r group key fam pt <<<"$spec"
+    printf '%s|%s|%s,%s,-1,5,50,0,0,0,0,0|fallback 10-field Regular (unverified)\n' \
+      "$group" "$key" "$fam" "$pt"
+  done
+}
+
 configure_kde() {
   local kwrite=""
-  local qt_weight="400"
-  local qt_suffix=",0,0,0,0,0,0,0,0,0"
+  local qt_major="6"
   if command -v kwriteconfig6 >/dev/null 2>&1; then
     kwrite="kwriteconfig6"
+    qt_major="6"
   elif command -v kwriteconfig5 >/dev/null 2>&1; then
     kwrite="kwriteconfig5"
-    qt_weight="50"
-    qt_suffix=",0,0,0,0"
+    qt_major="5"
   fi
 
   echo "==> Configuring KDE Plasma (kdeglobals, kcmfonts, plasma-workspace/env)"
   if [[ -n "$kwrite" ]]; then
     if [[ "$KEEP_FONTS" -eq 0 ]]; then
-      "$kwrite" --file kdeglobals --group General --key font "Inter,10,-1,5,${qt_weight}${qt_suffix}" || true
-      "$kwrite" --file kdeglobals --group General --key fixed "GeistMono Nerd Font,10,-1,5,${qt_weight}${qt_suffix}" || true
-      "$kwrite" --file kdeglobals --group General --key menuFont "Inter,10,-1,5,${qt_weight}${qt_suffix}" || true
-      "$kwrite" --file kdeglobals --group General --key toolBarFont "Inter,10,-1,5,${qt_weight}${qt_suffix}" || true
-      "$kwrite" --file kdeglobals --group General --key smallestReadableFont "Inter,8,-1,5,${qt_weight}${qt_suffix}" || true
-      "$kwrite" --file kdeglobals --group WM --key activeFont "Inter,10,-1,5,${qt_weight}${qt_suffix}" || true
+      local font_specs=(
+        "General|font|Inter|10"
+        "General|fixed|GeistMono Nerd Font|10"
+        "General|menuFont|Inter|10"
+        "General|toolBarFont|Inter|10"
+        "General|smallestReadableFont|Inter|8"
+        "WM|activeFont|Inter|10"
+      )
+      local group key ser resolved
+      while IFS='|' read -r group key ser resolved; do
+        [[ -n "$key" && -n "$ser" ]] || continue
+        "$kwrite" --file kdeglobals --group "$group" --key "$key" "$ser" || true
+        if [[ "$key" == "font" || "$key" == "fixed" ]]; then
+          echo "    kdeglobals [$group] $key -> $resolved"
+        fi
+      done < <(serialize_kde_fonts "$qt_major" "${font_specs[@]}")
+    elif [[ -f "$HOME/.config/kdeglobals" ]] && grep -qE ',-1,5,400,0,0,0,0,0,0,0,0,0$' "$HOME/.config/kdeglobals"; then
+      echo "    WARNING: ~/.config/kdeglobals contains a legacy 14-field weight=400 font entry" >&2
+      echo "             that Qt6 misparses as weight=900 (Black). Re-run without --keep-fonts" >&2
+      echo "             or re-save fonts in KDE System Settings to fix it." >&2
     fi
     "$kwrite" --file kcmfonts --group General --key dontChangeDPI true || true
   fi
