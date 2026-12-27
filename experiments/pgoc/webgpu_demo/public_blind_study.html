@@ -268,6 +268,18 @@
   .customize-drawer[open] > summary::after {
     content: "−";
   }
+  .submit-note {
+    margin: 0 0 24px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--fg-muted);
+  }
+  .submit-note.ok {
+    color: var(--ok-fg);
+  }
+  .submit-note.warn {
+    color: var(--warn-fg);
+  }
   .notice {
     font-size: 13px;
     padding: 10px 14px;
@@ -1015,8 +1027,8 @@
   <!-- VIEW 3: COMPLETION, AUTO-SUBMISSION & UNBLINDED BREAKDOWN           -->
   <!-- =================================================================== -->
   <section id="view-results" class="card hidden">
-    <h2 style="margin:0 0 12px; font-size:24px; letter-spacing:-0.03em;">Thank you</h2>
-    <div id="submit-status" class="notice">Submitting anonymized results…</div>
+    <h2 style="margin:0 0 6px; font-size:24px; letter-spacing:-0.03em;">Thank you</h2>
+    <p id="submit-status" class="submit-note">Saving anonymized results…</p>
 
     <div class="bar-summary" id="summary-bars"></div>
 
@@ -1555,9 +1567,9 @@ async function submitSessionAutomatically(payload) {
   const statusEl = $('submit-status');
   if (location.protocol === 'file:') {
     queueLocally(payload);
-    statusEl.className = 'notice';
+    statusEl.className = 'submit-note';
     statusEl.textContent =
-      `Offline local file mode — session ${payload.session_id.slice(0, 8)} saved locally. Use "Download JSON Backup" if you want to share this session.`;
+      `Saved locally (${payload.trials.length} responses · ID ${payload.session_id.slice(0, 8)}). Use Download JSON below to share.`;
     return;
   }
   try {
@@ -1568,25 +1580,25 @@ async function submitSessionAutomatically(payload) {
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && data.stored) {
-      statusEl.className = 'notice ok';
+      statusEl.className = 'submit-note ok';
       statusEl.textContent =
-        `Submitted anonymously (${payload.trials.length} trials · ID ${payload.session_id.slice(0, 8)}). No manual export needed.`;
+        `Saved anonymously · ${payload.trials.length} responses · ID ${payload.session_id.slice(0, 8)}`;
     } else if (res.ok && data.storage === 'kv_unbound') {
       queueLocally(payload);
-      statusEl.className = 'notice warn';
+      statusEl.className = 'submit-note warn';
       statusEl.textContent =
-        `Session ${payload.session_id.slice(0, 8)} saved locally in your browser (server KV storage is awaiting binding). You may also use Download JSON Backup.`;
+        `Saved locally in your browser (ID ${payload.session_id.slice(0, 8)}). You can also use Download JSON below.`;
     } else {
       queueLocally(payload);
-      statusEl.className = 'notice warn';
+      statusEl.className = 'submit-note warn';
       statusEl.textContent =
-        `Could not reach collection endpoint (HTTP ${res.status}); session saved locally and will retry automatically.`;
+        `Saved locally (HTTP ${res.status}) — will retry automatically.`;
     }
   } catch (_) {
     queueLocally(payload);
-    statusEl.className = 'notice warn';
+    statusEl.className = 'submit-note warn';
     statusEl.textContent =
-      `Network offline — session ${payload.session_id.slice(0, 8)} queued locally and will submit automatically next time you visit.`;
+      `Offline — saved locally and will submit automatically on your next visit.`;
   }
 }
 
