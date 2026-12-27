@@ -275,7 +275,7 @@ html, body {
 @media (max-width: 1080px) {
   .workspace-frame,
   .inspector-frame {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -635,6 +635,7 @@ html, body {
    ========================================================================== */
 
 .rail-col {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   background: var(--surface);
@@ -1186,85 +1187,167 @@ input[type="range"]::-moz-range-thumb {
 }
 
 @media (max-width: 680px) {
+  #backend-badge {
+    display: none;
+  }
+  .icon-btn {
+    border-radius: 999px;
+  }
   .container {
-    padding: 12px 10px max(28px, env(safe-area-inset-bottom));
+    padding: 12px 12px max(28px, env(safe-area-inset-bottom));
   }
   .workspace-frame {
-    border-radius: 8px;
+    border-radius: 20px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
+  }
+  /* Clean hero-first stage order: Segmented view -> Canvas -> Presets -> Editor */
+  .stage-col {
+    display: flex;
+    flex-direction: column;
   }
   .stage-bar {
-    padding: 8px 10px;
-    gap: 8px;
+    order: 1;
+    padding: 10px 12px;
+    gap: 10px;
+  }
+  .canvas-viewport {
+    order: 2;
+  }
+  .presets-bar {
+    order: 3;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 10px;
+  }
+  .presets-bar::-webkit-scrollbar { display: none; }
+  .editor-wrap {
+    order: 4;
+    padding: 12px 14px;
+  }
+  .telemetry-strip {
+    display: none; /* Avoid empty dash clutter on mobile Canvas2D */
   }
   #view-mode-group {
     width: 100%;
     display: grid;
     grid-template-columns: repeat(4, 1fr);
+    border-radius: 14px;
+    padding: 3px;
   }
   #view-mode-group .seg {
-    padding: 6px 4px;
-    min-height: 34px;
-    font-size: 12px;
+    padding: 7px 4px;
+    min-height: 36px;
+    font-size: 12.5px;
+    border-radius: 11px;
   }
+  /* Single airy surface row: 5 circular surface dots + swap button (no cluttered hex/color boxes) */
   .surface-controls {
     width: 100%;
     justify-content: space-between;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 8px;
   }
-  .v-div {
+  .v-div,
+  .color-field {
     display: none;
   }
+  .swatches {
+    gap: 8px;
+  }
   .swatch-btn {
-    width: 30px;
-    height: 30px;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
   }
   .swatch-dot {
     width: 18px;
     height: 18px;
+    border-radius: 999px;
   }
-  .color-field {
-    height: 34px;
-    padding: 0 8px 0 6px;
-  }
-  .hex-input {
-    width: 78px;
+  .select-input {
+    height: 40px;
+    border-radius: 12px;
+    padding: 0 12px;
     font-size: 16px; /* Prevents iOS Safari involuntary auto-zoom */
   }
-  .select-input,
   #input-text {
-    font-size: 16px; /* Prevents iOS Safari involuntary auto-zoom */
+    font-size: 16px;
+    height: 54px;
+    resize: none;
   }
   #gpu-canvas {
-    height: 290px;
+    height: 310px;
+  }
+  .wipe-grip {
+    border-radius: 999px;
   }
   .wipe-tag {
-    top: 8px;
+    top: 10px;
     font-size: 9.5px;
+    border-radius: 999px;
+    padding: 3px 9px;
   }
-  .presets-bar {
-    -webkit-overflow-scrolling: touch;
-    scrollbar-width: none;
-  }
-  .presets-bar::-webkit-scrollbar { display: none; }
   .preset-tab {
-    padding: 11px 11px;
+    padding: 10px 11px;
     font-size: 13px;
   }
   .rail-section {
-    padding: 14px 12px;
+    padding: 16px 14px;
   }
+  #mode-status-tag,
+  #font-meta-line {
+    display: none;
+  }
+  /* Compact horizontal pill bar for Algorithm modes instead of 5 tall vertical cards */
+  .mode-list {
+    display: flex;
+    flex-direction: row;
+    gap: 7px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border: none;
+    border-radius: 0;
+    padding-bottom: 2px;
+  }
+  .mode-list::-webkit-scrollbar { display: none; }
   .mode-item {
-    padding: 10px 12px;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    width: auto;
+  }
+  .mode-item:last-child {
+    border-bottom: 1px solid var(--border);
+  }
+  .mode-item.active {
+    border-color: var(--solid-bg);
+  }
+  .mode-sub,
+  .mode-kbd {
+    display: none;
+  }
+  #dpr-buttons {
+    border-radius: 12px;
+    padding: 3px;
+  }
+  #dpr-buttons .seg {
+    border-radius: 9px;
+  }
+  /* Hide duplicate mini loupe on mobile Playground (Inspector tab handles it cleanly) */
+  .rail-col .rail-section:last-child {
+    display: none;
   }
   .seg {
-    min-height: 34px;
+    min-height: 36px;
+  }
+  .btn-outline,
+  .btn-solid {
+    border-radius: 14px;
   }
   .footnote {
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px 4px;
-    font-size: 11.5px;
+    display: none;
   }
   #blind-mode-switch {
     width: 100%;
@@ -1272,24 +1355,40 @@ input[type="range"]::-moz-range-thumb {
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
     flex-wrap: nowrap;
+    border-radius: 14px;
+    padding: 3px;
   }
   #blind-mode-switch::-webkit-scrollbar { display: none; }
   #blind-mode-switch .seg {
     white-space: nowrap;
     flex-shrink: 0;
-    padding: 6px 10px;
+    padding: 6px 11px;
+    border-radius: 11px;
+  }
+  #blind-subtitle,
+  .formal-body .blind-meta-bar strong {
+    display: none;
   }
   .blind-meta-bar {
     flex-wrap: wrap;
     gap: 8px;
-    padding: 10px 10px;
+    padding: 0 0 10px;
+    margin-bottom: 0;
+  }
+  .formal-body .blind-meta-bar a.btn-outline {
+    width: 100%;
+    justify-content: center;
+    height: 40px;
+    border-radius: 14px;
+    font-size: 13px;
   }
   .formal-body {
-    padding: 0 8px 10px;
+    padding: 10px 8px 10px;
   }
   .formal-body iframe {
-    height: calc(100dvh - 180px);
-    min-height: 600px;
+    height: calc(100dvh - 170px);
+    min-height: 620px;
+    border-radius: 16px;
   }
   .results-table {
     display: block;

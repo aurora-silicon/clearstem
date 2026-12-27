@@ -94,7 +94,10 @@ def main() -> None:
     --warn-bg: #fffbeb;
     --warn-fg: #92400e;
     --warn-border: #fde68a;
-    --radius: 8px;
+    --radius: 14px;
+    --radius-card: 20px;
+    --radius-btn: 15px;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
     --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans CJK SC", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   }}
@@ -133,58 +136,111 @@ def main() -> None:
     overflow-x: hidden;
   }}
   .page {{
-    max-width: 1080px;
+    max-width: 820px;
     margin: 0 auto;
-    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }}
+  body.in-trial .topbar {{
+    display: none;
   }}
   .topbar {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 16px;
+    padding-bottom: 14px;
     margin-bottom: 20px;
     border-bottom: 1px solid var(--border);
   }}
   .title-wrap {{
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 10px;
-    flex-wrap: wrap;
+    min-width: 0;
   }}
   .title-wrap h1 {{
     margin: 0;
-    font-size: 16px;
+    font-size: 15.5px;
     font-weight: 600;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }}
   .meta-badge {{
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--fg-muted);
+    color: var(--fg-soft);
     background: var(--pill-bg);
     border: 1px solid var(--border);
     padding: 2px 8px;
     border-radius: 999px;
+    white-space: nowrap;
   }}
   .top-actions {{
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
+    flex-shrink: 0;
   }}
   button {{
     font-family: inherit;
-    font-size: 13px;
+    font-size: 13.5px;
     cursor: pointer;
-    border-radius: 6px;
-    transition: background 120ms ease, border-color 120ms ease, color 120ms ease, opacity 120ms ease;
+    border-radius: 12px;
+    transition: background 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+  }}
+  .icon-btn {{
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+    color: var(--fg-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }}
+  .icon-btn:hover {{ color: var(--fg); border-color: var(--border-strong); }}
+  .icon-btn:active {{ transform: scale(0.94); }}
+  .icon-btn:disabled {{ opacity: 0.28; pointer-events: none; }}
+  html[data-theme="light"] .icon-sun {{ display: none; }}
+  html[data-theme="dark"] .icon-moon {{ display: none; }}
+  .btn-ghost {{
+    background: transparent;
+    color: var(--fg-muted);
+    border: none;
+    padding: 6px 11px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .btn-ghost:hover {{ color: var(--fg); background: var(--pill-bg); }}
+  .btn-pill {{
+    background: var(--pill-bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 5px 12px;
+    font-size: 12px;
+    font-weight: 550;
+    border-radius: 999px;
+    white-space: nowrap;
+  }}
+  .btn-pill.active {{
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
   }}
   .btn-outline {{
-    background: transparent;
+    background: var(--bg-elev);
     color: var(--fg);
     border: 1px solid var(--border-strong);
-    padding: 6px 12px;
+    padding: 9px 15px;
     font-weight: 500;
+    border-radius: var(--radius-btn);
     white-space: nowrap;
     flex-shrink: 0;
   }}
@@ -193,33 +249,118 @@ def main() -> None:
     background: var(--accent);
     color: var(--accent-fg);
     border: 1px solid var(--accent);
-    padding: 8px 16px;
-    font-weight: 500;
+    padding: 11px 22px;
+    font-weight: 550;
+    border-radius: var(--radius-btn);
   }}
-  .btn-solid:hover {{ opacity: 0.88; }}
+  .btn-solid:hover {{ opacity: 0.92; }}
+  .btn-solid:active {{ transform: scale(0.98); }}
   .btn-solid:disabled {{ opacity: 0.4; cursor: not-allowed; }}
   .card {{
     background: var(--bg-elev);
     border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 20px;
+    border-radius: var(--radius-card);
+    padding: 26px;
+    box-shadow: var(--shadow-card);
+  }}
+  .eyebrow-pill {{
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 550;
+    color: var(--fg-muted);
+    background: var(--pill-bg);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    margin-bottom: 14px;
+  }}
+  .eyebrow-dot {{
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--fg);
+    opacity: 0.7;
+  }}
+  .intro-hero {{
+    margin-bottom: 18px;
   }}
   .intro-lead {{
-    margin: 0 0 10px;
-    font-size: 15px;
+    margin: 0 0 8px;
+    font-size: 21px;
+    font-weight: 650;
+    letter-spacing: -0.028em;
+    line-height: 1.26;
     color: var(--fg);
-    max-width: 720px;
   }}
   .intro-sub {{
-    margin: 0 0 18px;
-    font-size: 13px;
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.55;
     color: var(--fg-muted);
-    max-width: 720px;
+    max-width: 580px;
+  }}
+  .quick-pick-block {{
+    margin-top: 18px;
+  }}
+  .quick-pick-label {{
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--fg-soft);
+    margin-bottom: 8px;
+  }}
+  .cta-block {{
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 22px;
+  }}
+  .cta-block .btn-solid {{
+    min-height: 50px;
+    min-width: 210px;
+    font-size: 15.5px;
+    border-radius: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }}
+  .start-summary {{
+    font-size: 12px;
+    color: var(--fg-soft);
+  }}
+  .customize-drawer {{
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+  }}
+  .customize-drawer > summary {{
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--fg-muted);
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }}
+  .customize-drawer > summary::-webkit-details-marker {{ display: none; }}
+  .customize-drawer > summary::after {{
+    content: "+";
+    font-family: var(--font-mono);
+    font-size: 15px;
+    color: var(--fg-soft);
+  }}
+  .customize-drawer[open] > summary::after {{
+    content: "−";
   }}
   .notice {{
-    font-size: 12px;
-    padding: 9px 12px;
-    border-radius: 6px;
+    font-size: 12.5px;
+    padding: 10px 14px;
+    border-radius: 14px;
     border: 1px solid var(--border);
     background: var(--bg-subtle);
     color: var(--fg-muted);
@@ -237,37 +378,39 @@ def main() -> None:
   }}
   .pref-grid {{
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 16px;
-    margin: 16px 0 18px;
-    padding-top: 16px;
+    margin: 16px 0 8px;
+    padding-top: 14px;
     border-top: 1px solid var(--border);
   }}
   .pref-group h2 {{
     margin: 0 0 8px;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    color: var(--fg-muted);
+    color: var(--fg-soft);
   }}
   .chip-row {{
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 7px;
   }}
   .chip {{
     background: var(--pill-bg);
     color: var(--fg);
     border: 1px solid var(--border);
-    padding: 6px 11px;
-    min-height: 34px;
-    font-size: 12.5px;
-    border-radius: 6px;
+    padding: 7px 14px;
+    min-height: 36px;
+    font-size: 13px;
+    font-weight: 500;
+    border-radius: 999px;
     white-space: nowrap;
     flex-shrink: 0;
   }}
   .chip:hover {{ border-color: var(--border-strong); }}
+  .chip:active {{ transform: scale(0.96); }}
   .chip.active {{
     background: var(--pill-active-bg);
     color: var(--pill-active-fg);
@@ -280,80 +423,169 @@ def main() -> None:
   }}
   .optional-box summary {{
     cursor: pointer;
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--fg-muted);
     user-select: none;
   }}
-  .start-row {{
-    margin-top: 20px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
-  }}
-  .start-summary {{
-    font-family: var(--font-mono);
-    font-size: 12px;
-    color: var(--fg-muted);
-  }}
   .hidden {{ display: none !important; }}
 
-  /* Trial stage */
+  /* Trial stage — calm, tactile interactive survey */
+  @keyframes surveyCardIn {{
+    from {{
+      opacity: 0;
+      transform: translateY(8px);
+    }}
+    to {{
+      opacity: 1;
+      transform: translateY(0);
+    }}
+  }}
+  #view-trial {{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }}
   .progress-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    margin-bottom: 10px;
-    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 42px;
+    margin-bottom: 8px;
+  }}
+  .nav-left {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }}
+  .trial-step {{
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg);
+    white-space: nowrap;
+  }}
+  .trial-context {{
+    font-size: 12px;
+    color: var(--fg-soft);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: center;
+    flex: 1;
   }}
   .progress-bar-track {{
     width: 100%;
-    height: 3px;
-    background: var(--border);
-    border-radius: 99px;
+    height: 4px;
+    background: var(--pill-bg);
+    border-radius: 999px;
     overflow: hidden;
-    margin-bottom: 18px;
+    margin-bottom: 14px;
   }}
   .progress-bar-fill {{
     height: 100%;
     background: var(--fg);
+    border-radius: 999px;
     width: 0%;
-    transition: width 160ms ease;
+    transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }}
+  .survey-prompt {{
+    margin: 0 0 12px;
+    text-align: center;
+    font-size: 14.5px;
+    font-weight: 550;
+    letter-spacing: -0.015em;
+    color: var(--fg);
+  }}
+  .trial-stage {{
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 2px 0 12px;
   }}
   .pair-grid {{
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+  }}
+  .pair-grid.entering {{
+    animation: surveyCardIn 210ms cubic-bezier(0.22, 1, 0.36, 1);
   }}
   .specimen-card {{
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
+    border: 1.5px solid var(--border);
+    border-radius: var(--radius-card);
     overflow: hidden;
-    background: var(--bg-subtle);
+    background: var(--bg-elev);
+    box-shadow: var(--shadow-card);
+    cursor: pointer;
+    transition: border-color 150ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+    -webkit-user-select: none;
+    user-select: none;
+  }}
+  .specimen-card:hover {{
+    border-color: var(--border-strong);
+  }}
+  .specimen-card:active {{
+    transform: scale(0.988);
+  }}
+  .specimen-card.selected {{
+    border-color: var(--fg);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fg) 14%, transparent), 0 8px 20px rgba(0, 0, 0, 0.06);
+    transform: scale(0.992);
   }}
   .specimen-head {{
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 8px 12px;
+    padding: 8px 14px;
     border-bottom: 1px solid var(--border);
+    background: var(--bg-subtle);
     font-size: 12px;
     font-weight: 600;
+    letter-spacing: 0.01em;
     color: var(--fg-muted);
   }}
+  .specimen-head-right {{
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }}
+  .select-ring {{
+    width: 19px;
+    height: 19px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-strong);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: transparent;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+  }}
+  .specimen-card.selected .select-ring {{
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-fg);
+    transform: scale(1.06);
+  }}
+  .scale-pill {{
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--fg-soft);
+  }}
+  .scale-pill:empty {{ display: none; }}
   .specimen-surface {{
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 16px;
+    padding: 16px 12px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    min-height: 86px;
   }}
   .specimen-surface.is-wide {{
     justify-content: flex-start;
@@ -369,64 +601,88 @@ def main() -> None:
     user-select: none;
     -webkit-user-drag: none;
   }}
-  .note-strip {{
-    margin-top: 16px;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--bg-subtle);
+  .note-toggle-wrap {{
     display: flex;
+    flex-direction: column;
     align-items: center;
-    flex-wrap: wrap;
     gap: 8px;
   }}
-  .note-label {{
-    font-size: 12px;
-    color: var(--fg-muted);
-    margin-right: 4px;
+  .note-toggle-btn {{
+    background: transparent;
+    border: none;
+    color: var(--fg-soft);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 5px 12px;
+    border-radius: 999px;
+  }}
+  .note-toggle-btn:hover,
+  .note-toggle-btn.has-note {{
+    color: var(--fg);
+    background: var(--pill-bg);
+  }}
+  .note-strip {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
   }}
   .decision-wrap {{
-    margin-top: 16px;
+    margin-top: auto;
+    padding-top: 12px;
   }}
   .decision-bar {{
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     gap: 10px;
     align-items: stretch;
   }}
   .pick-btn {{
-    padding: 12px 16px;
-    min-height: 46px;
-    font-size: 14px;
-    font-weight: 600;
-    border-radius: var(--radius);
+    padding: 13px clamp(10px, 3vw, 18px);
+    min-height: 52px;
+    font-size: clamp(14px, 3.8vw, 15.5px);
+    font-weight: 560;
+    letter-spacing: -0.01em;
+    border-radius: 16px;
     border: 1px solid var(--border-strong);
     background: var(--bg-elev);
     color: var(--fg);
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 8px;
+    gap: 7px;
     touch-action: manipulation;
+    white-space: nowrap;
   }}
   .pick-btn:active {{
-    transform: scale(0.985);
+    transform: scale(0.965);
   }}
   .pick-btn:hover {{
     border-color: var(--fg);
     background: var(--pill-bg);
+  }}
+  .pick-btn.tie-btn {{
+    background: var(--pill-bg);
+    border-color: var(--border);
+    color: var(--fg-muted);
+    font-size: clamp(13px, 3.4vw, 14px);
+    font-weight: 500;
+    padding: 12px clamp(14px, 4vw, 20px);
+    border-radius: 16px;
   }}
   .pick-btn.primary {{
     background: var(--accent);
     color: var(--accent-fg);
     border-color: var(--accent);
   }}
-  .pick-btn.primary:hover {{ opacity: 0.9; }}
+  .pick-btn.primary:hover {{ opacity: 0.92; }}
   .kbd {{
     font-family: var(--font-mono);
     font-size: 11px;
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: 5px;
     border: 1px solid currentColor;
     opacity: 0.65;
   }}
@@ -441,45 +697,92 @@ def main() -> None:
     color: var(--fg-soft);
   }}
 
-  /* Results */
-  .stats-grid {{
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  /* Results — clean visual survey breakdown */
+  .bar-summary {{
+    display: flex;
+    flex-direction: column;
     gap: 12px;
-    margin: 16px 0;
-  }}
-  .stat-tile {{
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    padding: 12px 14px;
+    margin: 18px 0 20px;
+    padding: 16px;
+    border-radius: 18px;
     background: var(--bg-subtle);
+    border: 1px solid var(--border);
   }}
-  .stat-tile .stat-k {{
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+  .bar-row {{
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }}
+  .bar-row-head {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    font-size: 13px;
+  }}
+  .bar-row-name {{
+    font-weight: 560;
+    color: var(--fg);
+  }}
+  .bar-row-val {{
+    font-family: var(--font-mono);
+    font-size: 12px;
     color: var(--fg-muted);
   }}
-  .stat-tile .stat-v {{
-    font-family: var(--font-mono);
-    font-size: 20px;
-    font-weight: 600;
-    margin-top: 4px;
+  .bar-track {{
+    height: 8px;
+    border-radius: 999px;
+    background: var(--border);
+    overflow: hidden;
   }}
-  .stat-tile .stat-s {{
-    font-size: 11px;
-    color: var(--fg-soft);
-    margin-top: 2px;
+  .bar-fill {{
+    height: 100%;
+    border-radius: 999px;
+    background: var(--fg);
+    transition: width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }}
+  .bar-fill.muted {{
+    background: var(--fg-soft);
+    opacity: 0.55;
+  }}
+  .h2h-list {{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+  }}
+  .h2h-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--bg-subtle);
+  }}
+  .h2h-pair {{
+    font-size: 13px;
+    font-weight: 560;
+    color: var(--fg);
+  }}
+  .h2h-score {{
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--fg-muted);
+    white-space: nowrap;
+  }}
+  .h2h-score strong {{
+    color: var(--fg);
   }}
   table {{
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
-    margin-top: 12px;
+    font-size: 12.5px;
+    margin-top: 10px;
   }}
   th, td {{
     text-align: left;
-    padding: 8px 10px;
+    padding: 9px 10px;
     border-bottom: 1px solid var(--border);
   }}
   th {{
@@ -491,137 +794,123 @@ def main() -> None:
     width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--border);
+    border-radius: 16px;
   }}
+  .table-scroll table {{ margin-top: 0; }}
+  .table-scroll tr:last-child td {{ border-bottom: none; }}
   .actions-row {{
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 16px;
+    gap: 9px;
+    margin-top: 18px;
   }}
-  @media (hover: none) and (pointer: coarse) {{
+  @media (hover: none) and (pointer: coarse), (max-width: 768px) {{
     .kbd, .desktop-only {{ display: none !important; }}
   }}
   @media (max-width: 680px) {{
+    :root {{
+      --radius-card: 22px;
+      --radius-btn: 16px;
+    }}
     .page {{
-      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }}
+    body.in-trial .page {{
+      padding-left: max(10px, env(safe-area-inset-left));
+      padding-right: max(10px, env(safe-area-inset-right));
     }}
     .topbar {{
       padding-bottom: 10px;
-      margin-bottom: 10px;
-    }}
-    .title-wrap {{
-      gap: 6px;
-    }}
-    .title-wrap h1 {{
-      font-size: 15px;
+      margin-bottom: 14px;
     }}
     .card {{
-      padding: 13px;
+      padding: 20px 18px;
+      border-radius: 22px;
     }}
     .intro-lead {{
-      font-size: 14px;
-      margin-bottom: 6px;
-      line-height: 1.4;
+      font-size: 20px;
     }}
     .intro-sub {{
-      font-size: 12.5px;
-      margin-bottom: 10px;
-      line-height: 1.4;
+      font-size: 13.5px;
+    }}
+    .cta-block {{
+      align-items: stretch;
+      text-align: center;
+      margin-top: 20px;
+    }}
+    .cta-block .btn-solid {{
+      width: 100%;
+      min-height: 52px;
+      font-size: 16px;
+      border-radius: 16px;
     }}
     .pref-grid {{
       grid-template-columns: 1fr;
-      gap: 10px;
-      margin: 10px 0 10px;
-      padding-top: 10px;
+      gap: 12px;
+      margin: 12px 0 6px;
+      padding-top: 12px;
     }}
     .pref-group h2 {{
-      margin-bottom: 5px;
+      margin-bottom: 6px;
       font-size: 11px;
     }}
     .chip {{
-      min-height: 32px;
-      padding: 4px 10px;
-      font-size: 12.5px;
-    }}
-    .optional-box {{
-      margin-top: 10px;
-      padding-top: 10px;
-    }}
-    .start-row {{
-      margin-top: 12px;
-      padding-top: 12px;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 8px;
-    }}
-    .start-row .btn-solid {{
-      width: 100%;
-      min-height: 44px;
-      font-size: 15px;
-    }}
-    .progress-head {{
-      margin-bottom: 8px;
+      min-height: 38px;
+      padding: 7px 14px;
+      font-size: 13.5px;
+      border-radius: 999px;
     }}
     .progress-bar-track {{
-      margin-bottom: 12px;
+      margin-bottom: 10px;
+    }}
+    .survey-prompt {{
+      font-size: 14px;
+      margin-bottom: 8px;
+    }}
+    .trial-stage {{
+      gap: 10px;
+      padding: 0 0 8px;
     }}
     .pair-grid {{
-      gap: 8px;
+      gap: 11px;
+    }}
+    .specimen-card {{
+      border-radius: 20px;
     }}
     .specimen-head {{
-      padding: 5px 10px;
+      padding: 7px 14px;
       font-size: 11.5px;
     }}
     .specimen-surface {{
-      padding: 6px 4px;
-      min-height: 0;
-    }}
-    .note-strip {{
-      margin-top: 8px;
-      padding: 7px 8px;
-      flex-wrap: nowrap;
-      overflow-x: auto;
-      -webkit-overflow-scrolling: touch;
-      scrollbar-width: none;
-    }}
-    .note-strip::-webkit-scrollbar {{ display: none; }}
-    .note-label {{
-      flex-shrink: 0;
-      font-size: 11.5px;
+      padding: 12px 4px;
     }}
     .decision-wrap {{
       position: sticky;
       bottom: 0;
       z-index: 20;
-      margin: 10px -8px 0;
-      padding: 9px 8px max(10px, env(safe-area-inset-bottom));
+      margin: auto -10px 0;
+      padding: 10px 10px max(14px, env(safe-area-inset-bottom));
       background: color-mix(in srgb, var(--bg) 88%, transparent);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border-top: 1px solid var(--border);
     }}
     .decision-bar {{
-      grid-template-columns: 1fr auto 1fr;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 8px;
     }}
     .pick-btn {{
-      padding: 12px 10px;
-      min-height: 48px;
-      font-size: 13.5px;
-    }}
-    .trial-footer {{
-      display: none;
-    }}
-    .stats-grid {{
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      min-height: 52px;
+      border-radius: 16px;
     }}
     .actions-row {{
       flex-direction: column;
     }}
     .actions-row button {{
       width: 100%;
-      min-height: 42px;
+      min-height: 48px;
+      border-radius: 16px;
     }}
   }}
 </style>
@@ -630,11 +919,19 @@ def main() -> None:
 <div class="page">
   <header class="topbar">
     <div class="title-wrap">
-      <h1>Typography Rendering Study</h1>
-      <span class="meta-badge" id="display-badge">Detecting display…</span>
+      <h1>Typography Study</h1>
+      <span class="meta-badge desktop-only" id="display-badge">Detecting…</span>
     </div>
     <div class="top-actions">
-      <button class="btn-outline" id="btn-theme" title="Switch page theme">Dark UI</button>
+      <button class="icon-btn" id="btn-theme" title="Switch Light / Dark UI" aria-label="Switch Light / Dark UI">
+        <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+        <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
     </div>
   </header>
 
@@ -644,138 +941,161 @@ def main() -> None:
   <!-- VIEW 1: NEUTRAL INTRODUCTION & PREFERENCES                          -->
   <!-- =================================================================== -->
   <section id="view-intro" class="card">
-    <p class="intro-lead">
-      Compare two renderings of the same text and select the sample that looks more natural,
-      well-proportioned, and comfortable to read.
-    </p>
-    <p class="intro-sub">
-      Differences can be subtle. Take a moment to look at letter shapes, interior spaces, and overall
-      evenness—and if both look indistinguishable on your display, choose <strong>No preference</strong>.
-      No account or cookies are used; anonymized choices submit automatically when you finish.
-    </p>
+    <div class="intro-hero">
+      <div class="eyebrow-pill"><span class="eyebrow-dot"></span>Visual Preference Survey</div>
+      <p class="intro-lead">
+        Which text looks more natural to read?
+      </p>
+      <p class="intro-sub">
+        You’ll see short pairs of text samples. Tap the one that looks better to your eyes, or choose <strong>Same</strong> if they look identical. Anonymous — saves automatically.
+      </p>
+    </div>
 
-    <div class="pref-grid">
-      <div class="pref-group">
-        <h2>Language / Script</h2>
-        <div class="chip-row" data-pref="language">
-          <button class="chip active" data-val="all">All Languages</button>
-          <button class="chip" data-val="Latin">English / Latin</button>
-          <button class="chip" data-val="Japanese">日本語 (Japanese)</button>
-          <button class="chip" data-val="Chinese">中文 (Chinese)</button>
-          <button class="chip" data-val="CJK">All CJK (日本語 + 中文)</button>
-        </div>
-      </div>
-
-      <div class="pref-group">
-        <h2>Font Size / Scale</h2>
-        <div class="chip-row" data-pref="scale">
-          <button class="chip active" data-val="auto">Match my display</button>
-          <button class="chip" data-val="3x_mobile">3× Mobile (36–48px)</button>
-          <button class="chip" data-val="2x">2× Retina (24px)</button>
-          <button class="chip" data-val="1x">1× Standard (14px)</button>
-          <button class="chip" data-val="all">All sizes</button>
-        </div>
-      </div>
-
-      <div class="pref-group">
-        <h2>Specimen Theme</h2>
-        <div class="chip-row" data-pref="theme">
-          <button class="chip active" data-val="both">Light &amp; Dark</button>
-          <button class="chip" data-val="light">Light only</button>
-          <button class="chip" data-val="dark">Dark only</button>
-        </div>
+    <div class="quick-pick-block">
+      <div class="quick-pick-label">Reading language</div>
+      <div class="chip-row" data-pref="language">
+        <button class="chip active" data-val="all">All</button>
+        <button class="chip" data-val="Latin">English</button>
+        <button class="chip" data-val="Japanese">日本語</button>
+        <button class="chip" data-val="Chinese">中文</button>
       </div>
     </div>
 
-    <details class="optional-box">
-      <summary>Optional anonymous background (helps group feedback by native language &amp; design experience)</summary>
-      <div class="pref-grid" style="margin-top:12px; padding-top:12px;">
+    <div class="cta-block">
+      <button class="btn-solid" id="btn-start">
+        <span>Start Survey</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>
+      </button>
+      <span class="start-summary" id="session-preview">15 questions · ~90 sec</span>
+    </div>
+
+    <details class="customize-drawer" id="customize-drawer">
+      <summary>More options (size, theme &amp; background)</summary>
+      <div class="pref-grid">
         <div class="pref-group">
-          <h2>Primary reading language(s)</h2>
-          <div class="chip-row" id="profile-langs">
-            <button class="chip" data-lang="English">English</button>
-            <button class="chip" data-lang="Japanese">日本語</button>
-            <button class="chip" data-lang="Chinese_SC">简体中文</button>
-            <button class="chip" data-lang="Chinese_TC">繁體中文</button>
-            <button class="chip" data-lang="Other">Other</button>
+          <h2>Font Size / Scale</h2>
+          <div class="chip-row" data-pref="scale">
+            <button class="chip active" data-val="auto">Auto (Match screen)</button>
+            <button class="chip" data-val="3x_mobile">3× Mobile (36–48px)</button>
+            <button class="chip" data-val="2x">2× Retina (24px)</button>
+            <button class="chip" data-val="1x">1× Standard (14px)</button>
+            <button class="chip" data-val="all">All sizes</button>
           </div>
         </div>
+
         <div class="pref-group">
-          <h2>Perspective</h2>
-          <div class="chip-row" id="profile-role">
-            <button class="chip active" data-role="unspecified">Prefer not to say</button>
-            <button class="chip" data-role="general_reader">General reader</button>
-            <button class="chip" data-role="type_designer">Typeface designer / typographer</button>
-            <button class="chip" data-role="designer_dev">Designer / developer</button>
+          <h2>Theme</h2>
+          <div class="chip-row" data-pref="theme">
+            <button class="chip active" data-val="both">Light &amp; Dark</button>
+            <button class="chip" data-val="light">Light</button>
+            <button class="chip" data-val="dark">Dark</button>
           </div>
         </div>
       </div>
+
+      <details class="optional-box">
+        <summary>Optional anonymous background</summary>
+        <div class="pref-grid" style="margin-top:10px; padding-top:10px;">
+          <div class="pref-group">
+            <h2>Primary reading language(s)</h2>
+            <div class="chip-row" id="profile-langs">
+              <button class="chip" data-lang="English">English</button>
+              <button class="chip" data-lang="Japanese">日本語</button>
+              <button class="chip" data-lang="Chinese_SC">简体中文</button>
+              <button class="chip" data-lang="Chinese_TC">繁體中文</button>
+              <button class="chip" data-lang="Other">Other</button>
+            </div>
+          </div>
+          <div class="pref-group">
+            <h2>Perspective</h2>
+            <div class="chip-row" id="profile-role">
+              <button class="chip active" data-role="unspecified">Prefer not to say</button>
+              <button class="chip" data-role="general_reader">General reader</button>
+              <button class="chip" data-role="type_designer">Typeface designer</button>
+              <button class="chip" data-role="designer_dev">Designer / developer</button>
+            </div>
+          </div>
+        </div>
+      </details>
     </details>
-
-    <div class="start-row">
-      <span class="start-summary" id="session-preview">Balanced 3-way session · 15 trials (~90 sec)</span>
-      <button class="btn-solid" id="btn-start">Start Evaluation</button>
-    </div>
   </section>
 
   <!-- =================================================================== -->
-  <!-- VIEW 2: BLIND PAIRWISE TRIAL                                        -->
+  <!-- VIEW 2: BLIND PAIRWISE INTERACTIVE SURVEY                           -->
   <!-- =================================================================== -->
   <section id="view-trial" class="hidden">
     <div class="progress-head">
-      <div>
-        <strong id="trial-counter">Trial 1 of 15</strong>
-        <span class="meta-badge" id="trial-meta" style="margin-left:8px;">—</span>
+      <div class="nav-left">
+        <button class="icon-btn" id="btn-back" title="Previous question" aria-label="Previous question" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <span class="trial-step" id="trial-counter">1 / 15</span>
       </div>
+      <span class="trial-context" id="trial-meta">—</span>
       <div class="top-actions">
-        <button class="btn-outline" id="btn-zoom-toggle" title="Toggle crisp 2× pixel zoom">2× Loupe</button>
-        <button class="btn-outline" id="btn-finish-early" title="Submit completed trials now">Finish</button>
+        <button class="btn-pill" id="btn-zoom-toggle" title="Toggle crisp 2× pixel zoom">2×</button>
+        <button class="btn-ghost" id="btn-finish-early" title="Finish &amp; submit completed trials">Done</button>
       </div>
     </div>
     <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-fill"></div></div>
 
-    <div class="pair-grid">
-      <div class="specimen-card">
-        <div class="specimen-head">
-          <span>Sample A</span>
-          <span class="meta-badge" id="scale-note-a">1:1 px</span>
+    <div class="trial-stage">
+      <p class="survey-prompt">Tap the sample that looks better</p>
+      <div class="pair-grid" id="pair-grid">
+        <div class="specimen-card" id="card-a" role="button" tabindex="0" aria-label="Choose Sample A">
+          <div class="specimen-head">
+            <span>Sample A</span>
+            <span class="specimen-head-right">
+              <span class="scale-pill" id="scale-note-a"></span>
+              <span class="select-ring" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+            </span>
+          </div>
+          <div class="specimen-surface" id="surface-a">
+            <img id="img-a" class="specimen-img" alt="Sample A text rendering" />
+          </div>
         </div>
-        <div class="specimen-surface" id="surface-a">
-          <img id="img-a" class="specimen-img" alt="Sample A text rendering" />
+
+        <div class="specimen-card" id="card-b" role="button" tabindex="0" aria-label="Choose Sample B">
+          <div class="specimen-head">
+            <span>Sample B</span>
+            <span class="specimen-head-right">
+              <span class="scale-pill" id="scale-note-b"></span>
+              <span class="select-ring" aria-hidden="true">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+              </span>
+            </span>
+          </div>
+          <div class="specimen-surface" id="surface-b">
+            <img id="img-b" class="specimen-img" alt="Sample B text rendering" />
+          </div>
         </div>
       </div>
 
-      <div class="specimen-card">
-        <div class="specimen-head">
-          <span>Sample B</span>
-          <span class="meta-badge" id="scale-note-b">1:1 px</span>
-        </div>
-        <div class="specimen-surface" id="surface-b">
-          <img id="img-b" class="specimen-img" alt="Sample B text rendering" />
+      <div class="note-toggle-wrap">
+        <button class="note-toggle-btn" id="btn-note-toggle" type="button">+ Why? (optional)</button>
+        <div class="note-strip hidden" id="note-strip" role="group" aria-label="Optional visual note">
+          <button class="chip note-chip" data-note="natural_weight">Natural weight</button>
+          <button class="chip note-chip" data-note="cleaner_counters">Cleaner counters</button>
+          <button class="chip note-chip" data-note="balanced_strokes">Even strokes</button>
+          <button class="chip note-chip" data-note="easier_to_read">Easier to read</button>
+          <button class="chip note-chip" data-note="legibility_diverged">Prettier, other sharper</button>
         </div>
       </div>
-    </div>
-
-    <div class="note-strip" role="group" aria-label="Optional visual note">
-      <span class="note-label">Note:</span>
-      <button class="chip note-chip" data-note="natural_weight">Natural weight</button>
-      <button class="chip note-chip" data-note="cleaner_counters">Cleaner counters</button>
-      <button class="chip note-chip" data-note="balanced_strokes">Even strokes</button>
-      <button class="chip note-chip" data-note="easier_to_read">Easier to read</button>
-      <button class="chip note-chip" data-note="legibility_diverged">Looked better, other sharper</button>
     </div>
 
     <div class="decision-wrap">
       <div class="decision-bar">
         <button class="pick-btn primary" id="pick-a">Prefer A <span class="kbd">A</span></button>
-        <button class="pick-btn" id="pick-tie">Tie <span class="kbd">T</span></button>
+        <button class="pick-btn tie-btn" id="pick-tie">Same <span class="kbd">T</span></button>
         <button class="pick-btn primary" id="pick-b">Prefer B <span class="kbd">B</span></button>
       </div>
     </div>
 
     <div class="trial-footer desktop-only">
-      <span>Keyboard shortcuts: <strong>A</strong> / <strong>1</strong> for Sample A · <strong>B</strong> / <strong>2</strong> for Sample B · <strong>T</strong> / <strong>0</strong> for Tie</span>
-      <span>Order and A/B sides are cryptographically randomized.</span>
+      <span>Tap a card or press <strong>A</strong> / <strong>B</strong> / <strong>T</strong> (Same) · <strong>Backspace</strong> to undo</span>
+      <span>Order and A/B sides are randomized.</span>
     </div>
   </section>
 
@@ -783,31 +1103,20 @@ def main() -> None:
   <!-- VIEW 3: COMPLETION, AUTO-SUBMISSION & UNBLINDED BREAKDOWN           -->
   <!-- =================================================================== -->
   <section id="view-results" class="card hidden">
-    <h2 style="margin:0 0 8px; font-size:17px;">Thank you — Session Complete</h2>
+    <div class="eyebrow-pill"><span class="eyebrow-dot"></span>Survey Complete</div>
+    <h2 style="margin:0 0 10px; font-size:20px; letter-spacing:-0.025em;">Thank you for participating</h2>
     <div id="submit-status" class="notice">Submitting anonymized results…</div>
 
-    <div class="stats-grid" id="summary-tiles"></div>
+    <div class="bar-summary" id="summary-bars"></div>
 
-    <h3 style="margin:18px 0 6px; font-size:13px; color:var(--fg-muted); text-transform:uppercase; letter-spacing:0.04em;">
+    <h3 style="margin:18px 0 8px; font-size:12px; color:var(--fg-soft); text-transform:uppercase; letter-spacing:0.05em;">
       Head-to-Head Breakdown (Unblinded)
     </h3>
-    <div class="table-scroll">
-    <table>
-      <thead>
-        <tr>
-          <th>Pairwise Comparison</th>
-          <th>First Won</th>
-          <th>Second Won</th>
-          <th>No Preference</th>
-        </tr>
-      </thead>
-      <tbody id="h2h-tbody"></tbody>
-    </table>
-    </div>
+    <div class="h2h-list" id="h2h-list"></div>
 
     <details style="margin-top:16px;">
-      <summary style="cursor:pointer; font-size:12px; color:var(--fg-muted);">Show per-trial unblinded log</summary>
-      <div class="table-scroll">
+      <summary style="cursor:pointer; font-size:12.5px; color:var(--fg-muted);">Show per-question unblinded log</summary>
+      <div class="table-scroll" style="margin-top:8px;">
       <table>
         <thead>
           <tr>
@@ -825,9 +1134,9 @@ def main() -> None:
     </details>
 
     <div class="actions-row">
-      <button class="btn-solid" id="btn-more-trials">Evaluate More Samples</button>
-      <button class="btn-outline" id="btn-restart">Change Filters / New Session</button>
-      <button class="btn-outline" id="btn-download-json">Download JSON Backup</button>
+      <button class="btn-solid" id="btn-more-trials">Continue (More Samples)</button>
+      <button class="btn-outline" id="btn-restart">New Survey</button>
+      <button class="btn-outline" id="btn-download-json">Download JSON</button>
       <button class="btn-outline" id="btn-copy-md">Copy Summary</button>
     </div>
   </section>
@@ -866,6 +1175,7 @@ const state = {{
   loupe2x: false,
   loupeUsedThisTrial: false,
   trialStartMs: 0,
+  isAdvancing: false,
   lastPayload: null,
   seenPairKeys: new Set(),
 }};
@@ -1077,17 +1387,17 @@ function updateSessionPreview() {{
   const scaleDesc =
     state.prefs.scale === 'auto'
       ? (autoScale === '3x_mobile'
-          ? 'native 3× mobile (36–48px / 12–16pt)'
-          : `matched to ${{autoScale}} for your ${{info.dpr}}× screen`)
+          ? 'native 3× (12–16pt)'
+          : `matched to ${{autoScale}} (${{info.dpr}}×)`)
       : state.prefs.scale === '3x_mobile'
-      ? 'native 3× mobile (36–48px)'
+      ? 'native 3× (12–16pt)'
       : state.prefs.scale === 'all'
-      ? 'all scales'
+      ? 'all sizes'
       : isLowResMobile
-      ? `${{state.prefs.scale}} inspection (classified separately)`
+      ? `${{state.prefs.scale}} inspection`
       : state.prefs.scale;
   $('session-preview').textContent =
-    `${{planned}} balanced trials · ${{scaleDesc}} · ~${{Math.max(30, planned * 6)}}s`;
+    `${{planned}} questions · ${{scaleDesc}} · ~${{Math.max(30, planned * 6)}}s`;
 }}
 
 function computeDisplaySize(cell) {{
@@ -1104,33 +1414,30 @@ function computeDisplaySize(cell) {{
   // - On 1x screens: cell.w CSS px => exact 1:1 physical pixels.
   let cssW = cell.w;
   let cssH = cell.h;
-  let note = `1:1 px (${{cell.ppem}}px)`;
+  let note = '';
 
   if ((cell.scale === '3x_mobile' || cell.scale === '3x' || cell.scale === '2x') && dpr >= 1.5) {{
     cssW = (cell.w / dpr) * mult;
     cssH = (cell.h / dpr) * mult;
-    const pt = Math.round((cell.ppem / dpr) * 10) / 10;
     const cls = classifyTrialInspection(cell, info);
     if (mult === 2) {{
-      note = `2× Loupe (${{cell.ppem}}px)`;
+      note = '2× Loupe';
     }} else if (cls === 'mobile_lowres_inspection') {{
-      note = `1:1 low-res (${{cell.ppem}}px / ${{pt}}pt · separate)`;
-    }} else {{
-      note = `1:1 native (${{cell.ppem}}px / ${{pt}}pt)`;
+      note = 'Low-res inspection';
     }}
   }} else if (cell.scale === '1x' && isInt && Math.round(dpr) === 3) {{
     const devScale = 2 * mult;
     cssW = (cell.w * devScale) / 3;
     cssH = (cell.h * devScale) / 3;
-    note = `${{devScale}}× px inspection (${{cell.ppem}}px · separate)`;
+    note = mult === 2 ? '2× Loupe' : 'Low-res inspection';
   }} else if (cell.scale === '1x' && isInt && dpr >= 2) {{
     cssW = cell.w * mult;
     cssH = cell.h * mult;
-    note = `${{Math.round(dpr) * mult}}× crisp px (${{cell.ppem}}px)`;
+    note = mult === 2 ? '2× Loupe' : '';
   }} else {{
     cssW = cell.w * mult;
     cssH = cell.h * mult;
-    note = mult === 2 ? `2× Loupe (${{cell.ppem}}px)` : `1:1 px (${{cell.ppem}}px)`;
+    note = mult === 2 ? '2× Loupe' : '';
   }}
 
   cssW = Math.round(cssW * 100) / 100;
@@ -1143,7 +1450,7 @@ function applyCurrentSpecimenSizing() {{
   const t = state.trials[state.idx];
   if (!t) return;
   const sz = computeDisplaySize(t.cell);
-  const availW = Math.max(240, ($('surface-a').clientWidth || window.innerWidth) - 20);
+  const availW = Math.max(240, ($('surface-a').clientWidth || window.innerWidth) - 12);
   const isWide = sz.cssW > availW;
   for (const [imgId, surfId] of [['img-a', 'surface-a'], ['img-b', 'surface-b']]) {{
     const el = $(imgId);
@@ -1151,26 +1458,36 @@ function applyCurrentSpecimenSizing() {{
     el.style.height = sz.cssH + 'px';
     $(surfId).classList.toggle('is-wide', isWide);
   }}
-  const suffix = isWide ? ' · swipe ↔' : '';
-  $('scale-note-a').textContent = sz.note + suffix;
-  $('scale-note-b').textContent = sz.note + suffix;
+  const pill = sz.note + (isWide ? (sz.note ? ' · swipe ↔' : 'swipe ↔') : '');
+  $('scale-note-a').textContent = pill;
+  $('scale-note-b').textContent = pill;
   const zb = $('btn-zoom-toggle');
-  if (zb) zb.textContent = state.loupe2x ? '1× Native' : '2× Loupe';
+  if (zb) {{
+    zb.textContent = state.loupe2x ? '1×' : '2×';
+    zb.classList.toggle('active', state.loupe2x);
+  }}
 }}
 
-function renderTrial() {{
+function renderTrial(animate = true) {{
   const t = state.trials[state.idx];
   if (!t) return;
+  state.isAdvancing = false;
   state.selectedNote = '';
   state.loupe2x = false;
   state.loupeUsedThisTrial = false;
+  $('card-a').classList.remove('selected');
+  $('card-b').classList.remove('selected');
   document.querySelectorAll('.note-chip').forEach((b) => b.classList.remove('active'));
+  $('note-strip').classList.add('hidden');
+  $('btn-note-toggle').textContent = '+ Why? (optional)';
+  $('btn-note-toggle').classList.remove('has-note');
 
   const info = getDisplayInfo();
   const pt = Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10;
-  $('trial-counter').textContent = `Trial ${{state.idx + 1}} of ${{state.trials.length}}`;
-  $('trial-meta').textContent = `${{t.cell.language}} · ${{t.cell.typeface}} · ${{t.cell.ppem}}px (${{pt}}pt) · ${{t.cell.theme}}`;
-  $('progress-fill').style.width = `${{(state.idx / state.trials.length) * 100}}%`;
+  $('trial-counter').textContent = `${{state.idx + 1}} / ${{state.trials.length}}`;
+  $('trial-meta').textContent = `${{t.cell.language}} · ${{t.cell.typeface}} · ${{pt}}pt`;
+  $('progress-fill').style.width = `${{((state.idx + 1) / state.trials.length) * 100}}%`;
+  $('btn-back').disabled = state.idx === 0 || state.answers.length === 0;
 
   const themeClass = t.cell.theme === 'dark' ? 'dark' : 'light';
   $('surface-a').className = 'specimen-surface ' + themeClass;
@@ -1179,12 +1496,36 @@ function renderTrial() {{
   $('img-a').src = t.cell.imgs[t.left_arm];
   $('img-b').src = t.cell.imgs[t.right_arm];
   applyCurrentSpecimenSizing();
+
+  if (animate) {{
+    const pg = $('pair-grid');
+    pg.classList.remove('entering');
+    void pg.offsetWidth;
+    pg.classList.add('entering');
+  }}
   state.trialStartMs = performance.now();
 }}
 
+function goBackOneTrial() {{
+  if (state.isAdvancing || state.idx <= 0 || state.answers.length === 0) return;
+  const prev = state.answers.pop();
+  if (prev) {{
+    const tPrev = state.trials[state.idx - 1];
+    if (tPrev) state.seenPairKeys.delete(tPrev.pkey);
+  }}
+  state.idx = Math.max(0, state.idx - 1);
+  renderTrial(true);
+}}
+
 function recordPick(side) {{
+  if (state.isAdvancing) return;
   const t = state.trials[state.idx];
   if (!t) return;
+  state.isAdvancing = true;
+
+  if (side === 'A') $('card-a').classList.add('selected');
+  else if (side === 'B') $('card-b').classList.add('selected');
+
   const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
   const elapsed = Math.round(performance.now() - state.trialStartMs);
@@ -1209,12 +1550,17 @@ function recordPick(side) {{
     note_tag: state.selectedNote,
     response_ms: elapsed,
   }});
-  state.idx++;
-  if (state.idx >= state.trials.length) {{
-    finishSession(true);
-  }} else {{
-    renderTrial();
-  }}
+
+  const delayMs = side === 'tie' ? 90 : 190;
+  setTimeout(() => {{
+    state.idx++;
+    if (state.idx >= state.trials.length) {{
+      state.isAdvancing = false;
+      finishSession(true);
+    }} else {{
+      renderTrial(true);
+    }}
+  }}, delayMs);
 }}
 
 function buildSubmissionPayload(completed) {{
@@ -1332,6 +1678,7 @@ async function submitSessionAutomatically(payload) {{
 }}
 
 function finishSession(completed) {{
+  document.body.classList.remove('in-trial');
   if (state.answers.length === 0) {{
     $('view-trial').classList.add('hidden');
     $('view-intro').classList.remove('hidden');
@@ -1363,23 +1710,32 @@ function finishSession(completed) {{
   }}
 
   const total = state.answers.length;
-  $('summary-tiles').innerHTML = [
-    ['Trials Completed', String(total), completed ? 'Full session' : 'Ended early'],
-    ['Stock (Unmodified)', `${{wins.stock}}`, `${{((wins.stock / total) * 100).toFixed(0)}}% of picks`],
-    ['Unified Auto', `${{wins.auto}}`, `${{((wins.auto / total) * 100).toFixed(0)}}% of picks`],
-    ['AutoNeedV2', `${{wins.v2}}`, `${{((wins.v2 / total) * 100).toFixed(0)}}% of picks`],
-    ['No Preference', `${{wins.tie}}`, `${{((wins.tie / total) * 100).toFixed(0)}}% ties`],
-  ]
-    .map(
-      ([k, v, s]) =>
-        `<div class="stat-tile"><div class="stat-k">${{k}}</div><div class="stat-v">${{v}}</div><div class="stat-s">${{s}}</div></div>`
-    )
+  const barItems = [
+    ['AutoNeedV2', wins.v2, false],
+    ['Unified Auto', wins.auto, false],
+    ['Stock (Unmodified)', wins.stock, false],
+    ['No Preference', wins.tie, true],
+  ];
+  $('summary-bars').innerHTML = barItems
+    .map(([label, count, isMuted]) => {{
+      const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+      return `<div class="bar-row">
+        <div class="bar-row-head">
+          <span class="bar-row-name">${{label}}</span>
+          <span class="bar-row-val">${{count}} / ${{total}} (${{pct}}%)</span>
+        </div>
+        <div class="bar-track"><div class="bar-fill${{isMuted ? ' muted' : ''}}" style="width:${{pct}}%"></div></div>
+      </div>`;
+    }})
     .join('');
 
-  $('h2h-tbody').innerHTML = Object.values(h2h)
+  $('h2h-list').innerHTML = Object.values(h2h)
     .map(
       (r) =>
-        `<tr><td>${{r.label}}</td><td><strong>${{r.wa}}</strong> (${{ARM_LABELS[r.a]}})</td><td><strong>${{r.wb}}</strong> (${{ARM_LABELS[r.b]}})</td><td>${{r.tie}}</td></tr>`
+        `<div class="h2h-row">
+          <span class="h2h-pair">${{r.label}}</span>
+          <span class="h2h-score"><strong>${{r.wa}}</strong> – <strong>${{r.wb}}</strong> · ${{r.tie}} same</span>
+        </div>`
     )
     .join('');
 
@@ -1404,6 +1760,7 @@ function startSession(continueMore = false) {{
   }}
   state.trials = trials;
   state.idx = 0;
+  document.body.classList.add('in-trial');
   $('view-intro').classList.add('hidden');
   $('view-results').classList.add('hidden');
   $('view-trial').classList.remove('hidden');
@@ -1460,15 +1817,24 @@ $('profile-role').querySelectorAll('.chip').forEach((btn) => {{
   }});
 }});
 
+$('btn-note-toggle').addEventListener('click', () => {{
+  $('note-strip').classList.toggle('hidden');
+}});
+
 document.querySelectorAll('.note-chip').forEach((btn) => {{
   btn.addEventListener('click', () => {{
     const n = btn.dataset.note;
     if (state.selectedNote === n) {{
       state.selectedNote = '';
       btn.classList.remove('active');
+      $('btn-note-toggle').textContent = '+ Why? (optional)';
+      $('btn-note-toggle').classList.remove('has-note');
     }} else {{
       state.selectedNote = n;
       document.querySelectorAll('.note-chip').forEach((b) => b.classList.toggle('active', b === btn));
+      $('btn-note-toggle').textContent = 'Note: ' + btn.textContent;
+      $('btn-note-toggle').classList.add('has-note');
+      $('note-strip').classList.add('hidden');
     }}
   }});
 }});
@@ -1480,12 +1846,36 @@ $('btn-restart').addEventListener('click', () => {{
   $('view-intro').classList.remove('hidden');
   updateSessionPreview();
 }});
+$('btn-back').addEventListener('click', () => goBackOneTrial());
 $('btn-finish-early').addEventListener('click', () => finishSession(false));
 $('btn-zoom-toggle').addEventListener('click', () => {{
   state.loupe2x = !state.loupe2x;
   if (state.loupe2x) state.loupeUsedThisTrial = true;
   applyCurrentSpecimenSizing();
 }});
+
+// Direct interactive card tap (ignores horizontal drag when zoomed)
+function bindInteractiveCard(cardId, side) {{
+  const el = $(cardId);
+  let downX = 0;
+  let downY = 0;
+  el.addEventListener('pointerdown', (e) => {{
+    downX = e.clientX;
+    downY = e.clientY;
+  }});
+  el.addEventListener('click', (e) => {{
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 12) return;
+    recordPick(side);
+  }});
+  el.addEventListener('keydown', (e) => {{
+    if (e.key === 'Enter' || e.key === ' ') {{
+      e.preventDefault();
+      recordPick(side);
+    }}
+  }});
+}}
+bindInteractiveCard('card-a', 'A');
+bindInteractiveCard('card-b', 'B');
 
 $('pick-a').addEventListener('click', () => recordPick('A'));
 $('pick-b').addEventListener('click', () => recordPick('B'));
@@ -1498,6 +1888,7 @@ document.addEventListener('keydown', (e) => {{
   if (k === 'a' || k === '1') {{ e.preventDefault(); recordPick('A'); }}
   else if (k === 'b' || k === '2') {{ e.preventDefault(); recordPick('B'); }}
   else if (k === 't' || k === '0') {{ e.preventDefault(); recordPick('tie'); }}
+  else if (k === 'backspace') {{ e.preventDefault(); goBackOneTrial(); }}
 }});
 
 $('btn-download-json').addEventListener('click', () => {{
@@ -1524,13 +1915,16 @@ $('btn-copy-md').addEventListener('click', async () => {{
 // Shell Light / Dark toggle (syncs with OS preference initially)
 function setTheme(theme) {{
   document.documentElement.dataset.theme = theme;
-  $('btn-theme').textContent = theme === 'dark' ? 'Light UI' : 'Dark UI';
 }}
 const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 setTheme(prefersDark ? 'dark' : 'light');
 $('btn-theme').addEventListener('click', () => {{
   setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
 }});
+// Keep customize drawer open on spacious desktop, collapsed by default on mobile for calm 1-tap start
+if (window.innerWidth >= 720) {{
+  $('customize-drawer').setAttribute('open', '');
+}}
 
 // Live DPR change detection (e.g., dragging window between 1x and 2x monitors)
 function watchDpr() {{
