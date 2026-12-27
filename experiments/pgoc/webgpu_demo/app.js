@@ -253,8 +253,8 @@ function updateWipeUI() {
 
 function syncCanvasResolution() {
   const canvas = $('gpu-canvas');
-  const cssW = Math.max(320, Math.round(canvas.clientWidth || 960));
-  const cssH = 430;
+  const cssW = Math.max(280, Math.round(canvas.clientWidth || 960));
+  const cssH = Math.max(220, Math.round(canvas.clientHeight || 430));
   const backingW = Math.round(cssW * state.dpr);
   const backingH = Math.round(cssH * state.dpr);
   if (canvas.width !== backingW || canvas.height !== backingH) {
@@ -1014,6 +1014,12 @@ function bindUI() {
 
 async function boot() {
   initShellTheme();
+  if ((window.devicePixelRatio || 1) >= 1.75) {
+    state.dpr = 2;
+    document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
+      b.classList.toggle('active', Number(b.dataset.dpr) === state.dpr)
+    );
+  }
   bindUI();
   $('input-text').value = state.text;
   syncColorInputs();

@@ -61,7 +61,7 @@
   --wipe-tag-border: rgba(255, 255, 255, 0.14);
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
 html, body {
   margin: 0;
@@ -73,6 +73,8 @@ html, body {
   line-height: 1.45;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: hidden;
 }
 
 .hidden { display: none !important; }
@@ -440,9 +442,13 @@ html, body {
   width: 100%;
   height: 430px;
   cursor: ew-resize;
+  touch-action: none;
 }
 
-.canvas-viewport.no-split #gpu-canvas { cursor: crosshair; }
+.canvas-viewport.no-split #gpu-canvas {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
 
 .wipe-overlay {
   position: absolute;
@@ -1113,4 +1119,181 @@ input[type="range"]::-moz-range-thumb {
   border: 1px solid var(--border);
   border-radius: 6px;
   background: var(--bg);
+}
+
+/* ==========================================================================
+   Mobile & Touch Optimization (iPhone / Android / Tablet)
+   ========================================================================== */
+
+@media (hover: none) and (pointer: coarse) {
+  .wipe-grip {
+    width: 34px;
+    height: 42px;
+    border-radius: 8px;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (max-width: 860px) {
+  .topbar-inner {
+    height: auto;
+    flex-wrap: wrap;
+    padding: max(8px, env(safe-area-inset-top)) 14px 0;
+    gap: 0;
+  }
+  .brand {
+    order: 1;
+    height: 42px;
+  }
+  .brand-sep,
+  .brand-crumb {
+    display: none;
+  }
+  .topbar-actions {
+    order: 2;
+    height: 42px;
+    gap: 6px;
+  }
+  #btn-verify-parity {
+    display: none;
+  }
+  .tabs {
+    order: 3;
+    width: calc(100% + 28px);
+    margin: 4px -14px 0;
+    padding: 0 8px;
+    height: 42px;
+    border-top: 1px solid var(--border);
+    justify-content: space-between;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 0 8px;
+    font-size: 12.5px;
+  }
+}
+
+@media (max-width: 680px) {
+  .container {
+    padding: 12px 10px max(28px, env(safe-area-inset-bottom));
+  }
+  .workspace-frame {
+    border-radius: 8px;
+  }
+  .stage-bar {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  #view-mode-group {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+  #view-mode-group .seg {
+    padding: 6px 4px;
+    min-height: 34px;
+    font-size: 12px;
+  }
+  .surface-controls {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .v-div {
+    display: none;
+  }
+  .swatch-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .swatch-dot {
+    width: 18px;
+    height: 18px;
+  }
+  .color-field {
+    height: 34px;
+    padding: 0 8px 0 6px;
+  }
+  .hex-input {
+    width: 78px;
+    font-size: 16px; /* Prevents iOS Safari involuntary auto-zoom */
+  }
+  .select-input,
+  #input-text {
+    font-size: 16px; /* Prevents iOS Safari involuntary auto-zoom */
+  }
+  #gpu-canvas {
+    height: 290px;
+  }
+  .wipe-tag {
+    top: 8px;
+    font-size: 9.5px;
+  }
+  .presets-bar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .presets-bar::-webkit-scrollbar { display: none; }
+  .preset-tab {
+    padding: 11px 11px;
+    font-size: 13px;
+  }
+  .rail-section {
+    padding: 14px 12px;
+  }
+  .mode-item {
+    padding: 10px 12px;
+  }
+  .seg {
+    min-height: 34px;
+  }
+  .footnote {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 4px;
+    font-size: 11.5px;
+  }
+  #blind-mode-switch {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    flex-wrap: nowrap;
+  }
+  #blind-mode-switch::-webkit-scrollbar { display: none; }
+  #blind-mode-switch .seg {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 6px 10px;
+  }
+  .blind-meta-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 10px;
+  }
+  .formal-body {
+    padding: 0 8px 10px;
+  }
+  .formal-body iframe {
+    height: calc(100dvh - 180px);
+    min-height: 600px;
+  }
+  .results-table {
+    display: block;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
 }

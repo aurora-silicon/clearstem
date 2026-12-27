@@ -2,7 +2,9 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)" />
 <title>Typography Rendering Study</title>
 <style>
   :root {
@@ -50,7 +52,7 @@
     --warn-fg: #fcd34d;
     --warn-border: #78350f;
   }
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
     margin: 0;
     padding: 0;
@@ -60,11 +62,13 @@
     font-size: 14px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    -webkit-text-size-adjust: 100%;
+    overflow-x: hidden;
   }
   .page {
     max-width: 1080px;
     margin: 0 auto;
-    padding: 20px 20px 44px;
+    padding: max(18px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(40px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   }
   .topbar {
     display: flex;
@@ -114,6 +118,8 @@
     border: 1px solid var(--border-strong);
     padding: 6px 12px;
     font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .btn-outline:hover { background: var(--pill-bg); }
   .btn-solid {
@@ -187,9 +193,12 @@
     background: var(--pill-bg);
     color: var(--fg);
     border: 1px solid var(--border);
-    padding: 5px 10px;
-    font-size: 12px;
+    padding: 6px 11px;
+    min-height: 34px;
+    font-size: 12.5px;
     border-radius: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .chip:hover { border-color: var(--border-strong); }
   .chip.active {
@@ -276,7 +285,11 @@
     justify-content: center;
     padding: 16px;
     overflow-x: auto;
-    min-height: 92px;
+    -webkit-overflow-scrolling: touch;
+    min-height: 86px;
+  }
+  .specimen-surface.is-wide {
+    justify-content: flex-start;
   }
   .specimen-surface.light { background: #ffffff; }
   .specimen-surface.dark { background: #0a0a0a; }
@@ -305,8 +318,10 @@
     color: var(--fg-muted);
     margin-right: 4px;
   }
-  .decision-bar {
+  .decision-wrap {
     margin-top: 16px;
+  }
+  .decision-bar {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     gap: 10px;
@@ -314,6 +329,7 @@
   }
   .pick-btn {
     padding: 12px 16px;
+    min-height: 46px;
     font-size: 14px;
     font-weight: 600;
     border-radius: var(--radius);
@@ -324,6 +340,10 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
+    touch-action: manipulation;
+  }
+  .pick-btn:active {
+    transform: scale(0.985);
   }
   .pick-btn:hover {
     border-color: var(--fg);
@@ -400,14 +420,141 @@
     color: var(--fg-muted);
     background: var(--bg-subtle);
   }
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
   .actions-row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     margin-top: 16px;
   }
+  @media (hover: none) and (pointer: coarse) {
+    .kbd, .desktop-only { display: none !important; }
+  }
   @media (max-width: 680px) {
-    .decision-bar { grid-template-columns: 1fr; }
+    .page {
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    }
+    .topbar {
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+    }
+    .title-wrap {
+      gap: 6px;
+    }
+    .title-wrap h1 {
+      font-size: 15px;
+    }
+    .card {
+      padding: 13px;
+    }
+    .intro-lead {
+      font-size: 14px;
+      margin-bottom: 6px;
+      line-height: 1.4;
+    }
+    .intro-sub {
+      font-size: 12.5px;
+      margin-bottom: 10px;
+      line-height: 1.4;
+    }
+    .pref-grid {
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin: 10px 0 10px;
+      padding-top: 10px;
+    }
+    .pref-group h2 {
+      margin-bottom: 5px;
+      font-size: 11px;
+    }
+    .chip {
+      min-height: 32px;
+      padding: 4px 10px;
+      font-size: 12.5px;
+    }
+    .optional-box {
+      margin-top: 10px;
+      padding-top: 10px;
+    }
+    .start-row {
+      margin-top: 12px;
+      padding-top: 12px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .start-row .btn-solid {
+      width: 100%;
+      min-height: 44px;
+      font-size: 15px;
+    }
+    .progress-head {
+      margin-bottom: 8px;
+    }
+    .progress-bar-track {
+      margin-bottom: 12px;
+    }
+    .pair-grid {
+      gap: 10px;
+    }
+    .specimen-head {
+      padding: 6px 10px;
+    }
+    .specimen-surface {
+      padding: 12px 8px;
+      min-height: 68px;
+    }
+    .note-strip {
+      margin-top: 10px;
+      padding: 8px 10px;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .note-strip::-webkit-scrollbar { display: none; }
+    .note-label {
+      flex-shrink: 0;
+      font-size: 11.5px;
+    }
+    .decision-wrap {
+      position: sticky;
+      bottom: 0;
+      z-index: 20;
+      margin: 12px -12px 0;
+      padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+      background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+    }
+    .decision-bar {
+      grid-template-columns: 1fr auto 1fr;
+      gap: 8px;
+    }
+    .pick-btn {
+      padding: 12px 10px;
+      min-height: 48px;
+      font-size: 13.5px;
+    }
+    .trial-footer {
+      display: none;
+    }
+    .stats-grid {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .actions-row {
+      flex-direction: column;
+    }
+    .actions-row button {
+      width: 100%;
+      min-height: 42px;
+    }
   }
 </style>
 </head>
@@ -513,7 +660,8 @@
         <span class="meta-badge" id="trial-meta" style="margin-left:8px;">—</span>
       </div>
       <div class="top-actions">
-        <button class="btn-outline" id="btn-finish-early" title="Submit completed trials now">Finish early</button>
+        <button class="btn-outline" id="btn-zoom-toggle" title="Toggle crisp 2× pixel zoom">2× Loupe</button>
+        <button class="btn-outline" id="btn-finish-early" title="Submit completed trials now">Finish</button>
       </div>
     </div>
     <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-fill"></div></div>
@@ -541,22 +689,24 @@
     </div>
 
     <div class="note-strip" role="group" aria-label="Optional visual note">
-      <span class="note-label">Optional note before choosing:</span>
-      <button class="chip note-chip" data-note="natural_weight">More natural weight</button>
-      <button class="chip note-chip" data-note="cleaner_counters">Cleaner interior counters</button>
-      <button class="chip note-chip" data-note="balanced_strokes">More even strokes</button>
+      <span class="note-label">Note:</span>
+      <button class="chip note-chip" data-note="natural_weight">Natural weight</button>
+      <button class="chip note-chip" data-note="cleaner_counters">Cleaner counters</button>
+      <button class="chip note-chip" data-note="balanced_strokes">Even strokes</button>
       <button class="chip note-chip" data-note="easier_to_read">Easier to read</button>
-      <button class="chip note-chip" data-note="legibility_diverged">Preferred look, but other side felt sharper</button>
+      <button class="chip note-chip" data-note="legibility_diverged">Looked better, other sharper</button>
     </div>
 
-    <div class="decision-bar">
-      <button class="pick-btn primary" id="pick-a">Prefer Sample A <span class="kbd">A</span></button>
-      <button class="pick-btn" id="pick-tie">No preference <span class="kbd">T</span></button>
-      <button class="pick-btn primary" id="pick-b">Prefer Sample B <span class="kbd">B</span></button>
+    <div class="decision-wrap">
+      <div class="decision-bar">
+        <button class="pick-btn primary" id="pick-a">Prefer A <span class="kbd">A</span></button>
+        <button class="pick-btn" id="pick-tie">Tie <span class="kbd">T</span></button>
+        <button class="pick-btn primary" id="pick-b">Prefer B <span class="kbd">B</span></button>
+      </div>
     </div>
 
-    <div class="trial-footer">
-      <span>Keyboard shortcuts: <strong>A</strong> / <strong>1</strong> for Sample A · <strong>B</strong> / <strong>2</strong> for Sample B · <strong>T</strong> / <strong>0</strong> for No preference</span>
+    <div class="trial-footer desktop-only">
+      <span>Keyboard shortcuts: <strong>A</strong> / <strong>1</strong> for Sample A · <strong>B</strong> / <strong>2</strong> for Sample B · <strong>T</strong> / <strong>0</strong> for Tie</span>
       <span>Order and A/B sides are cryptographically randomized.</span>
     </div>
   </section>
@@ -573,6 +723,7 @@
     <h3 style="margin:18px 0 6px; font-size:13px; color:var(--fg-muted); text-transform:uppercase; letter-spacing:0.04em;">
       Head-to-Head Breakdown (Unblinded)
     </h3>
+    <div class="table-scroll">
     <table>
       <thead>
         <tr>
@@ -584,9 +735,11 @@
       </thead>
       <tbody id="h2h-tbody"></tbody>
     </table>
+    </div>
 
     <details style="margin-top:16px;">
       <summary style="cursor:pointer; font-size:12px; color:var(--fg-muted);">Show per-trial unblinded log</summary>
+      <div class="table-scroll">
       <table>
         <thead>
           <tr>
@@ -600,6 +753,7 @@
         </thead>
         <tbody id="trials-tbody"></tbody>
       </table>
+      </div>
     </details>
 
     <div class="actions-row">
@@ -641,6 +795,7 @@ const state = {
   idx: 0,
   answers: [],
   selectedNote: '',
+  loupe2x: false,
   trialStartMs: 0,
   lastPayload: null,
   seenPairKeys: new Set(),
@@ -831,19 +986,44 @@ function updateSessionPreview() {
 
 function computeDisplaySize(cell) {
   const dpr = Number(window.devicePixelRatio || 1);
-  // Goal: exact 1:1 physical pixels on native display without illegible tiny shrinking of 1x assets on 2x screens.
-  // - 2x/3x native stimuli on HiDPI (dpr >= 1.5): display at cell.w / dpr CSS px => exact 1:1 physical pixels!
-  // - 1x stimuli on 2x display: display at cell.w CSS px => exact 2x2 crisp integer pixel blocks (no blur, readable size).
-  // - On 1x displays: display at cell.w CSS px => exact 1:1 physical pixels!
+  const isInt = Math.abs(dpr - Math.round(dpr)) < 0.01;
+  const mult = state.loupe2x ? 2 : 1;
+
+  // Compute native integer-device-pixel CSS sizing:
+  // - 2x/3x stimuli on HiDPI (dpr >= 1.5): cell.w / dpr CSS px => exact 1:1 physical pixels!
+  // - 1x stimuli on 3x phone screens (e.g. iPhone): 2 physical px per bitmap px => cell.w * (2 / 3) CSS px
+  //   (crisp 2x2 device pixels, zero blur, and fits cleanly inside 375-430px phone width!).
+  // - 1x stimuli on 2x screens: cell.w CSS px => exact 2x2 crisp physical pixels.
+  // - On 1x screens: cell.w CSS px => exact 1:1 physical pixels.
+  let cssW = cell.w;
+  let cssH = cell.h;
+  let note = `1:1 px (${cell.ppem}px)`;
+
   if ((cell.scale === '2x' || cell.scale === '3x') && dpr >= 1.5) {
-    const cssW = Math.round((cell.w / dpr) * 100) / 100;
-    const cssH = Math.round((cell.h / dpr) * 100) / 100;
-    return { cssW, cssH, note: `Native 1:1 px (${cell.ppem}px @ ${dpr}× DPR)` };
+    cssW = (cell.w / dpr) * mult;
+    cssH = (cell.h / dpr) * mult;
+    note = mult === 2
+      ? `2× Loupe (${cell.ppem}px @ ${dpr}× DPR)`
+      : `1:1 px (${cell.ppem}px @ ${dpr}× DPR)`;
+  } else if (cell.scale === '1x' && isInt && Math.round(dpr) === 3) {
+    // 2/3 CSS px per bitmap px = exact 2x2 integer OLED pixels on 3x iPhone
+    const devScale = 2 * mult;
+    cssW = (cell.w * devScale) / 3;
+    cssH = (cell.h * devScale) / 3;
+    note = `${devScale}× crisp px (${cell.ppem}px @ 3× DPR)`;
+  } else if (cell.scale === '1x' && isInt && dpr >= 2) {
+    cssW = cell.w * mult;
+    cssH = cell.h * mult;
+    note = `${Math.round(dpr) * mult}× crisp px (${cell.ppem}px)`;
+  } else {
+    cssW = cell.w * mult;
+    cssH = cell.h * mult;
+    note = mult === 2 ? `2× Loupe (${cell.ppem}px)` : `1:1 px (${cell.ppem}px)`;
   }
-  if (cell.scale === '1x' && Math.abs(dpr - Math.round(dpr)) < 0.01 && dpr >= 2) {
-    return { cssW: cell.w, cssH: cell.h, note: `${Math.round(dpr)}× crisp integer pixels (${cell.ppem}px)` };
-  }
-  return { cssW: cell.w, cssH: cell.h, note: `1:1 bitmap (${cell.ppem}px)` };
+
+  cssW = Math.round(cssW * 100) / 100;
+  cssH = Math.round(cssH * 100) / 100;
+  return { cssW, cssH, note };
 }
 
 function applyCurrentSpecimenSizing() {
@@ -851,19 +1031,26 @@ function applyCurrentSpecimenSizing() {
   const t = state.trials[state.idx];
   if (!t) return;
   const sz = computeDisplaySize(t.cell);
-  for (const id of ['img-a', 'img-b']) {
-    const el = $(id);
+  const availW = Math.max(240, ($('surface-a').clientWidth || window.innerWidth) - 20);
+  const isWide = sz.cssW > availW;
+  for (const [imgId, surfId] of [['img-a', 'surface-a'], ['img-b', 'surface-b']]) {
+    const el = $(imgId);
     el.style.width = sz.cssW + 'px';
     el.style.height = sz.cssH + 'px';
+    $(surfId).classList.toggle('is-wide', isWide);
   }
-  $('scale-note-a').textContent = sz.note;
-  $('scale-note-b').textContent = sz.note;
+  const suffix = isWide ? ' · swipe ↔' : '';
+  $('scale-note-a').textContent = sz.note + suffix;
+  $('scale-note-b').textContent = sz.note + suffix;
+  const zb = $('btn-zoom-toggle');
+  if (zb) zb.textContent = state.loupe2x ? '1× Native' : '2× Loupe';
 }
 
 function renderTrial() {
   const t = state.trials[state.idx];
   if (!t) return;
   state.selectedNote = '';
+  state.loupe2x = false;
   document.querySelectorAll('.note-chip').forEach((b) => b.classList.remove('active'));
 
   $('trial-counter').textContent = `Trial ${state.idx + 1} of ${state.trials.length}`;
@@ -1172,6 +1359,10 @@ $('btn-restart').addEventListener('click', () => {
   updateSessionPreview();
 });
 $('btn-finish-early').addEventListener('click', () => finishSession(false));
+$('btn-zoom-toggle').addEventListener('click', () => {
+  state.loupe2x = !state.loupe2x;
+  applyCurrentSpecimenSizing();
+});
 
 $('pick-a').addEventListener('click', () => recordPick('A'));
 $('pick-b').addEventListener('click', () => recordPick('B'));
