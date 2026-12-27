@@ -23,7 +23,11 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     --desktop|--preset)
-      SETUP_ARGS+=("$1" "${2:-}")
+      if [[ -z "${2:-}" || "$2" == --* ]]; then
+        echo "Usage: $0 $1 <value>" >&2
+        exit 1
+      fi
+      SETUP_ARGS+=("$1" "$2")
       shift 2
       ;;
     --keep-fonts)
@@ -63,10 +67,10 @@ for package in "${packages[@]}"; do
   cp -r "$ROOT/arch/$package" "$WORK/$package"
   if [[ -n "$BUILD_ONLY_DIR" ]]; then
     echo "==> Building $package"
-    (cd "$WORK/$package" && makepkg --noconfirm)
+    (cd "$WORK/$package" && makepkg -f --noconfirm)
   else
     echo "==> Building & installing $package"
-    (cd "$WORK/$package" && makepkg -sf --noconfirm)
+    (cd "$WORK/$package" && PKGDEST="$WORK/$package" makepkg -sf --noconfirm)
     sudo pacman -U --noconfirm --ask=4 "$WORK/$package/$package"-*.pkg.tar.*
   fi
 done
