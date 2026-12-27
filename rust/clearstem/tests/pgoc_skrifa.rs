@@ -695,3 +695,427 @@ fn pgoc_auto_need_local_necessity_and_selective_hairline_protection() {
         "Stage 2 AutoNeed must boost 1.0px edge (+{thin_boost}) while leaving 4.0px edge near-zero (+{thick_boost})"
     );
 }
+
+#[test]
+fn pgoc_auto_need_v2_grid_dda_exactness_latin_serif_cjk() {
+    use clearstem::pgoc::verify_v2_grid_dda_exactness;
+    use skrifa::outline::OutlinePen;
+
+    struct VecPen {
+        contours: Vec<Vec<ContourCmd>>,
+        cur: Vec<ContourCmd>,
+    }
+    impl VecPen {
+        fn new() -> Self {
+            Self { contours: Vec::new(), cur: Vec::new() }
+        }
+        fn finish(mut self) -> Vec<Vec<ContourCmd>> {
+            if !self.cur.is_empty() {
+                self.contours.push(self.cur);
+            }
+            self.contours
+        }
+    }
+    impl OutlinePen for VecPen {
+        fn move_to(&mut self, x: f32, y: f32) {
+            if !self.cur.is_empty() {
+                self.contours.push(core::mem::take(&mut self.cur));
+            }
+            self.cur.push(ContourCmd::MoveTo(x, y));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.cur.push(ContourCmd::LineTo(x, y));
+        }
+        fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+            self.cur.push(ContourCmd::QuadTo(cx, cy, x, y));
+        }
+        fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
+            self.cur.push(ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y));
+        }
+        fn close(&mut self) {
+            self.cur.push(ContourCmd::Close);
+            if !self.cur.is_empty() {
+                self.contours.push(core::mem::take(&mut self.cur));
+            }
+        }
+    }
+
+    let cases: &[(&str, u32, &[char])] = &[
+        ("/usr/share/fonts/inter/InterVariable.ttf", 0, &['H', 'e', 'g', 'W', 'A', 's', '8']),
+        (
+            "/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf",
+            0,
+            &['H', 'e', 'g', 'W', 'A', 'R', 'Q', '8'],
+        ),
+        (
+            "/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc",
+            0,
+            &['永', '漢', '鬱', '響', '鷹', '龍'],
+        ),
+        (
+            "/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc",
+            0,
+            &['永', '漢', '鬱', '響', '鷹', '龍'],
+        ),
+    ];
+
+    let mut sc = PgocScratch::new();
+    let mut total_rays = 0usize;
+    for &(path, idx, chars) in cases {
+        if !std::path::Path::new(path).exists() {
+            continue;
+        }
+        let bytes = std::fs::read(path).expect("read font");
+        let font = FontRef::from_index(&bytes, idx).expect("parse font");
+        let cm = font.charmap();
+        let outlines = font.outline_glyphs();
+        for &ch in chars {
+            let Some(gid) = cm.map(ch) else { continue };
+            let Some(og) = outlines.get(gid) else { continue };
+            let mut pen = VecPen::new();
+            og.draw(DrawSettings::unhinted(Size::new(24.0), LocationRef::default()), &mut pen)
+                .expect("draw");
+            let contours = pen.finish();
+            let (checked, max_err) = verify_v2_grid_dda_exactness(&contours, &mut sc);
+            total_rays += checked;
+            assert!(
+                max_err <= 1e-12,
+                "Grid DDA mismatch on {path} '{ch}': checked={checked}, max_err={max_err:e}"
+            );
+        }
+    }
+    assert!(total_rays >= 100, "expected >=100 exactness rays checked, got {total_rays}");
+}
+
+#[test]
+fn pgoc_auto_need_v2_zero_steady_state_allocations() {
+    use clearstem::pgoc::polish_grayscale_bitmap;
+
+    let candidates: &[(&str, u32, &[char])] = &[
+        ("/usr/share/fonts/inter/InterVariable.ttf", 0, &['H', 'e', 'g', 'W', '8']),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 0, &['H', 'e', 'g', 'R', 'Q']),
+        ("/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc", 0, &['永', '漢', '鬱', '響']),
+    ];
+
+    let mut loaded: Vec<(Vec<u8>, u32, &[char])> = Vec::new();
+    for &(path, idx, chars) in candidates {
+        if std::path::Path::new(path).exists() {
+            loaded.push((std::fs::read(path).expect("read font"), idx, chars));
+        }
+    }
+    if loaded.is_empty() {
+        return;
+    }
+
+    let mut sc = PgocScratch::new();
+    let params = PgocParams::auto_need_v2();
+    let mut dummy_bm = vec![0u8; 32 * 32];
+    for y in 4..28 {
+        dummy_bm[y * 32 + 8] = 128;
+        dummy_bm[y * 32 + 9] = 255;
+        dummy_bm[y * 32 + 10] = 128;
+    }
+
+    // Warmup pass across all fonts including dense CJK so scratch reaches high-water capacity.
+    for (bytes, idx, chars) in &loaded {
+        let font = FontRef::from_index(bytes, *idx).expect("parse");
+        let cm = font.charmap();
+        let outlines = font.outline_glyphs();
+        for &ch in *chars {
+            if let Some(gid) = cm.map(ch) {
+                if let Some(og) = outlines.get(gid) {
+                    let mut pen = PgocPen::new(ControlBoundsPen::new(), params, &mut sc);
+                    let _ = og.draw(DrawSettings::unhinted(Size::new(24.0), LocationRef::default()), &mut pen);
+                    let (_, res) = pen.finish().expect("warmup finish");
+                    let mut bm = dummy_bm.clone();
+                    polish_grayscale_bitmap(&mut bm, 32, 32, 32, &params, res.coverage_auth, &mut sc);
+                }
+            }
+        }
+    }
+
+    let mut steady_bm = dummy_bm.clone();
+    let mut total_drawn = 0usize;
+    let mut total_allocs = 0usize;
+    for (bytes, idx, chars) in &loaded {
+        let font = FontRef::from_index(bytes, *idx).expect("parse");
+        let cm = font.charmap();
+        let outlines = font.outline_glyphs();
+        for &ch in *chars {
+            if let Some(gid) = cm.map(ch) {
+                if let Some(og) = outlines.get(gid) {
+                    steady_bm.copy_from_slice(&dummy_bm);
+                    ALLOC_COUNT.with(|c| c.set(0));
+                    COUNTING_ENABLED.with(|e| e.set(true));
+                    let mut pen = PgocPen::new(ControlBoundsPen::new(), params, &mut sc);
+                    let ok = og
+                        .draw(DrawSettings::unhinted(Size::new(24.0), LocationRef::default()), &mut pen)
+                        .is_ok();
+                    let (_, res) = pen.finish().expect("steady finish");
+                    polish_grayscale_bitmap(&mut steady_bm, 32, 32, 32, &params, res.coverage_auth, &mut sc);
+                    COUNTING_ENABLED.with(|e| e.set(false));
+                    if ok {
+                        total_allocs += ALLOC_COUNT.with(Cell::get);
+                        total_drawn += 1;
+                    }
+                }
+            }
+        }
+    }
+
+    assert!(total_drawn >= 10, "expected >=10 draws, got {total_drawn}");
+    assert_eq!(
+        total_allocs, 0,
+        "AutoNeedV2 Stage 1 + Stage 2 steady-state must do 0 heap allocations (got {total_allocs} across {total_drawn} glyphs)"
+    );
+}
+
+#[test]
+fn pgoc_auto_need_v2_geometry_hardening_and_outline_stage2() {
+    use clearstem::pgoc::polish_grayscale_bitmap;
+
+    let mut sc = PgocScratch::new();
+    let p = PgocParams::auto_need_v2();
+
+    // 1. Mixed glyph: thin 1.0px left stem (x=0..1) + thick 4.0px right stem (x=5..9).
+    //    Stage 1 must populate the 8x8 outline-derived local authority grid with high authority
+    //    on the left columns and near-zero authority on the right columns.
+    let mixed = vec![
+        make_rect_cw(0.0, 0.0, 1.0, 12.0),
+        make_rect_cw(5.0, 0.0, 9.0, 12.0),
+    ];
+    let (out, res) = compensate_contours(&mixed, &p, &mut sc).expect("mixed v2");
+    assert!(!res.bypassed && res.coverage_auth > 200);
+    let grid = sc.local_need_grid().expect("v2 populates 8x8 local need grid");
+    let left_auth = u32::from(grid[3 * 8]) + u32::from(grid[4 * 8]);
+    let right_auth = u32::from(grid[3 * 8 + 7]) + u32::from(grid[4 * 8 + 7]);
+    assert!(
+        left_auth > 360 && right_auth < 60,
+        "8x8 outline local need grid must separate thin left stem ({left_auth}) from thick right stem ({right_auth})"
+    );
+
+    // Verify thick stem expanded far less than thin stem in Stage 1.
+    let thin_w = match (out[0][0], out[0][2]) {
+        (ContourCmd::MoveTo(x0, _), ContourCmd::LineTo(x1, _)) => x1 - x0,
+        _ => panic!("unexpected thin rect"),
+    };
+    let thick_w = match (out[1][0], out[1][2]) {
+        (ContourCmd::MoveTo(x0, _), ContourCmd::LineTo(x1, _)) => x1 - x0,
+        _ => panic!("unexpected thick rect"),
+    };
+    assert!(
+        (thin_w - 1.0) > 0.10 && (thick_w - 4.0) < 0.02,
+        "thin_dw={:.4}, thick_dw={:.4}",
+        thin_w - 1.0,
+        thick_w - 4.0
+    );
+
+    // Stage 2 outline-derived 8x8 polish boosts thin edge on left and leaves thick edge on right alone.
+    let w = 12usize;
+    let h = 6usize;
+    let mut bm = vec![0u8; w * h];
+    for y in 0..h {
+        bm[y * w + 1] = 64;
+        bm[y * w + 2] = 255;
+        bm[y * w + 7] = 64;
+        bm[y * w + 8] = 255;
+        bm[y * w + 9] = 255;
+        bm[y * w + 10] = 255;
+    }
+    let orig = bm.clone();
+    polish_grayscale_bitmap(&mut bm, w, h, w, &p, res.coverage_auth, &mut sc);
+    let thin_boost = i32::from(bm[3 * w + 1]) - i32::from(orig[3 * w + 1]);
+    let thick_boost = i32::from(bm[3 * w + 7]) - i32::from(orig[3 * w + 7]);
+    assert_eq!(bm[3 * w], 0, "support preservation");
+    assert!(
+        thin_boost >= 10 && thick_boost <= 1,
+        "V2 outline Stage 2 must boost thin left edge (+{thin_boost}) while leaving thick right edge near-zero (+{thick_boost})"
+    );
+
+    // 2. Acute wedge (<20 deg apex) must remain strictly finite and well-behaved without self-hit blowup.
+    let acute = vec![vec![
+        ContourCmd::MoveTo(0.0, 0.0),
+        ContourCmd::LineTo(1.5, 10.0),
+        ContourCmd::LineTo(3.0, 0.0),
+        ContourCmd::Close,
+    ]];
+    let (out_acute, res_acute) = compensate_contours(&acute, &p, &mut sc).expect("acute");
+    assert!(!res_acute.bypassed);
+    for cmd in &out_acute[0] {
+        if let ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) = *cmd {
+            assert!(x.is_finite() && y.is_finite());
+        }
+    }
+}
+
+#[test]
+fn pgoc_auto_need_v2_outline_cache_exactness_and_invalidation() {
+    use clearstem::pgoc::{
+        AutoNeedOutlineCache, OutlineGeomCacheKey, compensate_auto_need_v2_cached,
+        hash_variation_coords,
+    };
+    use skrifa::outline::OutlinePen;
+
+    struct VecPen {
+        contours: Vec<Vec<ContourCmd>>,
+        cur: Vec<ContourCmd>,
+    }
+    impl VecPen {
+        fn new() -> Self {
+            Self { contours: Vec::new(), cur: Vec::new() }
+        }
+        fn finish(mut self) -> Vec<Vec<ContourCmd>> {
+            if !self.cur.is_empty() {
+                self.contours.push(self.cur);
+            }
+            self.contours
+        }
+    }
+    impl OutlinePen for VecPen {
+        fn move_to(&mut self, x: f32, y: f32) {
+            if !self.cur.is_empty() {
+                self.contours.push(core::mem::take(&mut self.cur));
+            }
+            self.cur.push(ContourCmd::MoveTo(x, y));
+        }
+        fn line_to(&mut self, x: f32, y: f32) {
+            self.cur.push(ContourCmd::LineTo(x, y));
+        }
+        fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
+            self.cur.push(ContourCmd::QuadTo(cx, cy, x, y));
+        }
+        fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
+            self.cur.push(ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y));
+        }
+        fn close(&mut self) {
+            self.cur.push(ContourCmd::Close);
+            if !self.cur.is_empty() {
+                self.contours.push(core::mem::take(&mut self.cur));
+            }
+        }
+    }
+
+    // 1. Transform & hinting eligibility checks
+    assert!(AutoNeedOutlineCache::is_transform_cache_eligible(false, 1.0, 0.0, 0.0, 1.0));
+    let ang = 30.0_f64.to_radians();
+    let (s, c) = ang.sin_cos();
+    assert!(
+        AutoNeedOutlineCache::is_transform_cache_eligible(false, c, -s, s, c),
+        "uniform rotation must remain cache-eligible"
+    );
+    assert!(
+        !AutoNeedOutlineCache::is_transform_cache_eligible(true, 1.0, 0.0, 0.0, 1.0),
+        "hinted outline MUST bypass cross-size cache"
+    );
+    assert!(
+        !AutoNeedOutlineCache::is_transform_cache_eligible(false, 1.25, 0.0, 0.0, 1.0),
+        "anisotropic scaling MUST bypass cross-size cache"
+    );
+    assert!(
+        !AutoNeedOutlineCache::is_transform_cache_eligible(false, 1.0, 0.15, 0.0, 1.0),
+        "sheared/oblique transform MUST bypass cross-size cache"
+    );
+
+    // 2. Variation-coord / opsz key distinctness
+    let h_reg = hash_variation_coords(&[0, 0]);
+    let h_bold = hash_variation_coords(&[8192, 0]);
+    let h_opsz = hash_variation_coords(&[0, 4096]);
+    assert_ne!(h_reg, h_bold);
+    assert_ne!(h_reg, h_opsz);
+    assert_ne!(h_bold, h_opsz);
+
+    // 3. Cross-size replay exactness (populate at 14ppem -> replay at 24ppem and 36ppem)
+    let path = "/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf";
+    if !std::path::Path::new(path).exists() {
+        return;
+    }
+    let bytes = std::fs::read(path).expect("read serif");
+    let font = FontRef::new(&bytes).expect("parse serif");
+    let outlines = font.outline_glyphs();
+    let gid = font.charmap().map('e').expect("'e'");
+    let og = outlines.get(gid).expect("outline 'e'");
+
+    let draw_at = |ppem: f32| {
+        let mut pen = VecPen::new();
+        og.draw(DrawSettings::unhinted(Size::new(ppem), LocationRef::default()), &mut pen)
+            .expect("draw");
+        pen.finish()
+    };
+
+    let c14 = draw_at(14.0);
+    let c24 = draw_at(24.0);
+    let c36 = draw_at(36.0);
+
+    let mut cache = AutoNeedOutlineCache::new();
+    let mut sc_cached = PgocScratch::new();
+    let mut sc_fresh = PgocScratch::new();
+    let p = PgocParams::auto_need_v2();
+    let key = OutlineGeomCacheKey {
+        font_id: 1,
+        glyph_id: gid.to_u32(),
+        variation_hash: h_reg,
+    };
+
+    // Cold populate at 14ppem (miss = 1)
+    let _ = compensate_auto_need_v2_cached(
+        &c14, &p, 14.0, key, false, (1.0, 0.0, 0.0, 1.0), &mut cache, &mut sc_cached,
+    )
+    .expect("cold 14");
+    assert_eq!(cache.stats(), (0, 1, 0));
+
+    // Replay at 24ppem and 36ppem and compare vertex-by-vertex against fresh uncached V2
+    for (ppem, contours) in [(24.0, &c24), (36.0, &c36)] {
+        let res_c = compensate_auto_need_v2_cached(
+            contours, &p, ppem, key, false, (1.0, 0.0, 0.0, 1.0), &mut cache, &mut sc_cached,
+        )
+        .expect("hit");
+        let res_f = compensate_in_scratch(contours, &p, &mut sc_fresh).expect("fresh");
+        assert_eq!(sc_cached.output_commands().len(), sc_fresh.output_commands().len());
+        let mut max_coord_diff = 0.0f32;
+        for (a, b) in sc_cached.output_commands().iter().zip(sc_fresh.output_commands().iter()) {
+            match (*a, *b) {
+                (ContourCmd::MoveTo(ax, ay), ContourCmd::MoveTo(bx, by))
+                | (ContourCmd::LineTo(ax, ay), ContourCmd::LineTo(bx, by)) => {
+                    max_coord_diff = max_coord_diff.max((ax - bx).abs()).max((ay - by).abs());
+                }
+                (ContourCmd::QuadTo(acx, acy, ax, ay), ContourCmd::QuadTo(bcx, bcy, bx, by)) => {
+                    max_coord_diff = max_coord_diff
+                        .max((acx - bcx).abs())
+                        .max((acy - bcy).abs())
+                        .max((ax - bx).abs())
+                        .max((ay - by).abs());
+                }
+                (
+                    ContourCmd::CurveTo(a1x, a1y, a2x, a2y, ax, ay),
+                    ContourCmd::CurveTo(b1x, b1y, b2x, b2y, bx, by),
+                ) => {
+                    max_coord_diff = max_coord_diff
+                        .max((a1x - b1x).abs())
+                        .max((a1y - b1y).abs())
+                        .max((a2x - b2x).abs())
+                        .max((a2y - b2y).abs())
+                        .max((ax - bx).abs())
+                        .max((ay - by).abs());
+                }
+                (ContourCmd::Close, ContourCmd::Close) => {}
+                _ => panic!("mismatched command variants"),
+            }
+        }
+        assert!(
+            max_coord_diff < 0.005,
+            "cross-size cache replay at {ppem}ppem drifted by {max_coord_diff:.5}px (cached={res_c:?}, fresh={res_f:?})"
+        );
+    }
+    assert_eq!(cache.stats(), (2, 1, 0));
+
+    // Hinted & sheared calls must bypass cache and increment bypass counter
+    let _ = compensate_auto_need_v2_cached(
+        &c24, &p, 24.0, key, true, (1.0, 0.0, 0.0, 1.0), &mut cache, &mut sc_cached,
+    )
+    .expect("hinted bypass");
+    let _ = compensate_auto_need_v2_cached(
+        &c24, &p, 24.0, key, false, (1.0, 0.2, 0.0, 1.0), &mut cache, &mut sc_cached,
+    )
+    .expect("shear bypass");
+    assert_eq!(cache.stats(), (2, 1, 2));
+}

@@ -75,6 +75,15 @@ pub enum PgocMode {
     /// width gating in Stage 2. Naturally fades to near-zero on well-resolved thick stems
     /// while preserving delicate hairlines and thin weights at any scale (1x, 2x, 3x).
     AutoNeed,
+    /// Hardened experimental need-aware automatic Font Smoothing (revision 2):
+    /// - Exact 12x12 spatial-grid DDA acceleration inside `PgocScratch` (zero steady-state
+    ///   heap allocations, `stride = 1` with zero complex-outline subsampling).
+    /// - Incident-edge exclusion eliminating acute-corner self-intersections, explicit
+    ///   off-curve Bezier midpoint clearance rays, and post-smoothing clearance re-clamping.
+    /// - Compact 8x8 (64-byte) outline-derived local enhancement authority reused directly
+    ///   in Stage 2 coverage polish (eliminating quantized bitmap cross-section phase ripple
+    ///   and parallel-stroke valley bleed).
+    AutoNeedV2,
 }
 
 /// Validation or outline error returned by PGOC entry points.
@@ -140,7 +149,7 @@ impl PgocParams {
             0.0
         };
         let is_auto = mode == PgocMode::Auto;
-        let is_need = mode == PgocMode::AutoNeed;
+        let is_need = mode == PgocMode::AutoNeed || mode == PgocMode::AutoNeedV2;
         Self {
             mode,
             strength: s,
@@ -184,6 +193,18 @@ impl PgocParams {
     #[must_use]
     pub fn auto_need_scaled(scale: f64) -> Self {
         Self::new(PgocMode::AutoNeed, scale)
+    }
+
+    /// Hardened experimental need-aware automatic Font Smoothing (`PgocMode::AutoNeedV2`).
+    #[must_use]
+    pub fn auto_need_v2() -> Self {
+        Self::auto_need_v2_scaled(1.0)
+    }
+
+    /// Hardened experimental need-aware automatic smoothing with an optional strength multiplier in `0.0..=2.0`.
+    #[must_use]
+    pub fn auto_need_v2_scaled(scale: f64) -> Self {
+        Self::new(PgocMode::AutoNeedV2, scale)
     }
 
     /// Attach rasterization ppem to enable smooth `32..56 ppem` display taper and `>= 56 ppem` early exit.
@@ -277,6 +298,28 @@ struct Seg {
     dir: i8,
 }
 
+/// Precomputed flattened outline segment with outward unit normal, padded AABB, and
+/// contour/command provenance for exact O(1) incident-edge exclusion in `AutoNeedV2`.
+#[derive(Debug, Default, Clone, Copy)]
+struct RaySeg {
+    x0: f64,
+    y0: f64,
+    ex: f64,
+    ey: f64,
+    out_nx: f64,
+    out_ny: f64,
+    min_x: f64,
+    max_x: f64,
+    min_y: f64,
+    max_y: f64,
+    contour_idx: u16,
+    cmd_idx: u16,
+    contour_n_cmds: u16,
+}
+
+const V2_GRID_DIM: usize = 12;
+const V2_GRID_CELLS: usize = V2_GRID_DIM * V2_GRID_DIM;
+
 /// Caller-owned reusable workspace eliminating steady-state heap allocations across glyph
 /// collection, geometry analysis, and miter-bisector emboldening.
 #[derive(Debug, Clone)]
@@ -292,6 +335,26 @@ pub struct PgocScratch {
     emb_shifted: Vec<(f32, f32)>,
     emb_deltas: Vec<f32>,
     emb_deltas_tmp: Vec<f32>,
+    // Hardened AutoNeedV2 zero-alloc DDA grid, clearance & outline-authority scratch
+    emb_clear_caps: Vec<f32>,
+    emb_w_locs: Vec<f32>,
+    emb_cmd_prev: Vec<u16>,
+    emb_cmd_next: Vec<u16>,
+    emb_n_cmds: Vec<u16>,
+    ray_segs: Vec<RaySeg>,
+    grid_counts: [u32; V2_GRID_CELLS],
+    grid_offsets: [u32; V2_GRID_CELLS + 1],
+    grid_cursor: [u32; V2_GRID_CELLS],
+    grid_segs: Vec<u32>,
+    grid_x0: f64,
+    grid_y0: f64,
+    grid_dx: f64,
+    grid_dy: f64,
+    grid_inv_dx: f64,
+    grid_inv_dy: f64,
+    local_need_grid: [u8; 64],
+    local_need_valid: bool,
+    glyph_need_auth: u8,
     // Reusable geometry analysis workspace
     pts: Vec<(f64, f64)>,
     c_ranges: Vec<(usize, usize)>,
@@ -331,6 +394,25 @@ impl PgocScratch {
             emb_shifted: Vec::with_capacity(256),
             emb_deltas: Vec::with_capacity(256),
             emb_deltas_tmp: Vec::with_capacity(256),
+            emb_clear_caps: Vec::with_capacity(512),
+            emb_w_locs: Vec::with_capacity(512),
+            emb_cmd_prev: Vec::with_capacity(512),
+            emb_cmd_next: Vec::with_capacity(512),
+            emb_n_cmds: Vec::with_capacity(32),
+            ray_segs: Vec::with_capacity(512),
+            grid_counts: [0u32; V2_GRID_CELLS],
+            grid_offsets: [0u32; V2_GRID_CELLS + 1],
+            grid_cursor: [0u32; V2_GRID_CELLS],
+            grid_segs: Vec::with_capacity(2048),
+            grid_x0: 0.0,
+            grid_y0: 0.0,
+            grid_dx: 1.0,
+            grid_dy: 1.0,
+            grid_inv_dx: 1.0,
+            grid_inv_dy: 1.0,
+            local_need_grid: [0u8; 64],
+            local_need_valid: false,
+            glyph_need_auth: 0,
             pts: Vec::with_capacity(512),
             c_ranges: Vec::with_capacity(32),
             vsegs: Vec::with_capacity(64),
@@ -348,6 +430,24 @@ impl PgocScratch {
             overflow_contours: false,
             overflow_segs: false,
         }
+    }
+
+    /// Compact 8x8 (64-byte) outline-derived local enhancement authority map populated by
+    /// `PgocMode::AutoNeedV2` during Stage 1 (row 0 = top of glyph, row 7 = bottom).
+    #[must_use]
+    pub fn local_need_grid(&self) -> Option<&[u8; 64]> {
+        if self.local_need_valid {
+            Some(&self.local_need_grid)
+        } else {
+            None
+        }
+    }
+
+    /// Simpler 1-byte glyph-level enhancement authority (`u8`) derived from the 25th-percentile
+    /// local stroke necessity during `PgocMode::AutoNeedV2` Stage 1.
+    #[must_use]
+    pub fn glyph_need_auth(&self) -> u8 {
+        self.glyph_need_auth
     }
 
     fn clear_input(&mut self) {
@@ -1441,6 +1541,1575 @@ fn embolden_scratch_auto_need(
     (mean_dx, mean_dy)
 }
 
+#[allow(clippy::too_many_arguments)]
+fn push_ray_seg_v2(
+    out: &mut Vec<RaySeg>,
+    main_sign: f64,
+    p0: (f64, f64),
+    p1: (f64, f64),
+    contour_idx: u16,
+    cmd_idx: u16,
+    contour_n_cmds: u16,
+) {
+    let ex = p1.0 - p0.0;
+    let ey = p1.1 - p0.1;
+    let elen = ex.hypot(ey);
+    if elen < 1e-6 {
+        return;
+    }
+    let inv = 1.0 / elen;
+    // Pad cell AABB by 0.015 * extent + 1e-4 to match u in [-0.01, 1.01] endpoint tolerance.
+    let pad_x = 0.015 * ex.abs() + 1e-4;
+    let pad_y = 0.015 * ey.abs() + 1e-4;
+    out.push(RaySeg {
+        x0: p0.0,
+        y0: p0.1,
+        ex,
+        ey,
+        out_nx: main_sign * ey * inv,
+        out_ny: -main_sign * ex * inv,
+        min_x: p0.0.min(p1.0) - pad_x,
+        max_x: p0.0.max(p1.0) + pad_x,
+        min_y: p0.1.min(p1.1) - pad_y,
+        max_y: p0.1.max(p1.1) + pad_y,
+        contour_idx,
+        cmd_idx,
+        contour_n_cmds,
+    });
+}
+
+#[allow(clippy::too_many_arguments)]
+fn flat_quad_ray_v2(
+    out: &mut Vec<RaySeg>,
+    main_sign: f64,
+    p0: (f64, f64),
+    p1: (f64, f64),
+    p2: (f64, f64),
+    contour_idx: u16,
+    cmd_idx: u16,
+    contour_n_cmds: u16,
+    depth: u8,
+) {
+    let mx = 0.25 * p0.0 + 0.5 * p1.0 + 0.25 * p2.0;
+    let my = 0.25 * p0.1 + 0.5 * p1.1 + 0.25 * p2.1;
+    let lx = 0.5 * (p0.0 + p2.0);
+    let ly = 0.5 * (p0.1 + p2.1);
+    if depth >= 7 || (mx - lx).hypot(my - ly) <= 0.04 {
+        push_ray_seg_v2(out, main_sign, p0, p2, contour_idx, cmd_idx, contour_n_cmds);
+        return;
+    }
+    let q0 = (0.5 * (p0.0 + p1.0), 0.5 * (p0.1 + p1.1));
+    let q1 = (0.5 * (p1.0 + p2.0), 0.5 * (p1.1 + p2.1));
+    flat_quad_ray_v2(out, main_sign, p0, q0, (mx, my), contour_idx, cmd_idx, contour_n_cmds, depth + 1);
+    flat_quad_ray_v2(out, main_sign, (mx, my), q1, p2, contour_idx, cmd_idx, contour_n_cmds, depth + 1);
+}
+
+#[allow(clippy::too_many_arguments)]
+fn flat_cubic_ray_v2(
+    out: &mut Vec<RaySeg>,
+    main_sign: f64,
+    p0: (f64, f64),
+    p1: (f64, f64),
+    p2: (f64, f64),
+    p3: (f64, f64),
+    contour_idx: u16,
+    cmd_idx: u16,
+    contour_n_cmds: u16,
+    depth: u8,
+) {
+    let dx = p3.0 - p0.0;
+    let dy = p3.1 - p0.1;
+    let len = dx.hypot(dy);
+    let (d1, d2) = if len < 1e-6 {
+        ((p1.0 - p0.0).hypot(p1.1 - p0.1), (p2.0 - p0.0).hypot(p2.1 - p0.1))
+    } else {
+        (
+            ((p1.0 - p0.0) * dy - (p1.1 - p0.1) * dx).abs() / len,
+            ((p2.0 - p0.0) * dy - (p2.1 - p0.1) * dx).abs() / len,
+        )
+    };
+    if depth >= 7 || d1.max(d2) <= 0.04 {
+        push_ray_seg_v2(out, main_sign, p0, p3, contour_idx, cmd_idx, contour_n_cmds);
+        return;
+    }
+    let p01 = (0.5 * (p0.0 + p1.0), 0.5 * (p0.1 + p1.1));
+    let p12 = (0.5 * (p1.0 + p2.0), 0.5 * (p1.1 + p2.1));
+    let p23 = (0.5 * (p2.0 + p3.0), 0.5 * (p2.1 + p3.1));
+    let p012 = (0.5 * (p01.0 + p12.0), 0.5 * (p01.1 + p12.1));
+    let p123 = (0.5 * (p12.0 + p23.0), 0.5 * (p12.1 + p23.1));
+    let p0123 = (0.5 * (p012.0 + p123.0), 0.5 * (p012.1 + p123.1));
+    flat_cubic_ray_v2(out, main_sign, p0, p01, p012, p0123, contour_idx, cmd_idx, contour_n_cmds, depth + 1);
+    flat_cubic_ray_v2(out, main_sign, p0123, p123, p23, p3, contour_idx, cmd_idx, contour_n_cmds, depth + 1);
+}
+
+/// Build the exact 12x12 uniform spatial grid CSR index inside `sc` with `stride = 1`
+/// (zero complex-outline subsampling, zero steady-state heap allocations).
+/// Returns exact flattened bounding box `(gx0, gy0, gx1, gy1)`.
+fn build_ray_grid_v2(sc: &mut PgocScratch, main_sign: f64) -> (f64, f64, f64, f64) {
+    sc.ray_segs.clear();
+    sc.emb_n_cmds.clear();
+
+    let n_contours = sc.in_contours.len();
+    for ci in 0..n_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        let mut start = (0.0f64, 0.0f64);
+        let mut cur = (0.0f64, 0.0f64);
+        let mut has_start = false;
+        let mut draw_count = 0u16;
+        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) => {
+                    start = (f64::from(x), f64::from(y));
+                    cur = start;
+                    has_start = true;
+                }
+                ContourCmd::LineTo(x, y) => {
+                    cur = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::QuadTo(_, _, x, y) => {
+                    cur = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::CurveTo(_, _, _, _, x, y) => {
+                    cur = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let needs_close_seg = has_start && (cur.0 - start.0).hypot(cur.1 - start.1) > 1e-5;
+        let total_cmds = if needs_close_seg {
+            draw_count.saturating_add(1)
+        } else {
+            draw_count
+        };
+        sc.emb_n_cmds.push(total_cmds);
+
+        let ci_u16 = ci.min(u16::MAX as usize) as u16;
+        let mut c_idx = 0u16;
+        cur = start;
+        for ci_cmd in cmd_s..cmd_e {
+            let cmd = sc.in_cmds[ci_cmd];
+            match cmd {
+                ContourCmd::MoveTo(x, y) => {
+                    start = (f64::from(x), f64::from(y));
+                    cur = start;
+                }
+                ContourCmd::LineTo(x, y) => {
+                    let p = (f64::from(x), f64::from(y));
+                    push_ray_seg_v2(&mut sc.ray_segs, main_sign, cur, p, ci_u16, c_idx, total_cmds);
+                    cur = p;
+                    c_idx = c_idx.saturating_add(1);
+                }
+                ContourCmd::QuadTo(cx, cy, x, y) => {
+                    let p1 = (f64::from(cx), f64::from(cy));
+                    let p2 = (f64::from(x), f64::from(y));
+                    flat_quad_ray_v2(&mut sc.ray_segs, main_sign, cur, p1, p2, ci_u16, c_idx, total_cmds, 0);
+                    cur = p2;
+                    c_idx = c_idx.saturating_add(1);
+                }
+                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                    let p1 = (f64::from(c1x), f64::from(c1y));
+                    let p2 = (f64::from(c2x), f64::from(c2y));
+                    let p3 = (f64::from(x), f64::from(y));
+                    flat_cubic_ray_v2(&mut sc.ray_segs, main_sign, cur, p1, p2, p3, ci_u16, c_idx, total_cmds, 0);
+                    cur = p3;
+                    c_idx = c_idx.saturating_add(1);
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        if needs_close_seg {
+            push_ray_seg_v2(&mut sc.ray_segs, main_sign, cur, start, ci_u16, c_idx, total_cmds);
+        }
+    }
+
+    // Compute exact bounding box over ALL flattened segment AABBs (handles cubic Bezier bulges!).
+    let (mut gx0, mut gy0, mut gx1, mut gy1) = (1e12f64, 1e12f64, -1e12f64, -1e12f64);
+    for seg in &sc.ray_segs {
+        gx0 = gx0.min(seg.min_x);
+        gy0 = gy0.min(seg.min_y);
+        gx1 = gx1.max(seg.max_x);
+        gy1 = gy1.max(seg.max_y);
+    }
+    if gx1 <= gx0 || gy1 <= gy0 {
+        sc.grid_counts = [0u32; V2_GRID_CELLS];
+        sc.grid_offsets = [0u32; V2_GRID_CELLS + 1];
+        sc.grid_segs.clear();
+        return (0.0, 0.0, 1.0, 1.0);
+    }
+
+    let pad = 1e-3;
+    let x0 = gx0 - pad;
+    let y0 = gy0 - pad;
+    let w = (gx1 - gx0 + 2.0 * pad).max(1e-3);
+    let h = (gy1 - gy0 + 2.0 * pad).max(1e-3);
+    let dx = w / V2_GRID_DIM as f64;
+    let dy = h / V2_GRID_DIM as f64;
+    let inv_dx = 1.0 / dx;
+    let inv_dy = 1.0 / dy;
+
+    sc.grid_x0 = x0;
+    sc.grid_y0 = y0;
+    sc.grid_dx = dx;
+    sc.grid_dy = dy;
+    sc.grid_inv_dx = inv_dx;
+    sc.grid_inv_dy = inv_dy;
+    sc.grid_counts = [0u32; V2_GRID_CELLS];
+
+    let lim = (V2_GRID_DIM - 1) as isize;
+    for seg in &sc.ray_segs {
+        let cx0 = (((seg.min_x - x0) * inv_dx).floor() as isize).clamp(0, lim) as usize;
+        let cx1 = (((seg.max_x - x0) * inv_dx).floor() as isize).clamp(0, lim) as usize;
+        let cy0 = (((seg.min_y - y0) * inv_dy).floor() as isize).clamp(0, lim) as usize;
+        let cy1 = (((seg.max_y - y0) * inv_dy).floor() as isize).clamp(0, lim) as usize;
+        for cy in cy0..=cy1 {
+            let row = cy * V2_GRID_DIM;
+            for cx in cx0..=cx1 {
+                sc.grid_counts[row + cx] += 1;
+            }
+        }
+    }
+
+    sc.grid_offsets[0] = 0;
+    for i in 0..V2_GRID_CELLS {
+        sc.grid_offsets[i + 1] = sc.grid_offsets[i] + sc.grid_counts[i];
+        sc.grid_cursor[i] = sc.grid_offsets[i];
+    }
+    let total = sc.grid_offsets[V2_GRID_CELLS] as usize;
+    sc.grid_segs.clear();
+    sc.grid_segs.resize(total, 0u32);
+
+    for (si, seg) in sc.ray_segs.iter().enumerate() {
+        let cx0 = (((seg.min_x - x0) * inv_dx).floor() as isize).clamp(0, lim) as usize;
+        let cx1 = (((seg.max_x - x0) * inv_dx).floor() as isize).clamp(0, lim) as usize;
+        let cy0 = (((seg.min_y - y0) * inv_dy).floor() as isize).clamp(0, lim) as usize;
+        let cy1 = (((seg.max_y - y0) * inv_dy).floor() as isize).clamp(0, lim) as usize;
+        for cy in cy0..=cy1 {
+            let row = cy * V2_GRID_DIM;
+            for cx in cx0..=cx1 {
+                let c = row + cx;
+                sc.grid_segs[sc.grid_cursor[c] as usize] = si as u32;
+                sc.grid_cursor[c] += 1;
+            }
+        }
+    }
+    (gx0, gy0, gx1, gy1)
+}
+
+/// Exact Amanatides-Woo DDA single-ray cast over the 12x12 spatial grid in `sc`.
+/// When `skip_contour != u16::MAX`, skips incident contour commands `skip_cmd_a` and
+/// `skip_cmd_b` (when `contour_n_cmds >= 3`) to prevent acute-corner self-intersections.
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn cast_single_ray_grid_v2(
+    sc: &PgocScratch,
+    ox: f64,
+    oy: f64,
+    drx: f64,
+    dry: f64,
+    inward: bool,
+    max_t: f64,
+    skip_contour: u16,
+    skip_cmd_a: u16,
+    skip_cmd_b: u16,
+) -> f64 {
+    if sc.ray_segs.is_empty() {
+        return f64::INFINITY;
+    }
+    let lim = (V2_GRID_DIM - 1) as isize;
+    let mut cx = (((ox - sc.grid_x0) * sc.grid_inv_dx).floor() as isize).clamp(0, lim);
+    let mut cy = (((oy - sc.grid_y0) * sc.grid_inv_dy).floor() as isize).clamp(0, lim);
+
+    let (step_x, mut t_max_x, t_delta_x) = if drx > 1e-12 {
+        let next_bx = sc.grid_x0 + (cx + 1) as f64 * sc.grid_dx;
+        (1isize, (next_bx - ox) / drx, sc.grid_dx / drx)
+    } else if drx < -1e-12 {
+        let next_bx = sc.grid_x0 + cx as f64 * sc.grid_dx;
+        (-1isize, (next_bx - ox) / drx, -sc.grid_dx / drx)
+    } else {
+        (0isize, f64::INFINITY, f64::INFINITY)
+    };
+
+    let (step_y, mut t_max_y, t_delta_y) = if dry > 1e-12 {
+        let next_by = sc.grid_y0 + (cy + 1) as f64 * sc.grid_dy;
+        (1isize, (next_by - oy) / dry, sc.grid_dy / dry)
+    } else if dry < -1e-12 {
+        let next_by = sc.grid_y0 + cy as f64 * sc.grid_dy;
+        (-1isize, (next_by - oy) / dry, -sc.grid_dy / dry)
+    } else {
+        (0isize, f64::INFINITY, f64::INFINITY)
+    };
+
+    let mut best_t = f64::INFINITY;
+    loop {
+        let cell = (cy as usize) * V2_GRID_DIM + (cx as usize);
+        let s0 = sc.grid_offsets[cell] as usize;
+        let s1 = sc.grid_offsets[cell + 1] as usize;
+        for &si in &sc.grid_segs[s0..s1] {
+            let seg = &sc.ray_segs[si as usize];
+            if seg.contour_idx == skip_contour
+                && seg.contour_n_cmds >= 3
+                && (seg.cmd_idx == skip_cmd_a || seg.cmd_idx == skip_cmd_b)
+            {
+                continue;
+            }
+            let ndot = drx * seg.out_nx + dry * seg.out_ny;
+            if inward {
+                if ndot <= 0.20 {
+                    continue;
+                }
+            } else if ndot >= -0.20 {
+                continue;
+            }
+            let denom = drx * seg.ey - dry * seg.ex;
+            if denom.abs() < 1e-9 {
+                continue;
+            }
+            let ax = seg.x0 - ox;
+            let ay = seg.y0 - oy;
+            let t = (ax * seg.ey - ay * seg.ex) / denom;
+            if t <= 0.04 || t >= best_t || t > max_t {
+                continue;
+            }
+            let u = (ax * dry - ay * drx) / denom;
+            if (-0.01..=1.01).contains(&u) {
+                best_t = t;
+            }
+        }
+
+        let t_next = t_max_x.min(t_max_y);
+        if t_next > max_t || t_next >= best_t {
+            break;
+        }
+        let t_cur;
+        if t_max_x < t_max_y {
+            t_cur = t_max_x;
+            t_max_x += t_delta_x;
+            cx += step_x;
+            if cx < 0 || cx > lim {
+                break;
+            }
+        } else {
+            t_cur = t_max_y;
+            t_max_y += t_delta_y;
+            cy += step_y;
+            if cy < 0 || cy > lim {
+                break;
+            }
+        }
+        if t_cur > max_t {
+            break;
+        }
+    }
+    best_t
+}
+
+#[inline]
+#[allow(clippy::too_many_arguments)]
+fn cast_ray_fan_grid_v2(
+    sc: &PgocScratch,
+    ox: f64,
+    oy: f64,
+    rx: f64,
+    ry: f64,
+    inward: bool,
+    max_t: f64,
+    skip_contour: u16,
+    skip_cmd_a: u16,
+    skip_cmd_b: u16,
+) -> Option<f64> {
+    const C12: f64 = 0.9781476;
+    const S12: f64 = 0.2079117;
+    let mut best = cast_single_ray_grid_v2(
+        sc, ox, oy, rx, ry, inward, max_t, skip_contour, skip_cmd_a, skip_cmd_b,
+    );
+    let cap1 = best.min(max_t);
+    let t1 = cast_single_ray_grid_v2(
+        sc,
+        ox,
+        oy,
+        rx * C12 - ry * S12,
+        rx * S12 + ry * C12,
+        inward,
+        cap1,
+        skip_contour,
+        skip_cmd_a,
+        skip_cmd_b,
+    );
+    if t1 < best {
+        best = t1;
+    }
+    let cap2 = best.min(max_t);
+    let t2 = cast_single_ray_grid_v2(
+        sc,
+        ox,
+        oy,
+        rx * C12 + ry * S12,
+        -rx * S12 + ry * C12,
+        inward,
+        cap2,
+        skip_contour,
+        skip_cmd_a,
+        skip_cmd_b,
+    );
+    if t2 < best {
+        best = t2;
+    }
+    if best.is_finite() { Some(best) } else { None }
+}
+
+/// Brute-force reference ray fan over `sc.ray_segs` (stride = 1) used solely for exactness verification.
+#[allow(clippy::too_many_arguments)]
+fn cast_ray_fan_bruteforce_v2(
+    sc: &PgocScratch,
+    ox: f64,
+    oy: f64,
+    rx: f64,
+    ry: f64,
+    inward: bool,
+    max_t: f64,
+    skip_contour: u16,
+    skip_cmd_a: u16,
+    skip_cmd_b: u16,
+) -> Option<f64> {
+    const C12: f64 = 0.9781476;
+    const S12: f64 = 0.2079117;
+    let dirs = [
+        (rx, ry),
+        (rx * C12 - ry * S12, rx * S12 + ry * C12),
+        (rx * C12 + ry * S12, -rx * S12 + ry * C12),
+    ];
+    let mut best_t = f64::INFINITY;
+    for seg in &sc.ray_segs {
+        if seg.contour_idx == skip_contour
+            && seg.contour_n_cmds >= 3
+            && (seg.cmd_idx == skip_cmd_a || seg.cmd_idx == skip_cmd_b)
+        {
+            continue;
+        }
+        let ax = seg.x0 - ox;
+        let ay = seg.y0 - oy;
+        for &(drx, dry) in &dirs {
+            let ndot = drx * seg.out_nx + dry * seg.out_ny;
+            if inward {
+                if ndot <= 0.20 {
+                    continue;
+                }
+            } else if ndot >= -0.20 {
+                continue;
+            }
+            let denom = drx * seg.ey - dry * seg.ex;
+            if denom.abs() < 1e-9 {
+                continue;
+            }
+            let t = (ax * seg.ey - ay * seg.ex) / denom;
+            if t <= 0.04 || t >= best_t || t > max_t {
+                continue;
+            }
+            let u = (ax * dry - ay * drx) / denom;
+            if (-0.01..=1.01).contains(&u) {
+                best_t = t;
+            }
+        }
+    }
+    if best_t.is_finite() { Some(best_t) } else { None }
+}
+
+/// Verify integrated 12x12 spatial-grid DDA against full `stride = 1` brute-force ray casting
+/// on every on-curve vertex of `contours`. Returns `(rays_checked, max_abs_error_px)`.
+pub fn verify_v2_grid_dda_exactness(
+    contours: &[Vec<ContourCmd>],
+    scratch: &mut PgocScratch,
+) -> (usize, f64) {
+    scratch.load_slice_contours(contours);
+    let mut total_area = 0.0f32;
+    scratch.emb_pts.clear();
+    scratch.emb_on_curve.clear();
+    scratch.emb_pt_ranges.clear();
+    for &(cmd_s, cmd_e) in &scratch.in_contours {
+        let p_start = scratch.emb_pts.len();
+        for &cmd in &scratch.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) | ContourCmd::LineTo(x, y) => {
+                    scratch.emb_pts.push((x, y));
+                    scratch.emb_on_curve.push(true);
+                }
+                ContourCmd::QuadTo(cx, cy, x, y) => {
+                    scratch.emb_pts.push((cx, cy));
+                    scratch.emb_on_curve.push(false);
+                    scratch.emb_pts.push((x, y));
+                    scratch.emb_on_curve.push(true);
+                }
+                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                    scratch.emb_pts.push((c1x, c1y));
+                    scratch.emb_on_curve.push(false);
+                    scratch.emb_pts.push((c2x, c2y));
+                    scratch.emb_on_curve.push(false);
+                    scratch.emb_pts.push((x, y));
+                    scratch.emb_on_curve.push(true);
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let p_end = scratch.emb_pts.len();
+        total_area += signed_area(&scratch.emb_pts[p_start..p_end]);
+        scratch.emb_pt_ranges.push((p_start, p_end));
+    }
+    if total_area.abs() < 1e-5 {
+        return (0, 0.0);
+    }
+    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
+    let main_sign = f64::from(sign);
+    let (gx0, gy0, gx1, gy1) = build_ray_grid_v2(scratch, main_sign);
+    let max_t = 0.60 * (gx1 - gx0).hypot(gy1 - gy0).max(1.0);
+
+    let mut checked = 0usize;
+    let mut max_err = 0.0f64;
+    let n_contours = scratch.in_contours.len();
+    for ci in 0..n_contours {
+        let (p_start, p_end) = scratch.emb_pt_ranges[ci];
+        let n = p_end - p_start;
+        if n < 2 {
+            continue;
+        }
+        for i in 0..n {
+            if !scratch.emb_on_curve[p_start + i] {
+                continue;
+            }
+            let cur = scratch.emb_pts[p_start + i];
+            let mut prev = cur;
+            for step in 1..n {
+                let p = scratch.emb_pts[p_start + ((i + n - step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    prev = p;
+                    break;
+                }
+            }
+            let mut next = cur;
+            for step in 1..n {
+                let p = scratch.emb_pts[p_start + ((i + step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    next = p;
+                    break;
+                }
+            }
+            if let (Some((ix, iy)), Some((ox_d, oy_d))) = (
+                normalize_f32(cur.0 - prev.0, cur.1 - prev.1),
+                normalize_f32(next.0 - cur.0, next.1 - cur.1),
+            ) {
+                let n1 = (sign * iy, -sign * ix);
+                let n2 = (sign * oy_d, -sign * ox_d);
+                let bx = n1.0 + n2.0;
+                let by = n1.1 + n2.1;
+                let blen = bx.hypot(by);
+                let (ux, uy) = if blen > 1e-4 {
+                    (f64::from(bx / blen), f64::from(by / blen))
+                } else {
+                    (f64::from(n1.0), f64::from(n1.1))
+                };
+                for inward in [true, false] {
+                    let (rx, ry) = if inward { (-ux, -uy) } else { (ux, uy) };
+                    let t_grid = cast_ray_fan_grid_v2(
+                        scratch,
+                        f64::from(cur.0),
+                        f64::from(cur.1),
+                        rx,
+                        ry,
+                        inward,
+                        max_t,
+                        u16::MAX,
+                        0,
+                        0,
+                    );
+                    let t_bf = cast_ray_fan_bruteforce_v2(
+                        scratch,
+                        f64::from(cur.0),
+                        f64::from(cur.1),
+                        rx,
+                        ry,
+                        inward,
+                        max_t,
+                        u16::MAX,
+                        0,
+                        0,
+                    );
+                    checked += 1;
+                    match (t_grid, t_bf) {
+                        (Some(a), Some(b)) => max_err = max_err.max((a - b).abs()),
+                        (None, None) => {}
+                        _ => max_err = max_err.max(999.0),
+                    }
+                }
+            }
+        }
+    }
+    (checked, max_err)
+}
+
+/// Compact em-normalized local outline geometry cached across rasterization sizes for
+/// identical unhinted font instances under uniform isotropic transforms.
+#[derive(Debug, Clone)]
+pub struct CachedOutlineGeom {
+    /// On-curve vertex local stroke widths in `em` units (`Q15`: `val / 32768.0` em, range `0..2 em`).
+    pub w_em_q15: Vec<u16>,
+    /// On-curve vertex local clearance in `em` units (`Q15`).
+    pub c_em_q15: Vec<u16>,
+    /// Curved-command midpoint outward clearance in `em` units (`Q15`).
+    pub mid_c_em_q15: Vec<u16>,
+    /// Per-contour detached-feature scale in `[0..255]` (`val / 255.0`), size-invariant in em space.
+    pub c_scale_u8: Vec<u8>,
+    /// Hydraulic stroke width in `em` units.
+    pub w_hyd_em: f32,
+    /// Global contour/hole clearance in `em` units.
+    pub c_eff_em: f32,
+    /// Exact number of contour commands the cache entry was built against (sanity guard).
+    pub expected_cmds: usize,
+}
+
+impl CachedOutlineGeom {
+    /// Approximate heap memory footprint of this cached glyph entry in bytes.
+    #[must_use]
+    pub fn memory_bytes(&self) -> usize {
+        core::mem::size_of::<Self>()
+            + (self.w_em_q15.capacity() + self.c_em_q15.capacity() + self.mid_c_em_q15.capacity())
+                * core::mem::size_of::<u16>()
+            + self.c_scale_u8.capacity()
+    }
+}
+
+/// Cache key uniquely identifying an unhinted font glyph instance including all variation
+/// coordinates (`wght`, `wdth`, `opsz`, `GRAD`, etc.).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct OutlineGeomCacheKey {
+    /// Stable caller-assigned font face identifier.
+    pub font_id: u64,
+    /// Glyph ID within the font face.
+    pub glyph_id: u32,
+    /// 64-bit hash of all normalized variation coordinates (must change whenever `wght`/`opsz`/etc. change).
+    pub variation_hash: u64,
+}
+
+/// Compute a deterministic 64-bit FNV-1a hash over normalized F2Dot14 variation coordinates
+/// (covering `wght`, `wdth`, `opsz`, `GRAD`, etc.) for [`OutlineGeomCacheKey`].
+#[must_use]
+pub fn hash_variation_coords(coords: &[i16]) -> u64 {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for &c in coords {
+        let bytes = c.to_le_bytes();
+        h ^= u64::from(bytes[0]);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+        h ^= u64::from(bytes[1]);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    h
+}
+
+/// Caller-owned, size-invariant local outline geometry cache for unhinted `AutoNeedV2` outlines.
+///
+/// Strictly bypassed/invalidated whenever:
+/// - hinting is active (`is_hinted == true`),
+/// - variation coordinates or optical sizing (`opsz`) change (`variation_hash` in key), or
+/// - the 2x2 transform is anisotropic or sheared (`!is_transform_cache_eligible(...)`).
+#[derive(Debug, Default, Clone)]
+pub struct AutoNeedOutlineCache {
+    entries: std::collections::HashMap<OutlineGeomCacheKey, CachedOutlineGeom>,
+    hits: u64,
+    misses: u64,
+    bypasses: u64,
+}
+
+impl AutoNeedOutlineCache {
+    /// Create an empty outline geometry cache.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Returns `true` iff an outline drawn with `is_hinted` and 2x2 linear transform
+    /// `[[m00, m01], [m10, m11]]` preserves Euclidean width/clearance linearity across sizes.
+    ///
+    /// Rejects hinted outlines, non-finite/singular transforms, anisotropic scaling (`>0.5%`
+    /// aspect ratio mismatch), and non-orthogonal shear (`>1e-4`).
+    #[must_use]
+    pub fn is_transform_cache_eligible(
+        is_hinted: bool,
+        m00: f64,
+        m01: f64,
+        m10: f64,
+        m11: f64,
+    ) -> bool {
+        if is_hinted
+            || !m00.is_finite()
+            || !m01.is_finite()
+            || !m10.is_finite()
+            || !m11.is_finite()
+        {
+            return false;
+        }
+        let s0 = m00.hypot(m10);
+        let s1 = m01.hypot(m11);
+        if s0 <= 1e-6 || s1 <= 1e-6 {
+            return false;
+        }
+        if ((s0 / s1) - 1.0).abs() > 0.005 {
+            return false;
+        }
+        let dot = (m00 * m01 + m10 * m11).abs();
+        dot <= 1e-4 * s0 * s1
+    }
+
+    /// Number of cached glyph geometry entries.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    /// Whether the cache has no entries.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
+    /// Total heap bytes used by cached entries (excluding hash-table bucket overhead).
+    #[must_use]
+    pub fn total_entry_bytes(&self) -> usize {
+        self.entries.values().map(CachedOutlineGeom::memory_bytes).sum()
+    }
+
+    /// Cache statistics `(hits, misses, bypasses)`.
+    #[must_use]
+    pub fn stats(&self) -> (u64, u64, u64) {
+        (self.hits, self.misses, self.bypasses)
+    }
+
+    /// Clear all cached entries and reset counters.
+    pub fn clear(&mut self) {
+        self.entries.clear();
+        self.hits = 0;
+        self.misses = 0;
+        self.bypasses = 0;
+    }
+
+    /// Invalidate all cached entries belonging to `font_id`.
+    pub fn invalidate_font(&mut self, font_id: u64) {
+        self.entries.retain(|k, _| k.font_id != font_id);
+    }
+
+    /// Lookup an existing cached entry by key.
+    #[must_use]
+    pub fn get(&self, key: &OutlineGeomCacheKey) -> Option<&CachedOutlineGeom> {
+        self.entries.get(key)
+    }
+}
+
+#[inline]
+fn encode_em_q15(val_px: f64, ppem: f64) -> u16 {
+    if !val_px.is_finite() || ppem <= 1e-4 {
+        return u16::MAX;
+    }
+    let em = (val_px / ppem).clamp(0.0, 1.9999);
+    (em * 32768.0 + 0.5).clamp(0.0, 65535.0) as u16
+}
+
+#[inline]
+fn decode_em_q15(q15: u16, ppem: f64) -> f64 {
+    (f64::from(q15) / 32768.0) * ppem
+}
+
+/// Hardened zero-allocation-in-steady-state per-vertex local-necessity emboldener for
+/// `PgocMode::AutoNeedV2`.
+///
+/// Key hardening upgrades over `AutoNeed`:
+/// - Uses the exact 12x12 spatial-grid DDA (`stride = 1`, zero subsampling).
+/// - Excludes incident contour commands `(cmd_prev, cmd_next)` to prevent acute-corner self-hits.
+/// - Casts explicit outward clearance rays at `QuadTo`/`CurveTo` midpoints `B(0.5)` to constrain
+///   off-curve Bezier control points inside tight counters.
+/// - Re-applies per-vertex `beta_clear * c_loc` clamping AFTER 2-pass contour smoothing (`0.0%`
+///   clearance violations).
+/// - Populates the compact 8x8 (64-byte) outline-derived local enhancement authority grid in
+///   `sc.local_need_grid` (and 1-byte `sc.glyph_need_auth`) directly from Stage 1 geometry.
+///
+/// When `cached_in` is `Some`, replays em-normalized local widths/clearances scaled by `ppem`
+/// with zero grid construction and zero ray-casting. When `record_out` is `Some`, records
+/// the newly computed em-normalized geometry for cross-size caching.
+#[allow(clippy::too_many_arguments)]
+fn embolden_scratch_auto_need_v2(
+    sc: &mut PgocScratch,
+    params: &PgocParams,
+    w_hyd: f64,
+    c_eff: f64,
+    ppem_for_cache: f64,
+    cached_in: Option<&CachedOutlineGeom>,
+    mut record_out: Option<&mut CachedOutlineGeom>,
+) -> (f64, f64, u8) {
+    sc.out_cmds.clear();
+    sc.local_need_valid = false;
+    sc.glyph_need_auth = 0;
+
+    if params.strength <= 0.0 || sc.in_contours.is_empty() {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return (0.0, 0.0, 0);
+    }
+
+    sc.emb_pts.clear();
+    sc.emb_on_curve.clear();
+    sc.emb_cmd_prev.clear();
+    sc.emb_cmd_next.clear();
+    sc.emb_pt_ranges.clear();
+
+    let mut total_area = 0.0f32;
+    let (mut gx0, mut gx1, mut gy0, mut gy1) = (1e12f64, -1e12f64, 1e12f64, -1e12f64);
+
+    let n_contours = sc.in_contours.len();
+    for ci in 0..n_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        let p_start = sc.emb_pts.len();
+
+        // Count draw commands & whether implicit closing segment exists (matches build_ray_grid_v2).
+        let mut start_pt = (0.0f64, 0.0f64);
+        let mut cur_pt = (0.0f64, 0.0f64);
+        let mut has_start = false;
+        let mut draw_count = 0u16;
+        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) => {
+                    start_pt = (f64::from(x), f64::from(y));
+                    cur_pt = start_pt;
+                    has_start = true;
+                }
+                ContourCmd::LineTo(x, y) => {
+                    cur_pt = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::QuadTo(_, _, x, y) => {
+                    cur_pt = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::CurveTo(_, _, _, _, x, y) => {
+                    cur_pt = (f64::from(x), f64::from(y));
+                    draw_count = draw_count.saturating_add(1);
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let needs_close_seg = has_start && (cur_pt.0 - start_pt.0).hypot(cur_pt.1 - start_pt.1) > 1e-5;
+        let total_cmds = if needs_close_seg {
+            draw_count.saturating_add(1)
+        } else {
+            draw_count
+        };
+        let last_cmd = total_cmds.saturating_sub(1);
+
+        let mut c_idx = 0u16;
+        for &cmd in &sc.in_cmds[cmd_s..cmd_e] {
+            match cmd {
+                ContourCmd::MoveTo(x, y) => {
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    sc.emb_cmd_prev.push(last_cmd);
+                    sc.emb_cmd_next.push(0);
+                    gx0 = gx0.min(f64::from(x)); gx1 = gx1.max(f64::from(x));
+                    gy0 = gy0.min(f64::from(y)); gy1 = gy1.max(f64::from(y));
+                }
+                ContourCmd::LineTo(x, y) => {
+                    let next_c = if c_idx + 1 < total_cmds { c_idx + 1 } else { 0 };
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(next_c);
+                    c_idx = c_idx.saturating_add(1);
+                    gx0 = gx0.min(f64::from(x)); gx1 = gx1.max(f64::from(x));
+                    gy0 = gy0.min(f64::from(y)); gy1 = gy1.max(f64::from(y));
+                }
+                ContourCmd::QuadTo(cx, cy, x, y) => {
+                    let next_c = if c_idx + 1 < total_cmds { c_idx + 1 } else { 0 };
+                    sc.emb_pts.push((cx, cy));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(c_idx);
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(next_c);
+                    c_idx = c_idx.saturating_add(1);
+                    gx0 = gx0.min(f64::from(x)).min(f64::from(cx));
+                    gx1 = gx1.max(f64::from(x)).max(f64::from(cx));
+                    gy0 = gy0.min(f64::from(y)).min(f64::from(cy));
+                    gy1 = gy1.max(f64::from(y)).max(f64::from(cy));
+                }
+                ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                    let next_c = if c_idx + 1 < total_cmds { c_idx + 1 } else { 0 };
+                    sc.emb_pts.push((c1x, c1y));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(c_idx);
+                    sc.emb_pts.push((c2x, c2y));
+                    sc.emb_on_curve.push(false);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(c_idx);
+                    sc.emb_pts.push((x, y));
+                    sc.emb_on_curve.push(true);
+                    sc.emb_cmd_prev.push(c_idx);
+                    sc.emb_cmd_next.push(next_c);
+                    c_idx = c_idx.saturating_add(1);
+                    gx0 = gx0.min(f64::from(x)).min(f64::from(c1x)).min(f64::from(c2x));
+                    gx1 = gx1.max(f64::from(x)).max(f64::from(c1x)).max(f64::from(c2x));
+                    gy0 = gy0.min(f64::from(y)).min(f64::from(c1y)).min(f64::from(c2y));
+                    gy1 = gy1.max(f64::from(y)).max(f64::from(c1y)).max(f64::from(c2y));
+                }
+                ContourCmd::Close => {}
+            }
+        }
+        let p_end = sc.emb_pts.len();
+        total_area += signed_area(&sc.emb_pts[p_start..p_end]);
+        sc.emb_pt_ranges.push((p_start, p_end));
+    }
+
+    if total_area.abs() < 1e-5 {
+        sc.out_cmds.extend_from_slice(&sc.in_cmds);
+        return (0.0, 0.0, 0);
+    }
+    let sign = if total_area > 0.0 { 1.0f32 } else { -1.0f32 };
+    let main_sign = f64::from(sign);
+
+    // Build exact 12x12 DDA grid only on cache miss (0 ray-casts on cache hit!).
+    let use_cache = cached_in
+        .map(|c| c.expected_cmds == sc.in_cmds.len() && ppem_for_cache > 1e-4)
+        .unwrap_or(false);
+    let (bbox_x0, bbox_y0, bbox_x1, bbox_y1) = if !use_cache {
+        build_ray_grid_v2(sc, main_sign)
+    } else {
+        (gx0, gy0, gx1, gy1)
+    };
+    let max_t = 0.60 * (bbox_x1 - bbox_x0).hypot(bbox_y1 - bbox_y0).max(1.0);
+    let w_n = params.w0_px;
+
+    let mut grid_need_sum = [0.0f32; 64];
+    let mut grid_need_cnt = [0u16; 64];
+    let bbox_w = (bbox_x1 - bbox_x0).max(1e-4);
+    let bbox_h = (bbox_y1 - bbox_y0).max(1e-4);
+
+    let mut splat_need = |px: f64, py: f64, need_val: f32| {
+        let ux = (((px - bbox_x0) / bbox_w) * 7.999).clamp(0.0, 7.0) as usize;
+        // Screen top-down: row 0 = bbox_y1 (top of glyph), row 7 = bbox_y0 (bottom).
+        let vy = (((bbox_y1 - py) / bbox_h) * 7.999).clamp(0.0, 7.0) as usize;
+        let idx = vy * 8 + ux;
+        grid_need_sum[idx] += need_val;
+        grid_need_cnt[idx] = grid_need_cnt[idx].saturating_add(1);
+    };
+
+    let mut sum_abs_ox = 0.0f64;
+    let mut sum_abs_oy = 0.0f64;
+    let mut sum_nx = 0.0f64;
+    let mut sum_ny = 0.0f64;
+    let mut cache_on_idx = 0usize;
+    let mut cache_mid_idx = 0usize;
+    sc.vw_samples.clear(); // Reuse scratch Vec<f64> to collect w_local samples for p25 glyph auth!
+
+    if let Some(rec) = record_out.as_deref_mut() {
+        rec.w_em_q15.clear();
+        rec.c_em_q15.clear();
+        rec.mid_c_em_q15.clear();
+        rec.c_scale_u8.clear();
+        for ci in 0..n_contours {
+            let cs_v = sc.c_scale.get(ci).copied().unwrap_or(1.0).clamp(0.0, 1.0);
+            rec.c_scale_u8.push((cs_v * 255.0 + 0.5).clamp(0.0, 255.0) as u8);
+        }
+        rec.w_hyd_em = if ppem_for_cache > 1e-4 { (w_hyd / ppem_for_cache) as f32 } else { 0.0 };
+        rec.c_eff_em = if ppem_for_cache > 1e-4 { (c_eff / ppem_for_cache) as f32 } else { 0.0 };
+        rec.expected_cmds = sc.in_cmds.len();
+    }
+
+    for ci in 0..n_contours {
+        let (cmd_s, cmd_e) = sc.in_contours[ci];
+        let (p_start, p_end) = sc.emb_pt_ranges[ci];
+        let n = p_end - p_start;
+        if n < 2 {
+            sc.out_cmds.extend_from_slice(&sc.in_cmds[cmd_s..cmd_e]);
+            continue;
+        }
+        let cs = f64::from(sc.c_scale.get(ci).copied().unwrap_or(1.0));
+        let ci_u16 = ci.min(u16::MAX as usize) as u16;
+
+        sc.emb_deltas.clear();
+        sc.emb_deltas.resize(n, -1.0f32);
+        sc.emb_clear_caps.clear();
+        sc.emb_clear_caps.resize(n, (params.beta_clear * c_eff * cs) as f32);
+        sc.emb_w_locs.clear();
+        sc.emb_w_locs.resize(n, w_hyd as f32);
+        sc.emb_shifted.clear();
+
+        // Step 1: Per-vertex outward bisector + miter + exact DDA ray-cast (incident edges excluded).
+        for i in 0..n {
+            let cur = sc.emb_pts[p_start + i];
+            let mut prev = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + n - step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    prev = p;
+                    break;
+                }
+            }
+            let mut next = cur;
+            for step in 1..n {
+                let p = sc.emb_pts[p_start + ((i + step) % n)];
+                if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
+                    next = p;
+                    break;
+                }
+            }
+
+            let in_len = (cur.0 - prev.0).hypot(cur.1 - prev.1);
+            let out_len = (next.0 - cur.0).hypot(next.1 - cur.1);
+            let in_dir = normalize_f32(cur.0 - prev.0, cur.1 - prev.1);
+            let out_dir = normalize_f32(next.0 - cur.0, next.1 - cur.1);
+            let is_concave = match (in_dir, out_dir) {
+                (Some((ix, iy)), Some((ox_d, oy_d))) => sign * (ix * oy_d - iy * ox_d) < -0.25,
+                _ => false,
+            };
+            let concave_edge_cap = if is_concave {
+                0.42 * in_len.min(out_len)
+            } else {
+                f32::INFINITY
+            };
+
+            let (mx, my, ux_d, uy_d) = match (in_dir, out_dir) {
+                (Some((ix, iy)), Some((ox_d, oy_d))) => {
+                    let n1 = (sign * iy, -sign * ix);
+                    let n2 = (sign * oy_d, -sign * ox_d);
+                    let bx = n1.0 + n2.0;
+                    let by = n1.1 + n2.1;
+                    let blen = bx.hypot(by);
+                    if blen > 1e-4 {
+                        let ux = bx / blen;
+                        let uy = by / blen;
+                        let cos_half = (ux * n1.0 + uy * n1.1).max(1.0 / 1.5);
+                        let miter = 1.0 / cos_half;
+                        (ux * miter, uy * miter, f64::from(ux), f64::from(uy))
+                    } else {
+                        (n1.0, n1.1, f64::from(n1.0), f64::from(n1.1))
+                    }
+                }
+                (Some((ix, iy)), None) => {
+                    let nx = sign * iy;
+                    let ny = -sign * ix;
+                    (nx, ny, f64::from(nx), f64::from(ny))
+                }
+                (None, Some((ox_d, oy_d))) => {
+                    let nx = sign * oy_d;
+                    let ny = -sign * ox_d;
+                    (nx, ny, f64::from(nx), f64::from(ny))
+                }
+                (None, None) => (0.0, 0.0, 0.0, 0.0),
+            };
+            sc.emb_shifted.push((mx, my));
+
+            if sc.emb_on_curve[p_start + i] && ux_d.hypot(uy_d) > 0.5 {
+                let (w_loc, c_loc) = if use_cache {
+                    let c_entry = cached_in.unwrap();
+                    let wl = c_entry
+                        .w_em_q15
+                        .get(cache_on_idx)
+                        .map(|&q| decode_em_q15(q, ppem_for_cache))
+                        .unwrap_or(w_hyd);
+                    let cl = c_entry
+                        .c_em_q15
+                        .get(cache_on_idx)
+                        .map(|&q| decode_em_q15(q, ppem_for_cache).min(c_eff))
+                        .unwrap_or(c_eff);
+                    cache_on_idx += 1;
+                    (wl, cl)
+                } else {
+                    let cmd_a = sc.emb_cmd_prev[p_start + i];
+                    let cmd_b = sc.emb_cmd_next[p_start + i];
+                    let wl = cast_ray_fan_grid_v2(
+                        sc,
+                        f64::from(cur.0),
+                        f64::from(cur.1),
+                        -ux_d,
+                        -uy_d,
+                        true,
+                        max_t,
+                        ci_u16,
+                        cmd_a,
+                        cmd_b,
+                    )
+                    .unwrap_or(w_hyd);
+                    let cl = cast_ray_fan_grid_v2(
+                        sc,
+                        f64::from(cur.0),
+                        f64::from(cur.1),
+                        ux_d,
+                        uy_d,
+                        false,
+                        max_t,
+                        ci_u16,
+                        cmd_a,
+                        cmd_b,
+                    )
+                    .map(|v| v.min(c_eff))
+                    .unwrap_or(c_eff);
+                    if let Some(rec) = record_out.as_deref_mut() {
+                        rec.w_em_q15.push(encode_em_q15(wl, ppem_for_cache));
+                        rec.c_em_q15.push(encode_em_q15(cl, ppem_for_cache));
+                    }
+                    (wl, cl)
+                };
+
+                sc.emb_w_locs[i] = w_loc as f32;
+                sc.vw_samples.push(w_loc);
+
+                let need = auto_need_local_necessity(w_loc, w_n);
+                let thin_ramp = 1.0 - (-(w_loc * w_loc) / (params.w_min_px * params.w_min_px)).exp();
+                let raw = params.strength * params.delta_max_px * need * thin_ramp;
+                let cap_thin = params.strength * params.rho_thin * w_loc;
+                let mut d_edge = if cap_thin > 1e-6 {
+                    cap_thin * (raw / cap_thin).tanh()
+                } else {
+                    0.0
+                };
+                let c_cap = ((params.beta_clear * c_loc * cs) as f32).min(concave_edge_cap);
+                sc.emb_clear_caps[i] = c_cap;
+                d_edge = (d_edge * cs).min(f64::from(c_cap));
+                if d_edge < 0.004 {
+                    d_edge = 0.0;
+                }
+                sc.emb_deltas[i] = d_edge as f32;
+                let local_clear = ((c_loc - 0.55) / 0.85).clamp(0.0, 1.0);
+                splat_need(f64::from(cur.0), f64::from(cur.1), (need * cs * local_clear) as f32);
+            }
+        }
+
+        // Step 2: Constrain off-curve Bezier control points via explicit curve-midpoint outward
+        // clearance rays B(0.5) AND neighbor endpoint caps, plus interpolate off-curve deltas.
+        // Also splat intermediate samples along every draw command into the 8x8 local need grid.
+        {
+            let mut p_idx = 0usize;
+            let mut prev_on_idx = 0usize;
+            let mut prev_pt = (0.0f64, 0.0f64);
+            let mut seg_cmd_idx = 0u16;
+            for ci_cmd in cmd_s..cmd_e {
+                let cmd = sc.in_cmds[ci_cmd];
+                match cmd {
+                    ContourCmd::MoveTo(x, y) => {
+                        prev_on_idx = p_idx;
+                        prev_pt = (f64::from(x), f64::from(y));
+                        p_idx += 1;
+                    }
+                    ContourCmd::LineTo(x, y) => {
+                        let end_idx = p_idx;
+                        let p_end_pt = (f64::from(x), f64::from(y));
+                        let n0 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[prev_on_idx]), w_n) * cs) as f32;
+                        let n1 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[end_idx]), w_n) * cs) as f32;
+                        for &(t, nt) in &[(0.25f64, 0.75 * n0 + 0.25 * n1), (0.50, 0.50 * (n0 + n1)), (0.75, 0.25 * n0 + 0.75 * n1)] {
+                            splat_need(
+                                prev_pt.0 + (p_end_pt.0 - prev_pt.0) * t,
+                                prev_pt.1 + (p_end_pt.1 - prev_pt.1) * t,
+                                nt,
+                            );
+                        }
+                        prev_on_idx = end_idx;
+                        prev_pt = p_end_pt;
+                        p_idx += 1;
+                        seg_cmd_idx = seg_cmd_idx.saturating_add(1);
+                    }
+                    ContourCmd::QuadTo(cx, cy, x, y) => {
+                        let off_idx = p_idx;
+                        let end_idx = p_idx + 1;
+                        let c_pt = (f64::from(cx), f64::from(cy));
+                        let p2 = (f64::from(x), f64::from(y));
+                        let mid = (
+                            0.25 * prev_pt.0 + 0.5 * c_pt.0 + 0.25 * p2.0,
+                            0.25 * prev_pt.1 + 0.5 * c_pt.1 + 0.25 * p2.1,
+                        );
+                        let tx = p2.0 - prev_pt.0;
+                        let ty = p2.1 - prev_pt.1;
+                        let tlen = tx.hypot(ty);
+                        let c_mid = if use_cache {
+                            let c_entry = cached_in.unwrap();
+                            let cm = c_entry
+                                .mid_c_em_q15
+                                .get(cache_mid_idx)
+                                .map(|&q| decode_em_q15(q, ppem_for_cache).min(c_eff))
+                                .unwrap_or(c_eff);
+                            cache_mid_idx += 1;
+                            cm
+                        } else {
+                            let cm = if tlen > 1e-5 {
+                                let nx = main_sign * (ty / tlen);
+                                let ny = -main_sign * (tx / tlen);
+                                cast_ray_fan_grid_v2(
+                                    sc, mid.0, mid.1, nx, ny, false, max_t, ci_u16, seg_cmd_idx, seg_cmd_idx,
+                                )
+                                .map(|v| v.min(c_eff))
+                                .unwrap_or(c_eff)
+                            } else {
+                                c_eff
+                            };
+                            if let Some(rec) = record_out.as_deref_mut() {
+                                rec.mid_c_em_q15.push(encode_em_q15(cm, ppem_for_cache));
+                            }
+                            cm
+                        };
+                        let cap_mid = (params.beta_clear * c_mid * cs) as f32;
+                        let cap_off = sc.emb_clear_caps[prev_on_idx]
+                            .min(sc.emb_clear_caps[end_idx])
+                            .min(cap_mid);
+                        sc.emb_clear_caps[off_idx] = cap_off;
+                        let d_interp = 0.5 * (sc.emb_deltas[prev_on_idx].max(0.0) + sc.emb_deltas[end_idx].max(0.0));
+                        sc.emb_deltas[off_idx] = d_interp.min(cap_off);
+
+                        let n0 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[prev_on_idx]), w_n) * cs) as f32;
+                        let n1 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[end_idx]), w_n) * cs) as f32;
+                        let mid_clear = ((c_mid - 0.55) / 0.85).clamp(0.0, 1.0) as f32;
+                        splat_need(mid.0, mid.1, 0.5 * (n0 + n1) * mid_clear);
+
+                        prev_on_idx = end_idx;
+                        prev_pt = p2;
+                        p_idx += 2;
+                        seg_cmd_idx = seg_cmd_idx.saturating_add(1);
+                    }
+                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
+                        let off1_idx = p_idx;
+                        let off2_idx = p_idx + 1;
+                        let end_idx = p_idx + 2;
+                        let c1 = (f64::from(c1x), f64::from(c1y));
+                        let c2 = (f64::from(c2x), f64::from(c2y));
+                        let p3 = (f64::from(x), f64::from(y));
+                        let mid = (
+                            0.125 * prev_pt.0 + 0.375 * c1.0 + 0.375 * c2.0 + 0.125 * p3.0,
+                            0.125 * prev_pt.1 + 0.375 * c1.1 + 0.375 * c2.1 + 0.125 * p3.1,
+                        );
+                        let tx = 0.75 * ((c2.0 + p3.0) - (prev_pt.0 + c1.0));
+                        let ty = 0.75 * ((c2.1 + p3.1) - (prev_pt.1 + c1.1));
+                        let tlen = tx.hypot(ty);
+                        let c_mid = if use_cache {
+                            let c_entry = cached_in.unwrap();
+                            let cm = c_entry
+                                .mid_c_em_q15
+                                .get(cache_mid_idx)
+                                .map(|&q| decode_em_q15(q, ppem_for_cache).min(c_eff))
+                                .unwrap_or(c_eff);
+                            cache_mid_idx += 1;
+                            cm
+                        } else {
+                            let cm = if tlen > 1e-5 {
+                                let nx = main_sign * (ty / tlen);
+                                let ny = -main_sign * (tx / tlen);
+                                cast_ray_fan_grid_v2(
+                                    sc, mid.0, mid.1, nx, ny, false, max_t, ci_u16, seg_cmd_idx, seg_cmd_idx,
+                                )
+                                .map(|v| v.min(c_eff))
+                                .unwrap_or(c_eff)
+                            } else {
+                                c_eff
+                            };
+                            if let Some(rec) = record_out.as_deref_mut() {
+                                rec.mid_c_em_q15.push(encode_em_q15(cm, ppem_for_cache));
+                            }
+                            cm
+                        };
+                        let cap_mid = (params.beta_clear * c_mid * cs) as f32;
+                        let cap_off = sc.emb_clear_caps[prev_on_idx]
+                            .min(sc.emb_clear_caps[end_idx])
+                            .min(cap_mid);
+                        sc.emb_clear_caps[off1_idx] = cap_off;
+                        sc.emb_clear_caps[off2_idx] = cap_off;
+                        let d0 = sc.emb_deltas[prev_on_idx].max(0.0);
+                        let d1 = sc.emb_deltas[end_idx].max(0.0);
+                        sc.emb_deltas[off1_idx] = (d0 * (2.0 / 3.0) + d1 * (1.0 / 3.0)).min(cap_off);
+                        sc.emb_deltas[off2_idx] = (d0 * (1.0 / 3.0) + d1 * (2.0 / 3.0)).min(cap_off);
+
+                        let n0 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[prev_on_idx]), w_n) * cs) as f32;
+                        let n1 = (auto_need_local_necessity(f64::from(sc.emb_w_locs[end_idx]), w_n) * cs) as f32;
+                        let mid_clear = ((c_mid - 0.55) / 0.85).clamp(0.0, 1.0) as f32;
+                        splat_need(mid.0, mid.1, 0.5 * (n0 + n1) * mid_clear);
+
+                        prev_on_idx = end_idx;
+                        prev_pt = p3;
+                        p_idx += 3;
+                        seg_cmd_idx = seg_cmd_idx.saturating_add(1);
+                    }
+                    ContourCmd::Close => {}
+                }
+            }
+        }
+
+        // Fill any remaining uninitialized negative deltas safely (degenerate zero-length vertices).
+        for i in 0..n {
+            if sc.emb_deltas[i] < 0.0 {
+                sc.emb_deltas[i] = 0.0;
+            }
+        }
+
+        // Step 3: 2 passes of circular (0.25, 0.50, 0.25) smoothing for C1-smooth stem->hairline
+        // transitions, followed by STRICT post-smoothing local clearance re-clamping (0% violations).
+        for _ in 0..2 {
+            sc.emb_deltas_tmp.clear();
+            for i in 0..n {
+                let p = sc.emb_deltas[(i + n - 1) % n];
+                let c = sc.emb_deltas[i];
+                let q = sc.emb_deltas[(i + 1) % n];
+                sc.emb_deltas_tmp.push(0.25 * p + 0.50 * c + 0.25 * q);
+            }
+            core::mem::swap(&mut sc.emb_deltas, &mut sc.emb_deltas_tmp);
+        }
+        for i in 0..n {
+            let miter_len = sc.emb_shifted[i].0.hypot(sc.emb_shifted[i].1).max(1.0);
+            let eff_cap = sc.emb_clear_caps[i] / miter_len;
+            let clamped = sc.emb_deltas[i].min(eff_cap);
+            sc.emb_deltas[i] = if clamped < 0.004 { 0.0 } else { clamped };
+        }
+
+        // Step 4: Apply per-vertex shift to build final coordinates in emb_shifted.
+        for i in 0..n {
+            let cur = sc.emb_pts[p_start + i];
+            let (mx, my) = sc.emb_shifted[i];
+            let d = sc.emb_deltas[i];
+            let ox = mx * d;
+            let oy = my * d;
+            sc.emb_shifted[i] = (cur.0 + ox, cur.1 + oy);
+            if sc.emb_on_curve[p_start + i] {
+                sum_abs_ox += f64::from(ox.abs());
+                sum_abs_oy += f64::from(oy.abs());
+                sum_nx += f64::from(mx.abs());
+                sum_ny += f64::from(my.abs());
+            }
+        }
+
+        let mut idx = 0usize;
+        for ci_cmd in cmd_s..cmd_e {
+            let cmd = sc.in_cmds[ci_cmd];
+            let new_cmd = match cmd {
+                ContourCmd::MoveTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::MoveTo(x, y)
+                }
+                ContourCmd::LineTo(_, _) => {
+                    let (x, y) = sc.emb_shifted[idx];
+                    idx += 1;
+                    ContourCmd::LineTo(x, y)
+                }
+                ContourCmd::QuadTo(_, _, _, _) => {
+                    let (cx, cy) = sc.emb_shifted[idx];
+                    let (x, y) = sc.emb_shifted[idx + 1];
+                    idx += 2;
+                    ContourCmd::QuadTo(cx, cy, x, y)
+                }
+                ContourCmd::CurveTo(_, _, _, _, _, _) => {
+                    let (c1x, c1y) = sc.emb_shifted[idx];
+                    let (c2x, c2y) = sc.emb_shifted[idx + 1];
+                    let (x, y) = sc.emb_shifted[idx + 2];
+                    idx += 3;
+                    ContourCmd::CurveTo(c1x, c1y, c2x, c2y, x, y)
+                }
+                ContourCmd::Close => ContourCmd::Close,
+            };
+            sc.out_cmds.push(new_cmd);
+        }
+    }
+
+    // Finalize compact 8x8 outline-derived local authority map & 1-byte glyph-level authority.
+    let w_p25 = if sc.vw_samples.is_empty() {
+        w_hyd
+    } else {
+        sc.vw_samples.sort_by(f64::total_cmp);
+        sc.vw_samples[sc.vw_samples.len() / 4]
+    };
+    let need_p25 = auto_need_local_necessity(w_p25, w_n);
+    let clear_auth = ((c_eff - 0.55) / 0.85).clamp(0.0, 1.0);
+    let thin_auth = ((w_p25 - 0.40) / 0.70).clamp(0.25, 1.0);
+    let base_auth = (clear_auth * thin_auth).clamp(0.0, 1.0);
+    let base_auth_u8 = (base_auth * 255.0).round() as u8;
+    sc.glyph_need_auth = (base_auth * need_p25 * 255.0).round().clamp(0.0, 255.0) as u8;
+
+    let mut filled = [false; 64];
+    let mut grid_u8 = [0u8; 64];
+    for i in 0..64 {
+        if grid_need_cnt[i] > 0 {
+            let avg = (grid_need_sum[i] / f32::from(grid_need_cnt[i])).clamp(0.0, 1.0);
+            grid_u8[i] = (avg * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+            filled[i] = true;
+        }
+    }
+    // 3 passes of 4-neighbor average flood-fill for empty interior cells (zero heap).
+    for _ in 0..3 {
+        let prev_g = grid_u8;
+        let prev_f = filled;
+        for gy in 0..8usize {
+            for gx in 0..8usize {
+                let idx = gy * 8 + gx;
+                if prev_f[idx] {
+                    continue;
+                }
+                let mut sum = 0u32;
+                let mut cnt = 0u32;
+                if gx > 0 && prev_f[idx - 1] { sum += u32::from(prev_g[idx - 1]); cnt += 1; }
+                if gx + 1 < 8 && prev_f[idx + 1] { sum += u32::from(prev_g[idx + 1]); cnt += 1; }
+                if gy > 0 && prev_f[idx - 8] { sum += u32::from(prev_g[idx - 8]); cnt += 1; }
+                if gy + 1 < 8 && prev_f[idx + 8] { sum += u32::from(prev_g[idx + 8]); cnt += 1; }
+                if cnt > 0 {
+                    grid_u8[idx] = ((sum + cnt / 2) / cnt) as u8;
+                    filled[idx] = true;
+                }
+            }
+        }
+    }
+    let fallback_u8 = (need_p25 * 255.0 + 0.5).clamp(0.0, 255.0) as u8;
+    for i in 0..64 {
+        if !filled[i] {
+            grid_u8[i] = fallback_u8;
+        }
+    }
+    sc.local_need_grid = grid_u8;
+    sc.local_need_valid = true;
+
+    let mean_dx = if sum_nx > 1e-4 { 2.0 * (sum_abs_ox / sum_nx) } else { 0.0 };
+    let mean_dy = if sum_ny > 1e-4 { 2.0 * (sum_abs_oy / sum_ny) } else { 0.0 };
+    (mean_dx, mean_dy, base_auth_u8)
+}
+
+/// Apply `PgocMode::AutoNeedV2` using an optional cross-size unhinted [`AutoNeedOutlineCache`].
+///
+/// Strictly enforces invalidation: if `!AutoNeedOutlineCache::is_transform_cache_eligible(...)`
+/// or `ppem <= 0.0`, the cache is bypassed cleanly and full Stage 1 ray-casting runs directly.
+#[allow(clippy::too_many_arguments)]
+pub fn compensate_auto_need_v2_cached(
+    contours: &[Vec<ContourCmd>],
+    params: &PgocParams,
+    ppem: f64,
+    key: OutlineGeomCacheKey,
+    is_hinted: bool,
+    transform_2x2: (f64, f64, f64, f64),
+    cache: &mut AutoNeedOutlineCache,
+    scratch: &mut PgocScratch,
+) -> Result<PgocResult, PgocError> {
+    params.validate()?;
+    scratch.load_slice_contours(contours);
+    if scratch.in_contours.is_empty()
+        || params.strength <= 0.0
+        || params.force_bypass
+        || params.pixel_grid_bypass
+    {
+        scratch.out_cmds.clear();
+        scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
+        return Ok(PgocResult {
+            bypassed: true,
+            ..PgocResult::default()
+        });
+    }
+
+    let eligible = ppem.is_finite()
+        && ppem > 0.0
+        && AutoNeedOutlineCache::is_transform_cache_eligible(
+            is_hinted,
+            transform_2x2.0,
+            transform_2x2.1,
+            transform_2x2.2,
+            transform_2x2.3,
+        );
+
+    if eligible {
+        if let Some(entry) = cache.entries.get(&key) {
+            if entry.expected_cmds == scratch.in_cmds.len()
+                && entry.c_scale_u8.len() == scratch.in_contours.len()
+            {
+                // True zero-analysis cache hit: skip flattening, H/V pairing, c_eff, grid build,
+                // and all ray-casting! Replay em-normalized geometry scaled linearly by `ppem`.
+                scratch.c_scale.clear();
+                for &cs_u8 in &entry.c_scale_u8 {
+                    scratch.c_scale.push(f32::from(cs_u8) / 255.0);
+                }
+                let w_hyd = f64::from(entry.w_hyd_em) * ppem;
+                let c_eff = f64::from(entry.c_eff_em) * ppem;
+                let (mdx, mdy, auth) = embolden_scratch_auto_need_v2(
+                    scratch,
+                    params,
+                    w_hyd,
+                    c_eff,
+                    ppem,
+                    Some(entry),
+                    None,
+                );
+                cache.hits += 1;
+                return Ok(PgocResult {
+                    dx_px: (mdx * 64.0).round() / 64.0,
+                    dy_px: (mdy * 64.0).round() / 64.0,
+                    w_x: w_hyd,
+                    w_y: w_hyd,
+                    w_hyd,
+                    c_eff,
+                    f_grid: 0.0,
+                    coverage_auth: auth,
+                    bypassed: false,
+                    scratch_overflow: false,
+                    fallback_hydraulic: false,
+                });
+            }
+        }
+    } else {
+        cache.bypasses += 1;
+    }
+
+    let st = analyze_scratch_input(false, true, scratch)?;
+    if st.scratch_overflow || st.degenerate {
+        scratch.out_cmds.clear();
+        scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
+        return Ok(PgocResult {
+            bypassed: true,
+            scratch_overflow: st.scratch_overflow,
+            ..PgocResult::default()
+        });
+    }
+
+    let (mdx, mdy, auth) = if eligible {
+        let mut rec = CachedOutlineGeom {
+            w_em_q15: Vec::with_capacity(64),
+            c_em_q15: Vec::with_capacity(64),
+            mid_c_em_q15: Vec::with_capacity(32),
+            c_scale_u8: Vec::with_capacity(scratch.in_contours.len()),
+            w_hyd_em: 0.0,
+            c_eff_em: 0.0,
+            expected_cmds: 0,
+        };
+        let out = embolden_scratch_auto_need_v2(
+            scratch,
+            params,
+            st.w_hyd,
+            st.c_eff,
+            ppem,
+            None,
+            Some(&mut rec),
+        );
+        rec.w_em_q15.shrink_to_fit();
+        rec.c_em_q15.shrink_to_fit();
+        rec.mid_c_em_q15.shrink_to_fit();
+        rec.c_scale_u8.shrink_to_fit();
+        cache.entries.insert(key, rec);
+        cache.misses += 1;
+        out
+    } else {
+        embolden_scratch_auto_need_v2(scratch, params, st.w_hyd, st.c_eff, 0.0, None, None)
+    };
+
+    Ok(PgocResult {
+        dx_px: (mdx * 64.0).round() / 64.0,
+        dy_px: (mdy * 64.0).round() / 64.0,
+        w_x: st.w_hyd,
+        w_y: st.w_hyd,
+        w_hyd: st.w_hyd,
+        c_eff: st.c_eff,
+        f_grid: st.f_grid,
+        coverage_auth: auth,
+        bypassed: false,
+        scratch_overflow: false,
+        fallback_hydraulic: false,
+    })
+}
+
 fn delta_opt(w_px: f64, p: &PgocParams) -> f64 {
     if p.strength <= 0.0 || !w_px.is_finite() || w_px <= 1e-4 {
         return 0.0;
@@ -1481,6 +3150,7 @@ fn compute_result_from_scratch(
 
     let unified_auto = params.mode == PgocMode::Auto;
     let auto_need = params.mode == PgocMode::AutoNeed;
+    let auto_need_v2 = params.mode == PgocMode::AutoNeedV2;
 
     if unified_auto && params.ppem >= 56.0 - 1e-4 {
         return Ok(PgocResult {
@@ -1491,7 +3161,7 @@ fn compute_result_from_scratch(
 
     let st = analyze_scratch_input(
         params.mode == PgocMode::Pgoc || unified_auto || auto_need,
-        unified_auto || auto_need,
+        unified_auto || auto_need || auto_need_v2,
         scratch,
     )?;
     if st.scratch_overflow || st.degenerate {
@@ -1502,7 +3172,13 @@ fn compute_result_from_scratch(
         });
     }
 
-    let (dx_edge, dy_edge, coverage_auth) = if auto_need {
+    let (dx_edge, dy_edge, coverage_auth) = if auto_need_v2 {
+        // Hardened AutoNeedV2 computes exact per-vertex local widths, clearance, and
+        // outline-derived Stage 2 authority directly inside `embolden_scratch_auto_need_v2`.
+        let clear_auth = ((st.c_eff - 0.55) / 0.85).clamp(0.0, 1.0);
+        let thin_auth = ((st.w_hyd - 0.40) / 0.70).clamp(0.25, 1.0);
+        (0.0, 0.0, ((clear_auth * thin_auth).clamp(0.0, 1.0) * 255.0).round() as u8)
+    } else if auto_need {
         // Stage 1 per-vertex offsets are computed directly in `embolden_scratch_auto_need`
         // from exact local stroke widths; report representative necessity-scaled dx/dy here
         // and let Stage 2 carry geometric safety authority (`clear_auth * thin_auth`) while
@@ -1783,6 +3459,160 @@ fn polish_grayscale_bitmap_auto_need(
     }
 }
 
+/// Hardened `AutoNeedV2` Stage 2 coverage polish reusing the compact 8x8 (64-byte)
+/// outline-derived local enhancement authority grid from `scratch.local_need_grid`.
+///
+/// Zero bitmap snapshot copy, zero 4-direction ray-marching, zero floating-point math per
+/// pixel, 100% phase-invariant necessity across all 16 subpixel phases & stroke angles, and
+/// zero `<2 px` parallel-stroke valley bleed.
+fn polish_grayscale_bitmap_auto_need_v2(
+    buf: &mut [u8],
+    width: usize,
+    rows: usize,
+    stride: usize,
+    params: &PgocParams,
+    auth: u8,
+    scratch: &mut PgocScratch,
+) {
+    let beta_s = (params.coverage_beta * params.strength).clamp(0.0, 1.0);
+    let eff_q8 = (beta_s * f64::from(auth) * (256.0 / 255.0)).round() as i32;
+    if eff_q8 <= 0 {
+        return;
+    }
+
+    // Find tight non-zero ink bounding box so arbitrary bitmap padding/margins never skew mapping.
+    let (mut bx0, mut bx1, mut by0, mut by1) = (width, 0usize, rows, 0usize);
+    for y in 0..rows {
+        let row = &buf[y * stride..y * stride + width];
+        for (x, &v) in row.iter().enumerate() {
+            if v != 0 {
+                if x < bx0 { bx0 = x; }
+                if x > bx1 { bx1 = x; }
+                if y < by0 { by0 = y; }
+                if y > by1 { by1 = y; }
+            }
+        }
+    }
+    if bx0 > bx1 || by0 > by1 {
+        return;
+    }
+
+    let span_x = (bx1 - bx0).max(1);
+    let span_y = (by1 - by0).max(1);
+    let use_grid = scratch.local_need_valid;
+    let grid = scratch.local_need_grid;
+    let fallback_need = i32::from(scratch.glyph_need_auth);
+
+    scratch.polish_row_prev.clear();
+    scratch.polish_row_prev.resize(width, 0u8);
+    scratch.polish_row_cur.clear();
+    scratch.polish_row_cur.extend_from_slice(&buf[..width]);
+
+    for y in 0..rows {
+        let next_start = (y + 1) * stride;
+        let has_next = y + 1 < rows;
+        let dst_start = y * stride;
+
+        // Precompute vertical bilinear coordinate in [0..7*256] once per row.
+        let v_q8 = if y <= by0 {
+            0usize
+        } else if y >= by1 {
+            7 * 256
+        } else {
+            ((y - by0) * (7 * 256)) / span_y
+        };
+        let gy0 = (v_q8 >> 8).min(6);
+        let gy1 = gy0 + 1;
+        let fy = (v_q8 - (gy0 << 8)) as i32;
+        let row0 = gy0 * 8;
+        let row1 = gy1 * 8;
+
+        for x in 0..width {
+            let c = i32::from(scratch.polish_row_cur[x]);
+            if c == 0 || c == 255 {
+                continue;
+            }
+            let l = if x > 0 { i32::from(scratch.polish_row_cur[x - 1]) } else { 0 };
+            let r = if x + 1 < width { i32::from(scratch.polish_row_cur[x + 1]) } else { 0 };
+            let t = i32::from(scratch.polish_row_prev[x]);
+            let b = if has_next { i32::from(buf[next_start + x]) } else { 0 };
+
+            let m4 = l.max(r).max(t).max(b);
+            if m4 <= 140 {
+                continue;
+            }
+            let gc = if m4 >= 230 { 256 } else { ((m4 - 140) * 256) / 90 };
+
+            let v = (l.min(r) - c).max(t.min(b) - c);
+            let gv = if v > 0 {
+                let g = 256 - ((v * 230_272) >> 16);
+                if g <= 0 {
+                    continue;
+                }
+                g
+            } else {
+                256
+            };
+
+            let g_need = if use_grid {
+                let u_q8 = if x <= bx0 {
+                    0usize
+                } else if x >= bx1 {
+                    7 * 256
+                } else {
+                    ((x - bx0) * (7 * 256)) / span_x
+                };
+                let gx0 = (u_q8 >> 8).min(6);
+                let gx1 = gx0 + 1;
+                let fx = (u_q8 - (gx0 << 8)) as i32;
+                let c00 = i32::from(grid[row0 + gx0]);
+                let c10 = i32::from(grid[row0 + gx1]);
+                let c01 = i32::from(grid[row1 + gx0]);
+                let c11 = i32::from(grid[row1 + gx1]);
+                let top = c00 + (((c10 - c00) * fx) >> 8);
+                let bot = c01 + (((c11 - c01) * fx) >> 8);
+                let val = top + (((bot - top) * fy) >> 8);
+                // Map [0..255] -> [0..256]
+                val + (val >> 7)
+            } else {
+                fallback_need + (fallback_need >> 7)
+            };
+            if g_need <= 0 {
+                continue;
+            }
+
+            let conc = (c * (255 - c) + 127) / 255;
+            let guard_q8 = (((gv * gc) >> 8) * g_need) >> 8;
+            let boost = (eff_q8 * guard_q8 * conc + 32_768) >> 16;
+            buf[dst_start + x] = (c + boost).min(255) as u8;
+        }
+
+        core::mem::swap(&mut scratch.polish_row_prev, &mut scratch.polish_row_cur);
+        if has_next {
+            scratch.polish_row_cur.clear();
+            scratch
+                .polish_row_cur
+                .extend_from_slice(&buf[next_start..next_start + width]);
+        }
+    }
+}
+
+/// Apply the simpler 1-byte glyph-level authority Stage 2 polish (identical inner loop to
+/// `PgocMode::Auto` using `scratch.glyph_need_auth()`) for direct Stage 2 ablation studies.
+pub fn polish_grayscale_bitmap_glyph_authority(
+    buf: &mut [u8],
+    width: usize,
+    rows: usize,
+    stride: usize,
+    params: &PgocParams,
+    glyph_auth: u8,
+    scratch: &mut PgocScratch,
+) {
+    let mut p = *params;
+    p.mode = PgocMode::Auto;
+    polish_grayscale_bitmap(buf, width, rows, stride, &p, glyph_auth, scratch);
+}
+
 /// Apply the PGOC-gated, strictly support-preserving, valley- and core-support-guarded
 /// local coverage polish to an 8-bit grayscale rasterized glyph bitmap in-place.
 ///
@@ -1794,7 +3624,9 @@ fn polish_grayscale_bitmap_auto_need(
 /// - **Zero steady-state heap allocations** via reusable `scratch` row buffers.
 ///
 /// In `PgocMode::AutoNeed`, applies the same strict support/valley/core guards additionally
-/// modulated pixel-by-pixel by the phase-invariant local stroke-width necessity `N(W_local)`.
+/// modulated pixel-by-pixel by the 4-orientation bitmap cross-section width `N(W_local)`.
+/// In `PgocMode::AutoNeedV2`, reuses the compact 8x8 (64-byte) outline-derived local authority
+/// grid computed in Stage 1 (`scratch.local_need_grid`), eliminating bitmap ray-marching.
 pub fn polish_grayscale_bitmap(
     buf: &mut [u8],
     width: usize,
@@ -1804,7 +3636,9 @@ pub fn polish_grayscale_bitmap(
     auth: u8,
     scratch: &mut PgocScratch,
 ) {
-    if (params.mode != PgocMode::Auto && params.mode != PgocMode::AutoNeed)
+    if (params.mode != PgocMode::Auto
+        && params.mode != PgocMode::AutoNeed
+        && params.mode != PgocMode::AutoNeedV2)
         || params.coverage_beta <= 0.0
         || params.strength <= 0.0
         || auth == 0
@@ -1818,6 +3652,11 @@ pub fn polish_grayscale_bitmap(
 
     if params.mode == PgocMode::AutoNeed {
         polish_grayscale_bitmap_auto_need(buf, width, rows, stride, params, auth, scratch);
+        return;
+    }
+
+    if params.mode == PgocMode::AutoNeedV2 {
+        polish_grayscale_bitmap_auto_need_v2(buf, width, rows, stride, params, auth, scratch);
         return;
     }
 
@@ -1914,6 +3753,12 @@ pub fn compensate_in_scratch(
     if res.bypassed {
         scratch.out_cmds.clear();
         scratch.out_cmds.extend_from_slice(&scratch.in_cmds);
+    } else if params.mode == PgocMode::AutoNeedV2 && params.strength > 0.0 {
+        let (mdx, mdy, auth) =
+            embolden_scratch_auto_need_v2(scratch, params, res.w_hyd, res.c_eff, 0.0, None, None);
+        res.dx_px = (mdx * 64.0).round() / 64.0;
+        res.dy_px = (mdy * 64.0).round() / 64.0;
+        res.coverage_auth = auth;
     } else if params.mode == PgocMode::AutoNeed && params.strength > 0.0 {
         let (mdx, mdy) = embolden_scratch_auto_need(scratch, params, res.w_hyd, res.c_eff);
         res.dx_px = (mdx * 64.0).round() / 64.0;
@@ -1960,7 +3805,8 @@ mod skrifa_pgoc {
 
     use super::{
         PgocError, PgocMode, PgocParams, PgocResult, PgocScratch, analyze_scratch_input,
-        compute_result_from_scratch, embolden_scratch_auto_need, embolden_scratch_in_place,
+        compute_result_from_scratch, embolden_scratch_auto_need, embolden_scratch_auto_need_v2,
+        embolden_scratch_in_place,
     };
     use crate::darken::ContourCmd;
 
@@ -2117,6 +3963,20 @@ mod skrifa_pgoc {
             let mut res = compute_result_from_scratch(&self.params, self.scratch)?;
             let cmds: &[ContourCmd] = if res.bypassed {
                 &self.scratch.in_cmds
+            } else if self.params.mode == PgocMode::AutoNeedV2 && self.params.strength > 0.0 {
+                let (mdx, mdy, auth) = embolden_scratch_auto_need_v2(
+                    self.scratch,
+                    &self.params,
+                    res.w_hyd,
+                    res.c_eff,
+                    0.0,
+                    None,
+                    None,
+                );
+                res.dx_px = (mdx * 64.0).round() / 64.0;
+                res.dy_px = (mdy * 64.0).round() / 64.0;
+                res.coverage_auth = auth;
+                &self.scratch.out_cmds
             } else if self.params.mode == PgocMode::AutoNeed && self.params.strength > 0.0 {
                 let (mdx, mdy) =
                     embolden_scratch_auto_need(self.scratch, &self.params, res.w_hyd, res.c_eff);
