@@ -376,16 +376,25 @@
       <div class="workspace-frame single-frame">
         <div class="stage-bar">
           <div class="seg-group" id="blind-mode-switch">
-            <button class="seg active" data-bmode="live">Live WebGPU Gauntlet (8)</button>
+            <button class="seg active" data-bmode="public3way">Public 3-Way Study</button>
+            <button class="seg" data-bmode="live">Live WebGPU Gauntlet (8)</button>
             <button class="seg" data-bmode="autoneedv2">Hardened AutoNeedV2 (22)</button>
             <button class="seg" data-bmode="autoneed">AutoNeed v1 (18)</button>
             <button class="seg" data-bmode="retina2x">Native 2× Retina Study (18)</button>
             <button class="seg" data-bmode="formal">Formal 24-Trial FreeType Study</button>
           </div>
-          <span class="mono-meta" id="blind-subtitle">Cryptographically randomized A/B sides · labels sealed until completion</span>
+          <span class="mono-meta" id="blind-subtitle">Neutral 3-way randomized evaluation · automatic anonymized submission</span>
         </div>
 
-        <div id="blind-live-panel" class="blind-body">
+        <div id="blind-public3way-panel" class="formal-body">
+          <div class="blind-meta-bar">
+            <strong>Public Typography Rendering Study (Stock · Unified Auto · AutoNeedV2)</strong>
+            <a class="btn-outline" href="./public_blind_study.html" target="_blank" rel="noopener">Open Fullscreen (Recommended)</a>
+          </div>
+          <iframe id="public3way-study-iframe" title="Public Typography Rendering Study" src="about:blank"></iframe>
+        </div>
+
+        <div id="blind-live-panel" class="blind-body hidden">
           <div id="blind-trial-view">
             <div class="blind-meta-bar">
               <strong id="blind-trial-label">Trial 1 of 8</strong>

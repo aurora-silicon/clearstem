@@ -702,7 +702,16 @@ function bindUI() {
         p.classList.toggle('active', p.id === `tab-${target}`)
       );
       if (target === 'inspector') await refreshSelectedGlyphInspector();
-      if (target === 'blind' && !state.blindReady) await startBlindGauntlet();
+      if (target === 'blind') {
+        const activeBtn = document.querySelector('#blind-mode-switch .seg.active');
+        const bmode = activeBtn ? activeBtn.dataset.bmode : 'public3way';
+        if (bmode === 'public3way') {
+          const frame = $('public3way-study-iframe');
+          if (frame && frame.src === 'about:blank') frame.src = './public_blind_study.html';
+        } else if (bmode === 'live' && !state.blindReady) {
+          await startBlindGauntlet();
+        }
+      }
     });
   });
 
@@ -929,32 +938,50 @@ function bindUI() {
   });
 
   // Blind A/B Switch & Picks
+  const activateBlindMode = async (m) => {
+    document.querySelectorAll('#blind-mode-switch .seg').forEach((b) => b.classList.toggle('active', b.dataset.bmode === m));
+    $('blind-public3way-panel').classList.toggle('hidden', m !== 'public3way');
+    $('blind-live-panel').classList.toggle('hidden', m !== 'live');
+    $('blind-autoneedv2-panel').classList.toggle('hidden', m !== 'autoneedv2');
+    $('blind-autoneed-panel').classList.toggle('hidden', m !== 'autoneed');
+    $('blind-retina2x-panel').classList.toggle('hidden', m !== 'retina2x');
+    $('blind-formal-panel').classList.toggle('hidden', m !== 'formal');
+    if (m === 'public3way') {
+      const frame = $('public3way-study-iframe');
+      if (frame.src === 'about:blank') frame.src = './public_blind_study.html';
+    } else if (m === 'formal') {
+      const frame = $('formal-study-iframe');
+      if (frame.src === 'about:blank') frame.src = './blind_study.html';
+    } else if (m === 'autoneedv2') {
+      const frame = $('autoneedv2-study-iframe');
+      if (frame.src === 'about:blank') frame.src = './autoneed_v2_blind_study.html';
+    } else if (m === 'autoneed') {
+      const frame = $('autoneed-study-iframe');
+      if (frame.src === 'about:blank') frame.src = './need_aware_blind_study.html';
+    } else if (m === 'retina2x') {
+      const frame = $('retina2x-study-iframe');
+      if (frame.src === 'about:blank') frame.src = './retina_2x_blind_study.html';
+    } else if (!state.blindReady) {
+      await startBlindGauntlet();
+    }
+  };
+
   document.querySelectorAll('#blind-mode-switch .seg').forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const m = btn.dataset.bmode;
-      document.querySelectorAll('#blind-mode-switch .seg').forEach((b) => b.classList.toggle('active', b === btn));
-      $('blind-live-panel').classList.toggle('hidden', m !== 'live');
-      $('blind-autoneedv2-panel').classList.toggle('hidden', m !== 'autoneedv2');
-      $('blind-autoneed-panel').classList.toggle('hidden', m !== 'autoneed');
-      $('blind-retina2x-panel').classList.toggle('hidden', m !== 'retina2x');
-      $('blind-formal-panel').classList.toggle('hidden', m !== 'formal');
-      if (m === 'formal') {
-        const frame = $('formal-study-iframe');
-        if (frame.src === 'about:blank') frame.src = './blind_study.html';
-      } else if (m === 'autoneedv2') {
-        const frame = $('autoneedv2-study-iframe');
-        if (frame.src === 'about:blank') frame.src = './autoneed_v2_blind_study.html';
-      } else if (m === 'autoneed') {
-        const frame = $('autoneed-study-iframe');
-        if (frame.src === 'about:blank') frame.src = './need_aware_blind_study.html';
-      } else if (m === 'retina2x') {
-        const frame = $('retina2x-study-iframe');
-        if (frame.src === 'about:blank') frame.src = './retina_2x_blind_study.html';
-      } else if (!state.blindReady) {
-        await startBlindGauntlet();
-      }
-    });
+    btn.addEventListener('click', () => activateBlindMode(btn.dataset.bmode));
   });
+
+  // Deep-link support: ?tab=blind&study=public3way
+  const params = new URLSearchParams(window.location.search);
+  const reqTab = params.get('tab');
+  const reqStudy = params.get('study');
+  if (reqTab) {
+    const tabBtn = document.querySelector(`.tab[data-tab="${reqTab}"]`);
+    if (tabBtn) tabBtn.click();
+  }
+  if (reqStudy) {
+    const valid = ['public3way', 'live', 'autoneedv2', 'autoneed', 'retina2x', 'formal'];
+    if (valid.includes(reqStudy)) activateBlindMode(reqStudy);
+  }
 
   document.querySelectorAll('.blind-pick').forEach((btn) => {
     btn.addEventListener('click', async () => {

@@ -47,3 +47,7 @@ required-features = ["skrifa"]
 [[example]]
 name = "autoneed_v2_eval"
 required-features = ["skrifa"]
+
+[[example]]
+name = "public_eval_prep"
+required-features = ["skrifa"]
