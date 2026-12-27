@@ -503,7 +503,7 @@ def main() -> None:
   }}
   @media (max-width: 680px) {{
     .page {{
-      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     }}
     .topbar {{
       padding-bottom: 10px;
@@ -566,18 +566,19 @@ def main() -> None:
       margin-bottom: 12px;
     }}
     .pair-grid {{
-      gap: 10px;
+      gap: 8px;
     }}
     .specimen-head {{
-      padding: 6px 10px;
+      padding: 5px 10px;
+      font-size: 11.5px;
     }}
     .specimen-surface {{
-      padding: 12px 8px;
-      min-height: 68px;
+      padding: 6px 4px;
+      min-height: 0;
     }}
     .note-strip {{
-      margin-top: 10px;
-      padding: 8px 10px;
+      margin-top: 8px;
+      padding: 7px 8px;
       flex-wrap: nowrap;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
@@ -592,8 +593,8 @@ def main() -> None:
       position: sticky;
       bottom: 0;
       z-index: 20;
-      margin: 12px -12px 0;
-      padding: 10px 12px max(12px, env(safe-area-inset-bottom));
+      margin: 10px -8px 0;
+      padding: 9px 8px max(10px, env(safe-area-inset-bottom));
       background: color-mix(in srgb, var(--bg) 88%, transparent);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -669,10 +670,10 @@ def main() -> None:
         <h2>Font Size / Scale</h2>
         <div class="chip-row" data-pref="scale">
           <button class="chip active" data-val="auto">Match my display</button>
-          <button class="chip" data-val="all">All sizes (1× / 2× / 3×)</button>
-          <button class="chip" data-val="1x">1× Standard (14px)</button>
+          <button class="chip" data-val="3x_mobile">3× Mobile (36–48px)</button>
           <button class="chip" data-val="2x">2× Retina (24px)</button>
-          <button class="chip" data-val="3x">3× HiDPI (36px)</button>
+          <button class="chip" data-val="1x">1× Standard (14px)</button>
+          <button class="chip" data-val="all">All sizes</button>
         </div>
       </div>
 
@@ -863,6 +864,7 @@ const state = {{
   answers: [],
   selectedNote: '',
   loupe2x: false,
+  loupeUsedThisTrial: false,
   trialStartMs: 0,
   lastPayload: null,
   seenPairKeys: new Set(),
@@ -917,17 +919,44 @@ function detectBrowser() {{
 function getDisplayInfo() {{
   const dpr = Number(window.devicePixelRatio || 1);
   const isInt = Math.abs(dpr - Math.round(dpr)) < 0.01;
+  const os = detectOS();
+  const vw = Math.round(window.innerWidth || 0);
+  const sw = Math.round((window.screen && window.screen.width) || 0);
+  const isMobile3x =
+    dpr >= 2.6 && (os === 'ios' || os === 'android' || Math.min(vw || 9999, sw || 9999) <= 540);
   return {{
-    os_family: detectOS(),
+    os_family: os,
     browser_family: detectBrowser(),
     dpr: Math.round(dpr * 1000) / 1000,
     is_integer_dpr: isInt,
-    viewport_w: Math.round(window.innerWidth || 0),
+    is_mobile_3x: isMobile3x,
+    viewport_w: vw,
     viewport_h: Math.round(window.innerHeight || 0),
-    screen_w: Math.round((window.screen && window.screen.width) || 0),
+    screen_w: sw,
     screen_h: Math.round((window.screen && window.screen.height) || 0),
-    display_mode: isInt ? `${{Math.round(dpr)}}x_integer` : `${{dpr.toFixed(2)}}x_fractional`,
+    display_mode: isMobile3x
+      ? '3x_mobile'
+      : isInt
+      ? `${{Math.round(dpr)}}x_integer`
+      : `${{dpr.toFixed(2)}}x_fractional`,
   }};
+}}
+
+function classifyTrialInspection(cell, info) {{
+  if (info.is_mobile_3x) {{
+    if (cell.scale === '3x_mobile' || cell.scale === '3x') return 'native_3x_mobile';
+    return 'mobile_lowres_inspection';
+  }}
+  if (info.dpr >= 2.6) {{
+    if (cell.scale === '3x' || cell.scale === '3x_mobile') return 'native_3x_desktop';
+    return 'cross_scale_inspection';
+  }}
+  if (info.dpr >= 1.65) {{
+    if (cell.scale === '2x') return 'native_2x_desktop';
+    return 'cross_scale_inspection';
+  }}
+  if (cell.scale === '1x') return 'native_1x_desktop';
+  return 'cross_scale_inspection';
 }}
 
 function updateDisplayBanner() {{
@@ -949,15 +978,16 @@ function updateDisplayBanner() {{
   updateSessionPreview();
 }}
 
-function resolveAutoScale(dpr) {{
-  if (dpr >= 2.6) return '3x';
-  if (dpr >= 1.65) return '2x';
+function resolveAutoScale(info) {{
+  if (info.is_mobile_3x) return '3x_mobile';
+  if (info.dpr >= 2.6) return '3x_mobile';
+  if (info.dpr >= 1.65) return '2x';
   return '1x';
 }}
 
 function getFilteredCells() {{
-  const dpr = Number(window.devicePixelRatio || 1);
-  const autoScale = resolveAutoScale(dpr);
+  const info = getDisplayInfo();
+  const autoScale = resolveAutoScale(info);
   const lang = state.prefs.language;
   const scale = state.prefs.scale;
   const theme = state.prefs.theme;
@@ -967,15 +997,16 @@ function getFilteredCells() {{
     if (lang !== 'all' && lang !== 'CJK' && c.language !== lang) return false;
     if (theme !== 'both' && c.theme !== theme) return false;
     if (scale === 'auto') {{
-      // Auto-match prioritizes native scale; if 3x has few cells, include 2x too
-      if (autoScale === '3x') return c.scale === '3x' || c.scale === '2x';
       return c.scale === autoScale;
+    }}
+    if (scale === '3x_mobile') {{
+      return c.scale === '3x_mobile' || c.scale === '3x';
     }}
     if (scale !== 'all' && c.scale !== scale) return false;
     return true;
   }});
 
-  // Graceful fallback if strict filter combo yields 0 cells (e.g., CJK + 3x)
+  // Graceful fallback if strict filter combo yields 0 cells
   if (list.length === 0) {{
     list = CELLS.filter((c) => {{
       if (lang === 'CJK' && c.language !== 'Japanese' && c.language !== 'Chinese') return false;
@@ -1040,44 +1071,58 @@ function updateSessionPreview() {{
   const cells = getFilteredCells();
   const totalAvail = cells.length * 3;
   const planned = Math.min(15, totalAvail);
-  const dpr = Number(window.devicePixelRatio || 1);
+  const info = getDisplayInfo();
+  const autoScale = resolveAutoScale(info);
+  const isLowResMobile = info.is_mobile_3x && (state.prefs.scale === '1x' || state.prefs.scale === '2x');
   const scaleDesc =
     state.prefs.scale === 'auto'
-      ? `auto-matched to ${{resolveAutoScale(dpr)}} for your ${{dpr}}× screen`
+      ? (autoScale === '3x_mobile'
+          ? 'native 3× mobile (36–48px / 12–16pt)'
+          : `matched to ${{autoScale}} for your ${{info.dpr}}× screen`)
+      : state.prefs.scale === '3x_mobile'
+      ? 'native 3× mobile (36–48px)'
       : state.prefs.scale === 'all'
       ? 'all scales'
+      : isLowResMobile
+      ? `${{state.prefs.scale}} inspection (classified separately)`
       : state.prefs.scale;
   $('session-preview').textContent =
-    `${{planned}} balanced trials (${{cells.length}} specimens · ${{scaleDesc}} · ~${{Math.max(30, planned * 6)}} sec)`;
+    `${{planned}} balanced trials · ${{scaleDesc}} · ~${{Math.max(30, planned * 6)}}s`;
 }}
 
 function computeDisplaySize(cell) {{
-  const dpr = Number(window.devicePixelRatio || 1);
-  const isInt = Math.abs(dpr - Math.round(dpr)) < 0.01;
+  const info = getDisplayInfo();
+  const dpr = info.dpr;
+  const isInt = info.is_integer_dpr;
   const mult = state.loupe2x ? 2 : 1;
 
-  // Compute native integer-device-pixel CSS sizing:
-  // - 2x/3x stimuli on HiDPI (dpr >= 1.5): cell.w / dpr CSS px => exact 1:1 physical pixels!
-  // - 1x stimuli on 3x phone screens (e.g. iPhone): 2 physical px per bitmap px => cell.w * (2 / 3) CSS px
-  //   (crisp 2x2 device pixels, zero blur, and fits cleanly inside 375-430px phone width!).
-  // - 1x stimuli on 2x screens: cell.w CSS px => exact 2x2 crisp physical pixels.
+  // Exact integer-device-pixel mapping (zero upscaling blur):
+  // - 3x_mobile / 3x / 2x native stimuli on HiDPI (dpr >= 1.5): cell.w / dpr CSS px => exact 1:1 physical pixels!
+  //   For 3x_mobile (36-48 ppem @ 1020px) on a 3x iPhone, 1020/3 = 340 CSS px & 12-16 logical pt!
+  // - 1x stimuli on 3x phone screens (explicit low-res inspection): 2/3 CSS px per bitmap px => exact 2x2 OLED pixels.
+  // - 1x stimuli on 2x screens: cell.w CSS px => exact 2x2 physical pixels.
   // - On 1x screens: cell.w CSS px => exact 1:1 physical pixels.
   let cssW = cell.w;
   let cssH = cell.h;
   let note = `1:1 px (${{cell.ppem}}px)`;
 
-  if ((cell.scale === '2x' || cell.scale === '3x') && dpr >= 1.5) {{
+  if ((cell.scale === '3x_mobile' || cell.scale === '3x' || cell.scale === '2x') && dpr >= 1.5) {{
     cssW = (cell.w / dpr) * mult;
     cssH = (cell.h / dpr) * mult;
-    note = mult === 2
-      ? `2× Loupe (${{cell.ppem}}px @ ${{dpr}}× DPR)`
-      : `1:1 px (${{cell.ppem}}px @ ${{dpr}}× DPR)`;
+    const pt = Math.round((cell.ppem / dpr) * 10) / 10;
+    const cls = classifyTrialInspection(cell, info);
+    if (mult === 2) {{
+      note = `2× Loupe (${{cell.ppem}}px)`;
+    }} else if (cls === 'mobile_lowres_inspection') {{
+      note = `1:1 low-res (${{cell.ppem}}px / ${{pt}}pt · separate)`;
+    }} else {{
+      note = `1:1 native (${{cell.ppem}}px / ${{pt}}pt)`;
+    }}
   }} else if (cell.scale === '1x' && isInt && Math.round(dpr) === 3) {{
-    // 2/3 CSS px per bitmap px = exact 2x2 integer OLED pixels on 3x iPhone
     const devScale = 2 * mult;
     cssW = (cell.w * devScale) / 3;
     cssH = (cell.h * devScale) / 3;
-    note = `${{devScale}}× crisp px (${{cell.ppem}}px @ 3× DPR)`;
+    note = `${{devScale}}× px inspection (${{cell.ppem}}px · separate)`;
   }} else if (cell.scale === '1x' && isInt && dpr >= 2) {{
     cssW = cell.w * mult;
     cssH = cell.h * mult;
@@ -1118,10 +1163,13 @@ function renderTrial() {{
   if (!t) return;
   state.selectedNote = '';
   state.loupe2x = false;
+  state.loupeUsedThisTrial = false;
   document.querySelectorAll('.note-chip').forEach((b) => b.classList.remove('active'));
 
+  const info = getDisplayInfo();
+  const pt = Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10;
   $('trial-counter').textContent = `Trial ${{state.idx + 1}} of ${{state.trials.length}}`;
-  $('trial-meta').textContent = `${{t.cell.language}} · ${{t.cell.typeface}} · ${{t.cell.ppem}}px · ${{t.cell.theme}}`;
+  $('trial-meta').textContent = `${{t.cell.language}} · ${{t.cell.typeface}} · ${{t.cell.ppem}}px (${{pt}}pt) · ${{t.cell.theme}}`;
   $('progress-fill').style.width = `${{(state.idx / state.trials.length) * 100}}%`;
 
   const themeClass = t.cell.theme === 'dark' ? 'dark' : 'light';
@@ -1137,6 +1185,7 @@ function renderTrial() {{
 function recordPick(side) {{
   const t = state.trials[state.idx];
   if (!t) return;
+  const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
   const elapsed = Math.round(performance.now() - state.trialStartMs);
   state.seenPairKeys.add(t.pkey);
@@ -1148,6 +1197,9 @@ function recordPick(side) {{
     typeface: t.cell.typeface,
     scale: t.cell.scale,
     ppem: t.cell.ppem,
+    logical_px: Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10,
+    inspection_class: classifyTrialInspection(t.cell, info),
+    used_loupe: Boolean(state.loupeUsedThisTrial),
     theme: t.cell.theme,
     pair_type: t.pair_type,
     left_arm: t.left_arm,
@@ -1188,6 +1240,9 @@ function buildSubmissionPayload(completed) {{
       typeface: a.typeface,
       scale: a.scale,
       ppem: a.ppem,
+      logical_px: a.logical_px,
+      inspection_class: a.inspection_class,
+      used_loupe: a.used_loupe,
       theme: a.theme,
       pair_type: a.pair_type,
       left_arm: a.left_arm,
@@ -1428,6 +1483,7 @@ $('btn-restart').addEventListener('click', () => {{
 $('btn-finish-early').addEventListener('click', () => finishSession(false));
 $('btn-zoom-toggle').addEventListener('click', () => {{
   state.loupe2x = !state.loupe2x;
+  if (state.loupe2x) state.loupeUsedThisTrial = true;
   applyCurrentSpecimenSizing();
 }});
 

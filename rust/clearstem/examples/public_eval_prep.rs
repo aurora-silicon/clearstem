@@ -677,6 +677,98 @@ fn generate_public_stimuli(out_dir: &Path, fonts: &HashMap<&str, &FontRef<'_>>) 
                 "古籍校勘字例：鬱響鷹龍鑿灣讀驚警議護讓鑑魔鶴",
             ],
         },
+        // --- DEDICATED NATIVE 3x MOBILE SPECIMENS (36-48 ppem = 12-16 logical px @ 3x DPR) ---
+        // Directly rasterized at native 3x physical pixel resolutions (1020px wide = 340 CSS px @ 3x).
+        CellSpec {
+            id: "mob3x_lat_sans_36_light", label: "Sans UI · 3× Mobile (36px / 12pt) · Light",
+            language: "Latin", typeface: "Sans", font_name: "Inter Regular", scale_bucket: "3x_mobile", ppem: 36.0, theme: "light",
+            font_key: "inter", wght: None, width: 1020,
+            lines: &[
+                "The evening ferry crossed the harbor before dusk.",
+                "Ticket #4829 · Gate B12 · Departing at 18:45 local.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_sans_42_dark", label: "Sans Body · 3× Mobile (42px / 14pt) · Dark",
+            language: "Latin", typeface: "Sans", font_name: "Inter Regular", scale_bucket: "3x_mobile", ppem: 42.0, theme: "dark",
+            font_key: "inter", wght: None, width: 1020,
+            lines: &[
+                "Rain tapped softly against the tall windows.",
+                "Archive 1984–2026 · Volumes 12 & 45 listed.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_thin_45_dark", label: "Sans Thin 200 · 3× Mobile (45px / 15pt) · Dark",
+            language: "Latin", typeface: "Thin", font_name: "Inter Thin 200", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "inter", wght: Some(200.0), width: 1020,
+            lines: &[
+                "Quiet morning light moved across the hall.",
+                "Exhibition opening Friday · Gallery Room 8.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_serif_48_light", label: "Editorial Serif · 3× Mobile (48px / 16pt) · Light",
+            language: "Latin", typeface: "Serif", font_name: "Source Serif 4", scale_bucket: "3x_mobile", ppem: 48.0, theme: "light",
+            font_key: "serif", wght: None, width: 1020,
+            lines: &[
+                "Maps of the coast were engraved in copper.",
+                "Chapter IV — Notes on tides & trade winds.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_serif_45_dark", label: "Editorial Serif · 3× Mobile (45px / 15pt) · Dark",
+            language: "Latin", typeface: "Serif", font_name: "Source Serif 4", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "serif", wght: None, width: 1020,
+            lines: &[
+                "Autumn leaves gathered along the stone wall.",
+                "Botanical Specimens · Plate 19 & Field Index",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_mono_39_dark", label: "Monospace Code · 3× Mobile (39px / 13pt) · Dark",
+            language: "Latin", typeface: "Mono", font_name: "Noto Sans Mono", scale_bucket: "3x_mobile", ppem: 39.0, theme: "dark",
+            font_key: "mono", wght: None, width: 1020,
+            lines: &[
+                "fn parse_port(s: &str) -> Option<u16> {",
+                "  s.trim().parse().ok() // range 1..65535",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_jp_sans_42_light", label: "日本語ゴシック · 3× Mobile (42px / 14pt) · Light",
+            language: "Japanese", typeface: "Sans", font_name: "Noto Sans CJK JP", scale_bucket: "3x_mobile", ppem: 42.0, theme: "light",
+            font_key: "cjk_sans_jp", wght: None, width: 1020,
+            lines: &[
+                "朝の光が静かな図書館の机に差し込んでいます。",
+                "蔵書目録：鬱蒼・響宴・鷹匠・龍脈・鑿岩・鑑定",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_jp_serif_45_dark", label: "日本語明朝体 · 3× Mobile (45px / 15pt) · Dark",
+            language: "Japanese", typeface: "Serif", font_name: "Noto Serif CJK JP", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "cjk_serif_jp", wght: None, width: 1020,
+            lines: &[
+                "古都の石畳に降る雨音が遠くの鐘と重なる。",
+                "古典集成：鬱響鷹龍鑿灣讀驚警議護讓鑑魔鶴",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_zh_serif_sc_45_light", label: "简体宋体 · 3× Mobile (45px / 15pt) · Light",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK SC", scale_bucket: "3x_mobile", ppem: 45.0, theme: "light",
+            font_key: "cjk_serif_sc", wght: None, width: 1020,
+            lines: &[
+                "书架上的旧地图记录着百年前的航线与港湾。",
+                "校勘字例：鬱響鷹龍鑿灣讀驚警議護讓鑑魔鶴",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_zh_serif_tc_45_dark", label: "繁體明體 · 3× Mobile (45px / 15pt) · Dark",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK TC", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "cjk_serif_tc", wght: None, width: 1020,
+            lines: &[
+                "書架上的舊地圖記錄著百年前的航線與港灣。",
+                "校勘字例：鬱響鷹龍鑿灣讀驚警議護讓鑑魔鶴",
+            ],
+        },
     ];
 
     let mut manifest = String::from("[\n");
@@ -684,9 +776,14 @@ fn generate_public_stimuli(out_dir: &Path, fonts: &HashMap<&str, &FontRef<'_>>) 
         let font = fonts[c.font_key];
         let coords = c.wght.map(|w| wght_coords(font, w)).unwrap_or_default();
         let (bg, fg) = if c.theme == "light" { (light_bg, light_fg) } else { (dark_bg, dark_fg) };
-        let pad_x = if c.ppem <= 16.0 { 16 } else { 24 };
-        let pad_y = if c.ppem <= 16.0 { 14 } else { 20 };
-        let line_h = (c.ppem * 1.48).round() as i32;
+        let is_mob3x = c.scale_bucket == "3x_mobile";
+        let pad_x = if is_mob3x { 18 } else if c.ppem <= 16.0 { 16 } else { 24 };
+        let pad_y = if is_mob3x { 18 } else if c.ppem <= 16.0 { 14 } else { 20 };
+        let line_h = if is_mob3x {
+            (c.ppem * 1.38).round() as i32
+        } else {
+            (c.ppem * 1.48).round() as i32
+        };
 
         let (w, h, img_stock) = render_text_canvas(font, c.ppem, &coords, c.lines, PgocMode::Off, bg, fg, c.width, pad_x, pad_y, line_h);
         let (_, _, img_auto) = render_text_canvas(font, c.ppem, &coords, c.lines, PgocMode::Auto, bg, fg, c.width, pad_x, pad_y, line_h);
@@ -707,7 +804,7 @@ fn generate_public_stimuli(out_dir: &Path, fonts: &HashMap<&str, &FontRef<'_>>) 
     }
     manifest.push_str("]\n");
     fs::write(out_dir.join("cells_manifest.json"), manifest).expect("write cells_manifest.json");
-    println!("  Wrote 17 neutral cells (51 PNGs = 51 balanced 3-way Stock/Auto/AutoNeedV2 pairs).");
+    println!("  Wrote {} neutral cells ({} PNGs = {} balanced 3-way Stock/Auto/AutoNeedV2 pairs).", cells.len(), cells.len() * 3, cells.len() * 3);
 }
 
 // ===============================================================================================

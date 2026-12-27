@@ -20,6 +20,15 @@ const ALLOWED_NOTES = new Set([
   'easier_to_read',
   'legibility_diverged',
 ]);
+const ALLOWED_INSPECTION_CLASSES = new Set([
+  'native_3x_mobile',
+  'native_3x_desktop',
+  'native_2x_desktop',
+  'native_1x_desktop',
+  'mobile_lowres_inspection',
+  'cross_scale_inspection',
+  'unspecified',
+]);
 
 function jsonResponse(body, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -82,6 +91,7 @@ function validateAndSanitize(raw) {
     browser_family: browserFamily,
     dpr,
     is_integer_dpr: Math.abs(dpr - Math.round(dpr)) < 0.01,
+    is_mobile_3x: Boolean(clientIn.is_mobile_3x),
     viewport_w: Math.round(clampNum(clientIn.viewport_w, 0, 16384, 0)),
     viewport_h: Math.round(clampNum(clientIn.viewport_h, 0, 16384, 0)),
     screen_w: Math.round(clampNum(clientIn.screen_w, 0, 16384, 0)),
@@ -119,6 +129,9 @@ function validateAndSanitize(raw) {
       return { error: `Invalid arm or pick value at trial ${i}.` };
     }
     const noteTag = ALLOWED_NOTES.has(t.note_tag || '') ? (t.note_tag || '') : '';
+    const inspectionClass = ALLOWED_INSPECTION_CLASSES.has(t.inspection_class || '')
+      ? t.inspection_class
+      : 'unspecified';
     trials.push({
       trial_idx: Math.round(clampNum(t.trial_idx, 0, 1000, i)),
       cell_id: sanitizeString(t.cell_id, 48),
@@ -126,6 +139,9 @@ function validateAndSanitize(raw) {
       typeface: sanitizeString(t.typeface, 24),
       scale: sanitizeString(t.scale, 16),
       ppem: Math.round(clampNum(t.ppem, 6, 144, 14)),
+      logical_px: Math.round(clampNum(t.logical_px, 4, 144, 14) * 10) / 10,
+      inspection_class: inspectionClass,
+      used_loupe: Boolean(t.used_loupe),
       theme: t.theme === 'dark' ? 'dark' : 'light',
       pair_type: sanitizeString(t.pair_type, 32),
       left_arm: leftArm,

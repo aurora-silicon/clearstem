@@ -17,14 +17,15 @@
 
 ---
 
-## 2. Stratified Stimulus Coverage (17 Cells = 51 Balanced 3-Way Pairs)
+## 2. Stratified Stimulus Coverage (27 Cells = 81 Balanced 3-Way Pairs)
 
 | Dimension | Coverage |
 |---|---|
-| **Languages / Scripts** | Latin / English (10 cells), Japanese (4 cells: Noto Sans CJK JP 1x L/D, Noto Serif CJK JP 2x L/D), Chinese (3 cells: Noto Sans CJK SC 1x L, Noto Serif CJK SC 2x L, Noto Serif CJK TC 2x D) |
-| **Sizes / Scales** | 1x Standard (`14 ppem`, 6 cells), 2x Native Retina (`24 ppem`, 10 cells), 3x Native HiDPI (`36 ppem`, 1 cell) |
+| **Languages / Scripts** | Latin / English (16 cells), Japanese (6 cells: Noto Sans/Serif CJK JP across 1x, 2x, and 3x Mobile), Chinese (5 cells: Noto Sans/Serif CJK SC & TC across 1x, 2x, and 3x Mobile) |
+| **Sizes / Scales** | 1x Standard (`14 ppem`, 6 cells), 2x Native Retina (`24 ppem`, 10 cells), 3x HiDPI Desktop (`36 ppem`, 1 cell), **3x Native Mobile (`36–48 ppem` = `12–16 logical px @ 3x`, 10 dedicated cells directly rasterized at `1020 px` width)** |
 | **Typefaces** | Sans Regular (`Inter`), Thin 200 (`Inter wght=200`), High-Contrast Editorial Serif (`Source Serif 4`), Monospace Code (`Noto Sans Mono`), CJK Gothic/Hei (`Noto Sans CJK`), CJK Mincho/Song (`Noto Serif CJK`) |
-| **Polarity** | Light (`#111111` on `#ffffff`, 9 cells) and Dark (`#ededed` on `#0a0a0a`, 8 cells) |
+| **Polarity** | Light (`#111111` on `#ffffff`, 14 cells) and Dark (`#ededed` on `#0a0a0a`, 13 cells) |
+| **Inspection Classification** | 3x mobile participants default to `native_3x_mobile` (`36–48 ppem`); explicit inspection of 1x/2x desktop specimens on a 3x mobile phone is allowed but tagged `mobile_lowres_inspection` and analyzed separately from primary native-reading-size cohorts |
 
 ---
 

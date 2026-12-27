@@ -76,6 +76,7 @@ def filter_sessions(
     *,
     completed_only: bool = True,
     integer_dpr_only: bool = False,
+    exclude_lowres_mobile_inspection: bool = False,
     min_response_ms: int = 0,
     min_trials: int = 1,
 ) -> list[dict[str, Any]]:
@@ -90,6 +91,7 @@ def filter_sessions(
             t
             for t in s.get("trials", [])
             if int(t.get("response_ms", 1000)) >= min_response_ms
+            and not (exclude_lowres_mobile_inspection and t.get("inspection_class") == "mobile_lowres_inspection")
         ]
         if len(trials) < min_trials:
             continue
@@ -328,12 +330,18 @@ def print_report(sessions: list[dict[str, Any]], *, n_boot: int = 10000, label: 
     print(f"- **Total trials across loaded sessions:** {n_trials_raw}")
     print()
 
-    primary = filter_sessions(sessions, completed_only=True, integer_dpr_only=True, min_trials=3)
+    primary = filter_sessions(
+        sessions,
+        completed_only=True,
+        integer_dpr_only=True,
+        exclude_lowres_mobile_inspection=True,
+        min_trials=3,
+    )
     if not primary:
         primary = filter_sessions(sessions, completed_only=False, integer_dpr_only=False, min_trials=1)
         cohort_name = "All Available Sessions (Fallback)"
     else:
-        cohort_name = "Primary Cohort (Completed · Integer DPR · Ties Split 0.5)"
+        cohort_name = "Primary Cohort (Completed · Integer DPR · Native Reading Sizes · Ties Split 0.5)"
 
     print(f"## 1. Headline Pairwise Aesthetic Preference — {cohort_name}")
     print(f"*(Whole-participant cluster bootstrap, {n_boot:,} resamples, 95% CI)*")
@@ -361,8 +369,14 @@ def print_report(sessions: list[dict[str, Any]], *, n_boot: int = 10000, label: 
     print()
 
     print("## 3. Stratified Breakdowns (AutoNeedV2 vs Unified Auto & vs Stock)")
+    all_completed_int = filter_sessions(sessions, completed_only=True, integer_dpr_only=True, min_trials=1)
     strata_defs = [
-        ("Scale", ["1x", "2x", "3x"], lambda v: (lambda s, t, v=v: t.get("scale") == v)),
+        ("Scale", ["1x", "2x", "3x", "3x_mobile"], lambda v: (lambda s, t, v=v: t.get("scale") == v)),
+        (
+            "Inspection Class",
+            ["native_3x_mobile", "native_2x_desktop", "native_1x_desktop", "mobile_lowres_inspection", "cross_scale_inspection"],
+            lambda v: (lambda s, t, v=v: t.get("inspection_class") == v),
+        ),
         ("Language", ["Latin", "Japanese", "Chinese"], lambda v: (lambda s, t, v=v: t.get("language") == v)),
         ("Typeface", ["Sans", "Serif", "Thin", "Mono"], lambda v: (lambda s, t, v=v: t.get("typeface") == v)),
         ("Polarity", ["light", "dark"], lambda v: (lambda s, t, v=v: t.get("theme") == v)),
@@ -381,11 +395,12 @@ def print_report(sessions: list[dict[str, Any]], *, n_boot: int = 10000, label: 
     print("| Stratum | Group | Auto vs Stock (95% CI) | V2 vs Stock (95% CI) | V2 vs Auto (95% CI) | N_part |")
     print("|---|---|---|---|---|---:|")
     for s_name, vals, make_pred in strata_defs:
+        cohort = all_completed_int if s_name == "Inspection Class" else primary
         for v in vals:
             pred = make_pred(v)
-            r_as = cluster_bootstrap_pair(primary, "stock_vs_auto", "auto", "stock", predicate=pred, n_boot=min(n_boot, 3000))
-            r_vs = cluster_bootstrap_pair(primary, "stock_vs_v2", "v2", "stock", predicate=pred, n_boot=min(n_boot, 3000))
-            r_va = cluster_bootstrap_pair(primary, "auto_vs_v2", "v2", "auto", predicate=pred, n_boot=min(n_boot, 3000))
+            r_as = cluster_bootstrap_pair(cohort, "stock_vs_auto", "auto", "stock", predicate=pred, n_boot=min(n_boot, 3000))
+            r_vs = cluster_bootstrap_pair(cohort, "stock_vs_v2", "v2", "stock", predicate=pred, n_boot=min(n_boot, 3000))
+            r_va = cluster_bootstrap_pair(cohort, "auto_vs_v2", "v2", "auto", predicate=pred, n_boot=min(n_boot, 3000))
             np_max = max(r_as["n_participants"], r_vs["n_participants"], r_va["n_participants"])
             if np_max == 0:
                 continue
@@ -402,11 +417,12 @@ def print_report(sessions: list[dict[str, Any]], *, n_boot: int = 10000, label: 
     print("| Specification | Participants | Trials | V2 vs Auto Rate (95% CI) |")
     print("|---|---:|---:|---:|")
     sens_specs = [
-        ("Primary (Completed, Int DPR, Ties=0.5)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True), "split"),
-        ("Decided Only (Exclude Ties)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True), "exclude"),
-        ("Include Partial Sessions (>=6 trials)", filter_sessions(sessions, completed_only=False, integer_dpr_only=True, min_trials=6), "split"),
-        ("Include Fractional DPR Displays", filter_sessions(sessions, completed_only=True, integer_dpr_only=False), "split"),
-        ("Exclude Fast Clicks (<800 ms)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True, min_response_ms=800), "split"),
+        ("Primary (Completed, Int DPR, Native Sizes, Ties=0.5)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True, exclude_lowres_mobile_inspection=True), "split"),
+        ("Include Mobile Low-Res Inspection Trials", filter_sessions(sessions, completed_only=True, integer_dpr_only=True, exclude_lowres_mobile_inspection=False), "split"),
+        ("Decided Only (Exclude Ties)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True, exclude_lowres_mobile_inspection=True), "exclude"),
+        ("Include Partial Sessions (>=6 trials)", filter_sessions(sessions, completed_only=False, integer_dpr_only=True, exclude_lowres_mobile_inspection=True, min_trials=6), "split"),
+        ("Include Fractional DPR Displays", filter_sessions(sessions, completed_only=True, integer_dpr_only=False, exclude_lowres_mobile_inspection=True), "split"),
+        ("Exclude Fast Clicks (<800 ms)", filter_sessions(sessions, completed_only=True, integer_dpr_only=True, exclude_lowres_mobile_inspection=True, min_response_ms=800), "split"),
     ]
     for title, sub, tmode in sens_specs:
         r = cluster_bootstrap_pair(sub, "auto_vs_v2", "v2", "auto", tie_mode=tmode, n_boot=min(n_boot, 4000))
@@ -476,6 +492,9 @@ def run_self_test() -> None:
                         "typeface": tf,
                         "scale": sc,
                         "ppem": ppem,
+                        "logical_px": round(ppem / max(1.0, dpr), 1),
+                        "inspection_class": "native_3x_mobile" if sc == "3x_mobile" else ("native_2x_desktop" if sc == "2x" else "native_1x_desktop"),
+                        "used_loupe": False,
                         "theme": theme,
                         "pair_type": ptype,
                         "left_arm": a1,
