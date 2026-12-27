@@ -209,7 +209,7 @@ configure_gnome() {
 # weight=400 to weight=900 / Black).
 #
 # Args: <qt_major: 6|5> <group|key|family|pt>...
-# Stdout lines: <group>|<key>|<serialized>|<resolved_desc>
+# Stdout lines: <group>|<key>|<serialized>|<resolved_desc>|<resolved_weight>
 serialize_kde_fonts() {
   local qt_major="$1"
   shift
@@ -262,7 +262,8 @@ int main(int argc, char **argv) {
                   << serialized.toStdString() << "|"
                   << fi.family().toStdString() << " "
                   << fi.styleName().toStdString()
-                  << " (weight=" << fi.weight() << ", Qt " << qVersion() << ")\n";
+                  << " (weight=" << fi.weight() << ", Qt " << qVersion() << ")|"
+                  << fi.weight() << "\n";
     }
     return 0;
 }
@@ -317,7 +318,8 @@ for spec in specs:
     if not rt.fromString(ser) or rt.weight() != normal:
         sys.exit(3)
     fi = QtGui.QFontInfo(rt)
-    print(f"{group}|{key}|{ser}|{fi.family()} {fi.styleName()} (weight={fi.weight()}, PyQt/PySide)")
+    rw = int(fi.weight())
+    print(f"{group}|{key}|{ser}|{fi.family()} {fi.styleName()} (weight={rw}, PyQt/PySide)|{rw}")
 PY
     )" && [[ -n "$out" ]]; then
       rm -rf "$tmpdir"
@@ -361,7 +363,7 @@ for line in raw.splitlines():
     m = re.search(r"CLEARSTEM_QFONT\|([^|]+)\|([^|]+)\|QFont\((.+)\)$", line.strip())
     if m:
         group, key, ser = m.group(1), m.group(2), m.group(3)
-        out.append(f"{group}|{key}|{ser}|QFont::toString() via QML (Normal)")
+        out.append(f"{group}|{key}|{ser}|QFont::toString() via QML (Normal)|")
 if len(out) == expected:
     print("\n".join(out))
 PY
@@ -382,7 +384,7 @@ PY
   local spec group key fam pt
   for spec in "${specs[@]}"; do
     IFS='|' read -r group key fam pt <<<"$spec"
-    printf '%s|%s|%s,%s,-1,5,50,0,0,0,0,0|fallback 10-field Regular (unverified)\n' \
+    printf '%s|%s|%s,%s,-1,5,50,0,0,0,0,0|fallback 10-field Regular (unverified)|\n' \
       "$group" "$key" "$fam" "$pt"
   done
 }
@@ -409,12 +411,17 @@ configure_kde() {
         "General|smallestReadableFont|Inter|8"
         "WM|activeFont|Inter|10"
       )
-      local group key ser resolved
-      while IFS='|' read -r group key ser resolved; do
+      local expected_weight="400"
+      [[ "$qt_major" == "5" ]] && expected_weight="50"
+      local group key ser resolved resolved_weight
+      while IFS='|' read -r group key ser resolved resolved_weight; do
         [[ -n "$key" && -n "$ser" ]] || continue
         "$kwrite" --file kdeglobals --group "$group" --key "$key" "$ser" || true
         if [[ "$key" == "font" || "$key" == "fixed" ]]; then
           echo "    kdeglobals [$group] $key -> $resolved"
+        fi
+        if [[ -n "$resolved_weight" && "$resolved_weight" != "$expected_weight" ]]; then
+          echo "    WARNING: kdeglobals [$group] $key resolved to weight=${resolved_weight} instead of Regular (${expected_weight}): ${resolved}" >&2
         fi
       done < <(serialize_kde_fonts "$qt_major" "${font_specs[@]}")
     elif [[ -f "$HOME/.config/kdeglobals" ]] && grep -qE ',-1,5,400,0,0,0,0,0,0,0,0,0$' "$HOME/.config/kdeglobals"; then
