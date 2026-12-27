@@ -1,0 +1,1017 @@
+import {
+  ClearstemEngine,
+  hexToSrgb,
+  srgbToLinear3,
+  srgbFromLinear1,
+} from './webgpu_engine.js';
+
+const BUNDLED_FONTS = [
+  { slot: 0, name: 'Inter Variable — Sans (VF 100–900)', url: './fonts/InterVariable.ttf' },
+  { slot: 1, name: 'Source Serif 4 — Editorial CFF', url: './fonts/SourceSerif4-Regular.otf' },
+  { slot: 2, name: 'Noto Sans Mono — Code TTF', url: './fonts/NotoSansMono-Regular.ttf' },
+  { slot: 3, name: 'Noto Sans Arabic — RTL GSUB/GPOS', url: './fonts/NotoSansArabic-Regular.ttf' },
+];
+
+const SCENARIO_PRESETS = {
+  ui_light: {
+    slot: 0, size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#111111', bg: '#ffffff', rtl: 0,
+    text: 'Clearstem optical compensation preserves counter geometry, fine hairlines, and crisp vertical stem weight across every glyph.\n\nThe quick brown fox jumps over 0123456789 lazy dogs. Hamburgefonstiv — Aa Bb Cc Ee Gg Mm Rr Ww. Designed for effortless long-form reading on desktop displays without sacrificing open apertures in e, a, s, g, and 8.\n\nStatus: 200 OK · Latency: 1.42 ms · 99.98% uptime · Drag the divider left and right to compare unmodified outlines against Unified Auto.',
+  },
+  ui_dark: {
+    slot: 0, size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#ededed', bg: '#0a0a0a', rtl: 0,
+    text: 'Dark-mode interface typography stays crisp without white-on-dark halo bloom or plugged 1-px counters.\n\nFile  Edit  Selection  View  Go  Run  Terminal  Help · 14 px Inter Regular · Unified Auto sRGB.\n\nCompare vertical stems, diagonal strokes (v, w, x, z), and tight interior counters (e, a, s, 8) across the vertical split curtain.',
+  },
+  serif: {
+    slot: 1, size: 18, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#1c1917', bg: '#f8f6f1', rtl: 0,
+    text: 'Typography exists to honor content. Notice how thin serifs and fine crossbars keep their delicate modulation while main vertical stems gain balanced visual authority.\n\n“Good design is as little design as possible.” — Dieter Rams',
+  },
+  code: {
+    slot: 2, size: 13, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#e4e4e7', bg: '#0a0a0a', rtl: 0,
+    text: 'fn clearstem_polish_auto_srgb_u8(c: u32, l: u32, r: u32, t: u32, b: u32, eff: u32) -> u32 {\n    let m4 = max(max(l, r), max(t, b));\n    if (m4 <= 140) { return c; } // hairline & dot guard\n    let conc = (c * (255 - c) + 127) / 255;\n    return min(c + ((eff * conc) >> 16), 255);\n}',
+  },
+  thin: {
+    slot: 0, size: 16, wght: 200, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#ededed', bg: '#0a0a0a', rtl: 0,
+    text: 'Ultra-light variable weight (wght = 200) tests Clearstem’s proportional thin-stem ramp and core-support ridge guard.\n\nSubpixel hairlines avoid bloated fringes while strokes remain legible and even.',
+  },
+  arabic: {
+    slot: 3, size: 22, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#111111', bg: '#ffffff', rtl: 1,
+    text: 'الطباعة الرقمية الحديثة تجمع بين جمال الخط العربي ودقة العرض الهندسي على الشاشات.\nكليرستيم يحافظ على النقاط والتشكيل والوصلات الدقيقة دون طمس.',
+  },
+  diacritics: {
+    slot: 0, size: 15, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#111111', bg: '#ffffff', rtl: 0,
+    text: 'Detached dots & diacritics: ï î í ì ë ê é è ö ô ó ò ü û ú ù ñ ç å ø æ ß ł ż ź ć ń ś.\n\nVietnamese & Czech stress test: Tiếng Việt có nhiều dấu thanh điệu — Příliš žluťoučký kůň úpěl ďábelské ódy.',
+  },
+  linear_hdr: {
+    slot: 0, size: 15, wght: 400, dpr: 1, mode: 4, strength: 1.0,
+    fg: '#111111', bg: '#ffffff', rtl: 0,
+    text: 'Linear HDR Unified mode composites in true physical linear light (rgba16float -> IEC sRGB).\n\nDrag the split curtain to compare unmodified linear-light text (left, washed-out dark ink) against Clearstem Linear HDR (right, foreground-luminance-conditioned).',
+  },
+  bypass58: {
+    slot: 0, size: 58, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fg: '#111111', bg: '#ffffff', rtl: 0,
+    text: '58 px Display Bypass\nExact 0 px diff',
+  },
+};
+
+const REF_GALLERY = {
+  ui_light: {
+    src: './refs/sheet_ui_light.png',
+    caption: 'UI Sans on Light Surface (13–18 px): Captured macOS CoreText reference alongside Linux FreeType Stock and Clearstem Unified Auto.',
+  },
+  ui_dark: {
+    src: './refs/sheet_ui_dark.png',
+    caption: 'UI Sans on Dark Surface (13–18 px): Dark-mode comparison showing Clearstem Unified Auto avoiding white-on-dark bloom while keeping stroke contrast crisp.',
+  },
+  serif_light: {
+    src: './refs/sheet_serif_light.png',
+    caption: 'Editorial Serif on Light Surface: High-contrast serif strokes where PGOC v2 anisotropic analysis protects thin crossbars and serifs.',
+  },
+  thin_dark: {
+    src: './refs/sheet_thin_dark.png',
+    caption: 'Thin Weight on Dark Surface: Demonstrates thin-stem proportional cap (rho_thin) and core-support ridge guard on subpixel strokes.',
+  },
+  japanese_dark: {
+    src: './refs/sheet_japanese_dark.png',
+    caption: 'Dense Japanese CJK on Dark Surface: High-contour-density kanji and kana where PGOC v2 clearance caps prevent interior strokes from fusing.',
+  },
+  grid_light: {
+    src: './refs/sheet_grid_light.png',
+    caption: 'Pixel-Grid Strike Protection: Automatic strike-level grid alignment detector (mean f_grid >= 0.85) cleanly bypasses pixel-snapped fonts.',
+  },
+};
+
+const MODE_LABELS = {
+  0: { short: 'OFF (STOCK)', tag: 'Stock Unmodified' },
+  1: { short: 'CLEARSTEM AUTO', tag: 'Unified Auto sRGB' },
+  2: { short: 'PGOC CUSTOM', tag: 'PGOC Geometry-Only' },
+  3: { short: 'HYDRAULIC', tag: 'Hydraulic 2|A|/P' },
+  4: { short: 'LINEAR HDR', tag: 'Linear HDR Unified' },
+};
+
+const BLIND_TRIALS_SPEC = [
+  { id: 'ui_light_14', label: 'UI Sans · Light · 14 px', slot: 0, size: 14, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'The quick brown fox jumps over 1234567890 lazy dogs.\nInterface readability across body copy and dense tables.' },
+  { id: 'ui_dark_14', label: 'UI Sans · Dark · 14 px', slot: 0, size: 14, wght: 400, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Dark-mode interface copy with crisp edges and open counters.\nFile  Edit  View  Selection  Terminal  Window  Help' },
+  { id: 'serif_17', label: 'Editorial Serif · Paper · 17 px', slot: 1, size: 17, wght: 400, mode: 1, fg: '#1c1917', bg: '#f8f6f1', rtl: 0, text: 'Typography exists to honor content. Good proportions keep long-form reading effortless and serene.' },
+  { id: 'code_13', label: 'Code Mono · Dark · 13 px', slot: 2, size: 13, wght: 400, mode: 1, fg: '#e4e4e7', bg: '#0a0a0a', rtl: 0, text: 'let boost = (eff_q8 * ((gv * gc) >> 8) * conc) >> 16;\nassert_eq!(cpu_mask[i], gpu_mask[i]);' },
+  { id: 'thin_16', label: 'Thin 200 · Dark · 16 px', slot: 0, size: 16, wght: 200, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Delicate thin weight strokes remain crisp and balanced across lowercase curves and diagonals.' },
+  { id: 'micro_11', label: 'Small UI · Light · 11 px', slot: 0, size: 11, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'Small 11 px caption text, timestamps 14:28:09, badges, and compact status indicators.' },
+  { id: 'linear_15', label: 'Linear-Light Blend · Light · 15 px', slot: 0, size: 15, wght: 400, mode: 4, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'True linear-light compositing: compare unmodified linear alpha against Clearstem Linear HDR.' },
+  { id: 'arabic_21', label: 'Arabic RTL · Light · 21 px', slot: 3, size: 21, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 1, text: 'الطباعة الرقمية الحديثة تجمع بين جمال الخط العربي ودقة العرض الهندسي.' },
+];
+
+const state = {
+  engine: null,
+  fontMetas: new Map(),
+  nextCustomSlot: 4,
+  slot: 0,
+  size: 14,
+  wght: 400,
+  dpr: 1,
+  mode: 1,
+  strength: 1.0,
+  fg: '#111111',
+  bg: '#ffffff',
+  rtl: 0,
+  text: SCENARIO_PRESETS.ui_light.text,
+  viewMode: 0,
+  splitRatio: 0.5,
+  selectedDiag: 0,
+  inspZoom: 10,
+  rendering: false,
+  pendingRender: false,
+  shellTheme: 'light',
+  blindEngineA: null,
+  blindEngineB: null,
+  blindTrials: [],
+  blindIdx: 0,
+  blindAnswers: [],
+  blindReady: false,
+};
+
+const $ = (id) => document.getElementById(id);
+
+function normalizeHex(raw) {
+  if (!raw) return null;
+  let s = raw.trim().toLowerCase();
+  if (!s.startsWith('#')) s = '#' + s;
+  if (/^#[0-9a-f]{3}$/.test(s)) {
+    return '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+  }
+  return /^#[0-9a-f]{6}$/.test(s) ? s : null;
+}
+
+function setShellTheme(theme) {
+  state.shellTheme = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', state.shellTheme);
+  try {
+    localStorage.setItem('clearstem_shell_theme', state.shellTheme);
+  } catch (_) {}
+}
+
+function initShellTheme() {
+  let saved = null;
+  try { saved = localStorage.getItem('clearstem_shell_theme'); } catch (_) {}
+  if (saved === 'dark' || saved === 'light') {
+    setShellTheme(saved);
+  } else {
+    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    setShellTheme(prefersDark ? 'dark' : 'light');
+  }
+}
+
+function syncColorInputs() {
+  $('input-fg').value = state.fg;
+  $('input-bg').value = state.bg;
+  $('input-fg-hex').value = state.fg;
+  $('input-bg-hex').value = state.bg;
+  $('canvas-dropzone').style.background = state.bg;
+  document.querySelectorAll('#theme-chips .swatch-btn').forEach((c) =>
+    c.classList.toggle('active', c.dataset.fg.toLowerCase() === state.fg.toLowerCase() && c.dataset.bg.toLowerCase() === state.bg.toLowerCase())
+  );
+}
+
+function setBackendBadge(engine) {
+  const pill = $('backend-badge');
+  const label = $('backend-label');
+  if (engine.backend === 'webgpu') {
+    const ts = engine.hasTimestampQuery ? ' · Timers' : '';
+    label.textContent = `WebGPU${ts}`;
+    pill.className = 'status-pill is-ok';
+    pill.title = engine.adapterInfo ? `WebGPU Adapter: ${engine.adapterInfo}` : 'WebGPU Active';
+  } else {
+    label.textContent = 'WASM Canvas2D';
+    pill.className = 'status-pill is-warn';
+    pill.title = engine.adapterInfo || 'WebGPU unavailable; running exact WASM fallback';
+  }
+}
+
+function updateSizeRegimeBadge() {
+  const effPpem = state.size * state.dpr;
+  const el = $('size-regime-badge');
+  $('val-size').textContent = String(state.size);
+  $('val-dpr-ppem').textContent = `${effPpem.toFixed(1)} ppem`;
+  if (state.mode === 0) {
+    el.textContent = 'Off';
+    el.className = 'regime-tag bypass';
+  } else if (effPpem >= 56) {
+    el.textContent = 'Bypass';
+    el.className = 'regime-tag bypass';
+  } else if (effPpem > 32) {
+    el.textContent = 'Taper';
+    el.className = 'regime-tag taper';
+  } else {
+    el.textContent = 'Active';
+    el.className = 'regime-tag';
+  }
+}
+
+function updateFontControls() {
+  const meta = state.fontMetas.get(state.slot);
+  const wghtGroup = $('wght-group');
+  const wghtSlider = $('slider-wght');
+  if (!meta) return;
+  const fmt = meta.isCff ? 'CFF OTF' : 'TrueType';
+  const vfStr = meta.hasWght ? `VF wght ${meta.wghtMin}–${meta.wghtMax}` : 'Static';
+  $('font-meta-line').textContent = `${fmt} · ${meta.numGlyphs.toLocaleString()} glyphs · ${meta.unitsPerEm} UPEM · ${vfStr}`;
+  if (meta.hasWght) {
+    wghtGroup.classList.remove('disabled');
+    wghtSlider.disabled = false;
+    wghtSlider.min = String(meta.wghtMin);
+    wghtSlider.max = String(meta.wghtMax);
+    state.wght = Math.max(meta.wghtMin, Math.min(meta.wghtMax, state.wght));
+    wghtSlider.value = String(state.wght);
+    $('val-wght').textContent = String(Math.round(state.wght));
+  } else {
+    wghtGroup.classList.add('disabled');
+    wghtSlider.disabled = true;
+    $('val-wght').textContent = 'Static';
+  }
+}
+
+function updateWipeUI() {
+  const overlay = $('wipe-overlay');
+  const frame = $('canvas-dropzone');
+  const handle = $('wipe-handle');
+  if (state.viewMode === 0) {
+    overlay.classList.remove('hidden');
+    frame.classList.remove('no-split');
+    handle.style.left = `${(state.splitRatio * 100).toFixed(2)}%`;
+    $('wipe-left-label').textContent = state.mode === 4 ? 'UNMODIFIED LINEAR' : 'STOCK';
+    $('wipe-right-label').textContent = MODE_LABELS[state.mode]?.short || 'CLEARSTEM';
+  } else {
+    overlay.classList.add('hidden');
+    frame.classList.add('no-split');
+  }
+}
+
+function syncCanvasResolution() {
+  const canvas = $('gpu-canvas');
+  const cssW = Math.max(320, Math.round(canvas.clientWidth || 960));
+  const cssH = 430;
+  const backingW = Math.round(cssW * state.dpr);
+  const backingH = Math.round(cssH * state.dpr);
+  if (canvas.width !== backingW || canvas.height !== backingH) {
+    canvas.width = backingW;
+    canvas.height = backingH;
+  }
+  return { backingW, backingH };
+}
+
+async function renderMain() {
+  if (!state.engine) return;
+  if (state.rendering) {
+    state.pendingRender = true;
+    return;
+  }
+  state.rendering = true;
+  try {
+    const { backingW } = syncCanvasResolution();
+    updateSizeRegimeBadge();
+    updateWipeUI();
+    syncColorInputs();
+
+    const tel = await state.engine.layoutAndRender({
+      slot: state.slot,
+      text: state.text,
+      ppemCss: state.size,
+      dprScale: state.dpr,
+      wght: state.wght,
+      mode: state.mode,
+      strength: state.strength,
+      fgHex: state.fg,
+      bgHex: state.bg,
+      viewMode: state.viewMode,
+      splitRatio: state.splitRatio,
+      maxWidthPx: backingW,
+      rtlHint: state.rtl,
+      scrollY: 0,
+      selectedDiag: state.selectedDiag,
+    });
+
+    $('m-wasm').textContent = `${tel.wasmMs.toFixed(2)} ms`;
+    $('m-raster').textContent = tel.gpuRasterMs != null ? `${tel.gpuRasterMs.toFixed(3)} ms` : '—';
+    $('m-polish').textContent = tel.gpuPolishMs != null ? `${tel.gpuPolishMs.toFixed(3)} ms` : '—';
+    $('m-frame').textContent = `${tel.gpuSubmitMs.toFixed(2)} ms`;
+    $('m-glyphs').textContent = `${tel.quadCount} / ${tel.diagCount}`;
+    const kb = (tel.atlasBytes / 1024).toFixed(0);
+    const gridTag = tel.pixelGridStrike ? 'GRID' : tel.meanFGrid.toFixed(2);
+    $('m-atlas').textContent = `${kb} KB · f=${gridTag}`;
+
+    if (state.engine.lastDiags.length > 0) {
+      if (state.selectedDiag < 0 || state.selectedDiag >= state.engine.lastDiags.length) {
+        const preferred = state.engine.lastDiags.findIndex((d) =>
+          ['e', 'a', 'g', 's', 'o', 'H', 'م', 'ع'].includes(String.fromCodePoint(d.codepoint || 32))
+        );
+        state.selectedDiag = preferred >= 0 ? preferred : 0;
+      }
+      populateInspectorList();
+      await refreshSelectedGlyphInspector();
+    }
+  } finally {
+    state.rendering = false;
+    if (state.pendingRender) {
+      state.pendingRender = false;
+      renderMain();
+    }
+  }
+}
+
+function drawLoupeCanvas(canvas, w, h, dataU8, mode, zoom, fgHex, bgHex, isLinearHdr) {
+  const ctx = canvas.getContext('2d');
+  const cw = Math.max(1, w * zoom);
+  const ch = Math.max(1, h * zoom);
+  if (canvas.width !== cw || canvas.height !== ch) {
+    canvas.width = cw;
+    canvas.height = ch;
+  }
+
+  const fgSrgb = hexToSrgb(fgHex);
+  const bgSrgb = hexToSrgb(bgHex);
+  const fgC = isLinearHdr ? srgbToLinear3(fgSrgb) : fgSrgb;
+  const bgC = isLinearHdr ? srgbToLinear3(bgSrgb) : bgSrgb;
+
+  ctx.clearRect(0, 0, cw, ch);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let r, g, b;
+      if (mode === 'diff') {
+        const d = dataU8[y * w + x];
+        const mag = Math.min(1, (Math.abs(d) / 255) * 4.0);
+        if (d > 0) {
+          r = 16 + (0 - 16) * mag;
+          g = 16 + (168 - 16) * mag;
+          b = 18 + (232 - 18) * mag;
+        } else if (d < 0) {
+          r = 16 + (239 - 16) * mag;
+          g = 16 + (68 - 16) * mag;
+          b = 18 + (68 - 18) * mag;
+        } else {
+          r = 14; g = 14; b = 16;
+        }
+      } else {
+        const a = dataU8[y * w + x] / 255;
+        let cr = bgC[0] * (1 - a) + fgC[0] * a;
+        let cg = bgC[1] * (1 - a) + fgC[1] * a;
+        let cb = bgC[2] * (1 - a) + fgC[2] * a;
+        if (isLinearHdr) {
+          cr = srgbFromLinear1(cr);
+          cg = srgbFromLinear1(cg);
+          cb = srgbFromLinear1(cb);
+        }
+        r = Math.round(cr * 255);
+        g = Math.round(cg * 255);
+        b = Math.round(cb * 255);
+      }
+      ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+      ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+    }
+  }
+
+  if (zoom >= 6) {
+    ctx.strokeStyle = mode === 'diff' ? 'rgba(255,255,255,0.08)' : 'rgba(128,128,128,0.20)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x++) {
+      ctx.moveTo(x * zoom + 0.5, 0);
+      ctx.lineTo(x * zoom + 0.5, ch);
+    }
+    for (let y = 0; y <= h; y++) {
+      ctx.moveTo(0, y * zoom + 0.5);
+      ctx.lineTo(cw, y * zoom + 0.5);
+    }
+    ctx.stroke();
+  }
+}
+
+function populateInspectorList() {
+  const diags = state.engine.lastDiags;
+  $('insp-count').textContent = `${diags.length} tiles`;
+  const list = $('insp-glyph-list');
+  list.innerHTML = '';
+  for (const d of diags) {
+    const btn = document.createElement('button');
+    btn.className = 'g-btn' + (d.idx === state.selectedDiag ? ' active' : '');
+    const ch = d.codepoint >= 32 ? String.fromCodePoint(d.codepoint) : '□';
+    btn.innerHTML = `<span class="gc">${escapeHtml(ch)}</span><span class="gid">#${d.glyphId}</span>`;
+    btn.addEventListener('click', async () => {
+      state.selectedDiag = d.idx;
+      list.querySelectorAll('.g-btn').forEach((b, i) => b.classList.toggle('active', i === d.idx));
+      await refreshSelectedGlyphInspector();
+    });
+    list.appendChild(btn);
+  }
+}
+
+async function refreshSelectedGlyphInspector() {
+  if (!state.engine || state.engine.lastDiags.length === 0) return;
+  const px = await state.engine.readGlyphPixels(state.selectedDiag);
+  if (!px) return;
+
+  const { diag, w, h, stockU8, csU8 } = px;
+  const diffArr = new Int16Array(w * h);
+  for (let i = 0; i < w * h; i++) diffArr[i] = csU8[i] - stockU8[i];
+
+  const isLin = state.mode === 4;
+  const ch = diag.codepoint >= 32 ? String.fromCodePoint(diag.codepoint) : `gid:${diag.glyphId}`;
+  const cpHex = diag.codepoint ? `U+${diag.codepoint.toString(16).toUpperCase().padStart(4, '0')}` : '';
+
+  const miniZoom = Math.max(2, Math.min(8, Math.floor(96 / Math.max(w, h, 1))));
+  $('mini-glyph-char').textContent = `${ch} ${w}×${h}`;
+  drawLoupeCanvas($('mini-stock'), w, h, stockU8, 'cov', miniZoom, state.fg, state.bg, isLin);
+  drawLoupeCanvas($('mini-cs'), w, h, csU8, 'cov', miniZoom, state.fg, state.bg, isLin);
+  drawLoupeCanvas($('mini-diff'), w, h, diffArr, 'diff', miniZoom, state.fg, state.bg, isLin);
+  $('mini-stats').textContent =
+    `dx=${diag.dxPx.toFixed(3)} dy=${diag.dyPx.toFixed(3)} · auth=${diag.coverageAuth}/255\n` +
+    `w_x=${diag.wX.toFixed(2)} w_y=${diag.wY.toFixed(2)} c_eff=${diag.cEff.toFixed(2)} · Δ=${px.coverageDeltaPct >= 0 ? '+' : ''}${px.coverageDeltaPct.toFixed(1)}%`;
+
+  $('insp-title').textContent = `“${ch}” ${cpHex} (gid ${diag.glyphId}) · ${w}×${h} px`;
+  drawLoupeCanvas($('insp-canvas-stock'), w, h, stockU8, 'cov', state.inspZoom, state.fg, state.bg, isLin);
+  drawLoupeCanvas($('insp-canvas-cs'), w, h, csU8, 'cov', state.inspZoom, state.fg, state.bg, isLin);
+  drawLoupeCanvas($('insp-canvas-diff'), w, h, diffArr, 'diff', state.inspZoom, state.fg, state.bg, isLin);
+
+  const badge = $('insp-status-badge');
+  if (diag.bypassed) {
+    badge.textContent = diag.pixelGridStrike ? 'Bypassed (Pixel-Grid)' : 'Bypassed';
+  } else if (state.mode === 0) {
+    badge.textContent = 'Off (Stock)';
+  } else {
+    badge.textContent = diag.fallbackHydraulic ? 'Hydraulic Fallback' : 'PGOC v2 Active';
+  }
+
+  const cells = [
+    ['Applied dx', `${diag.dxPx.toFixed(4)} px`],
+    ['Applied dy', `${diag.dyPx.toFixed(4)} px`],
+    ['Vertical Stem w_x', `${diag.wX.toFixed(3)} px`],
+    ['Horizontal Stem w_y', `${diag.wY.toFixed(3)} px`],
+    ['Hydraulic 2|A|/P', `${diag.wHyd.toFixed(3)} px`],
+    ['Clearance c_eff', `${diag.cEff.toFixed(3)} px`],
+    ['Stage 2 Authority', `${diag.coverageAuth} / 255`],
+    ['WGSL eff_q8', `${diag.effQ8} / 256`],
+    ['Grid Fraction f_grid', diag.fGrid.toFixed(3)],
+    ['Rasterized PPEM', `${diag.ppem.toFixed(1)} px`],
+    ['Changed Pixels', `${px.changedPixels} / ${w * h}`],
+    ['Total Coverage Δ', `${px.coverageDeltaPct >= 0 ? '+' : ''}${px.coverageDeltaPct.toFixed(2)}% (max ${px.maxAbsDiff})`],
+  ];
+  $('insp-diag-grid').innerHTML = cells
+    .map(([k, v]) => `<div class="diag-cell"><span class="diag-k">${k}</span><span class="diag-v">${v}</span></div>`)
+    .join('');
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function applyPreset(key) {
+  const p = SCENARIO_PRESETS[key];
+  if (!p) return;
+  state.slot = p.slot;
+  state.size = p.size;
+  state.wght = p.wght;
+  state.dpr = p.dpr;
+  state.mode = p.mode;
+  state.strength = p.strength;
+  state.fg = p.fg;
+  state.bg = p.bg;
+  state.rtl = p.rtl;
+  state.text = p.text;
+  state.selectedDiag = -1;
+
+  $('select-font').value = String(state.slot);
+  $('slider-size').value = String(state.size);
+  $('slider-wght').value = String(state.wght);
+  $('slider-strength').value = String(state.strength);
+  $('val-strength').textContent = state.strength.toFixed(2);
+  $('input-text').value = state.text;
+  $('mode-status-tag').textContent = MODE_LABELS[state.mode].tag;
+
+  document.querySelectorAll('#mode-buttons .mode-item').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.mode) === state.mode)
+  );
+  document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
+    b.classList.toggle('active', Number(b.dataset.dpr) === state.dpr)
+  );
+  document.querySelectorAll('#scenario-presets .preset-tab').forEach((b) =>
+    b.classList.toggle('active', b.dataset.preset === key)
+  );
+
+  syncColorInputs();
+  updateFontControls();
+  renderMain();
+}
+
+async function handleFontUpload(file) {
+  if (!file || !state.engine) return;
+  const buf = await file.arrayBuffer();
+  const slot = Math.min(7, state.nextCustomSlot);
+  if (state.nextCustomSlot < 7) state.nextCustomSlot++;
+  const meta = state.engine.loadFont(slot, buf);
+  state.fontMetas.set(slot, meta);
+
+  if (state.blindEngineA) state.blindEngineA.loadFont(slot, buf);
+  if (state.blindEngineB) state.blindEngineB.loadFont(slot, buf);
+
+  const sel = $('select-font');
+  let opt = sel.querySelector(`option[value="${slot}"]`);
+  if (!opt) {
+    opt = document.createElement('option');
+    opt.value = String(slot);
+    sel.appendChild(opt);
+  }
+  opt.textContent = `Uploaded — ${file.name}`;
+  sel.value = String(slot);
+  state.slot = slot;
+  state.selectedDiag = -1;
+  updateFontControls();
+  await renderMain();
+}
+
+// ============================================================================
+// Live WebGPU Blind A/B Gauntlet
+// ============================================================================
+
+function randomBit() {
+  const arr = new Uint32Array(1);
+  crypto.getRandomValues(arr);
+  return (arr[0] & 1) === 1;
+}
+
+function shuffleCopy(items) {
+  const arr = items.slice();
+  const rnd = new Uint32Array(arr.length);
+  crypto.getRandomValues(rnd);
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = rnd[i] % (i + 1);
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+async function ensureBlindEngines() {
+  if (state.blindReady) return;
+  state.blindEngineA = await ClearstemEngine.create($('blind-canvas-a'));
+  state.blindEngineB = await ClearstemEngine.create($('blind-canvas-b'));
+  for (const f of BUNDLED_FONTS) {
+    const resp = await fetch(f.url);
+    const buf = await resp.arrayBuffer();
+    state.blindEngineA.loadFont(f.slot, buf);
+    state.blindEngineB.loadFont(f.slot, buf);
+  }
+  state.blindReady = true;
+}
+
+async function startBlindGauntlet() {
+  await ensureBlindEngines();
+  state.blindTrials = shuffleCopy(BLIND_TRIALS_SPEC).map((t) => ({
+    ...t,
+    clearstemOnLeft: randomBit(),
+  }));
+  state.blindIdx = 0;
+  state.blindAnswers = [];
+  $('blind-results-view').classList.add('hidden');
+  $('blind-trial-view').classList.remove('hidden');
+  await renderBlindTrial();
+}
+
+async function renderBlindTrial() {
+  const t = state.blindTrials[state.blindIdx];
+  if (!t) return;
+  $('blind-trial-label').textContent = `Trial ${state.blindIdx + 1} of ${state.blindTrials.length}`;
+  $('blind-trial-meta').textContent = t.label;
+
+  const ca = $('blind-canvas-a');
+  const cb = $('blind-canvas-b');
+  const cw = Math.max(320, Math.round(ca.clientWidth || 560));
+  const ch = 220;
+  if (ca.width !== cw || ca.height !== ch) { ca.width = cw; ca.height = ch; }
+  if (cb.width !== cw || cb.height !== ch) { cb.width = cw; cb.height = ch; }
+
+  const base = {
+    slot: t.slot,
+    text: t.text,
+    ppemCss: t.size,
+    dprScale: 1,
+    wght: t.wght,
+    mode: t.mode,
+    strength: 1.0,
+    fgHex: t.fg,
+    bgHex: t.bg,
+    splitRatio: 0.5,
+    maxWidthPx: cw,
+    rtlHint: t.rtl,
+    scrollY: 0,
+  };
+  const viewA = t.clearstemOnLeft ? 1 : 2;
+  const viewB = t.clearstemOnLeft ? 2 : 1;
+  await Promise.all([
+    state.blindEngineA.layoutAndRender({ ...base, viewMode: viewA }),
+    state.blindEngineB.layoutAndRender({ ...base, viewMode: viewB }),
+  ]);
+}
+
+function showBlindResults() {
+  $('blind-trial-view').classList.add('hidden');
+  $('blind-results-view').classList.remove('hidden');
+
+  let csWins = 0;
+  let stockWins = 0;
+  let ties = 0;
+  const rowsHtml = state.blindAnswers.map((ans, idx) => {
+    const t = ans.trial;
+    const leftName = t.clearstemOnLeft ? (t.mode === 4 ? 'Clearstem Linear HDR' : 'Clearstem Auto') : 'Stock';
+    const rightName = t.clearstemOnLeft ? 'Stock' : (t.mode === 4 ? 'Clearstem Linear HDR' : 'Clearstem Auto');
+    let outcome = 'Tie';
+    if (ans.choice === 'A') {
+      if (t.clearstemOnLeft) { csWins++; outcome = 'Preferred Clearstem'; }
+      else { stockWins++; outcome = 'Preferred Stock'; }
+    } else if (ans.choice === 'B') {
+      if (!t.clearstemOnLeft) { csWins++; outcome = 'Preferred Clearstem'; }
+      else { stockWins++; outcome = 'Preferred Stock'; }
+    } else {
+      ties++;
+    }
+    return `<tr>
+      <td>${idx + 1}</td>
+      <td>${escapeHtml(t.label)}</td>
+      <td>${leftName}</td>
+      <td>${rightName}</td>
+      <td>${ans.choice.toUpperCase()}</td>
+      <td><strong>${outcome}</strong></td>
+    </tr>`;
+  }).join('');
+
+  const decided = csWins + stockWins;
+  const pct = decided > 0 ? `${((csWins / decided) * 100).toFixed(0)}%` : '—';
+  $('blind-summary-stats').innerHTML = [
+    ['Clearstem Preferred', `${csWins} / ${state.blindAnswers.length}`],
+    ['Stock Preferred', `${stockWins} / ${state.blindAnswers.length}`],
+    ['Ties', `${ties}`],
+    ['Win Rate (decided)', pct],
+  ].map(([k, v]) => `<div class="diag-cell"><span class="diag-k">${k}</span><span class="diag-v">${v}</span></div>`).join('');
+
+  $('blind-results-tbody').innerHTML = rowsHtml;
+}
+
+function formatBlindMarkdown() {
+  let cs = 0, st = 0, tie = 0;
+  const lines = [
+    '### Clearstem Live WebGPU Blind A/B Gauntlet Results',
+    '',
+    '| # | Scenario | Left (A) | Right (B) | Pick | Outcome |',
+    '|---|---|---|---|---|---|',
+  ];
+  state.blindAnswers.forEach((a, i) => {
+    const t = a.trial;
+    const l = t.clearstemOnLeft ? (t.mode === 4 ? 'Clearstem Linear HDR' : 'Clearstem Auto') : 'Stock';
+    const r = t.clearstemOnLeft ? 'Stock' : (t.mode === 4 ? 'Clearstem Linear HDR' : 'Clearstem Auto');
+    let out = 'Tie';
+    if (a.choice === 'A') { if (t.clearstemOnLeft) { cs++; out = 'Clearstem'; } else { st++; out = 'Stock'; } }
+    else if (a.choice === 'B') { if (!t.clearstemOnLeft) { cs++; out = 'Clearstem'; } else { st++; out = 'Stock'; } }
+    else tie++;
+    lines.push(`| ${i + 1} | ${t.label} | ${l} | ${r} | ${a.choice.toUpperCase()} | ${out} |`);
+  });
+  lines.push('', `**Summary:** Clearstem ${cs}, Stock ${st}, Ties ${tie}`);
+  return lines.join('\n');
+}
+
+// ============================================================================
+// Event Wiring & Boot
+// ============================================================================
+
+function bindUI() {
+  // Shell Light / Dark Theme Toggle (independent of specimen FG/BG!)
+  $('btn-theme-toggle').addEventListener('click', () => {
+    setShellTheme(state.shellTheme === 'dark' ? 'light' : 'dark');
+  });
+
+  // Top Tabs
+  document.querySelectorAll('.tab').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.classList.toggle('active', t === btn);
+        t.setAttribute('aria-selected', String(t === btn));
+      });
+      document.querySelectorAll('.tab-panel').forEach((p) =>
+        p.classList.toggle('active', p.id === `tab-${target}`)
+      );
+      if (target === 'inspector') await refreshSelectedGlyphInspector();
+      if (target === 'blind' && !state.blindReady) await startBlindGauntlet();
+    });
+  });
+
+  $('btn-open-inspector').addEventListener('click', () => {
+    document.querySelector('.tab[data-tab="inspector"]').click();
+  });
+
+  // View Mode
+  document.querySelectorAll('#view-mode-group .seg').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.viewMode = Number(btn.dataset.view);
+      document.querySelectorAll('#view-mode-group .seg').forEach((b) =>
+        b.classList.toggle('active', b === btn)
+      );
+      updateWipeUI();
+      state.engine?.recompositeOnly({ viewMode: state.viewMode, splitRatio: state.splitRatio });
+    });
+  });
+
+  // Specimen Surface Swatches, Color Pickers, Hex Inputs & Swap
+  document.querySelectorAll('#theme-chips .swatch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.fg = btn.dataset.fg;
+      state.bg = btn.dataset.bg;
+      syncColorInputs();
+      renderMain();
+    });
+  });
+
+  $('input-fg').addEventListener('input', (e) => {
+    state.fg = e.target.value;
+    syncColorInputs();
+    renderMain();
+  });
+
+  $('input-bg').addEventListener('input', (e) => {
+    state.bg = e.target.value;
+    syncColorInputs();
+    renderMain();
+  });
+
+  $('input-fg-hex').addEventListener('change', (e) => {
+    const h = normalizeHex(e.target.value);
+    if (h) { state.fg = h; renderMain(); }
+    else syncColorInputs();
+  });
+
+  $('input-bg-hex').addEventListener('change', (e) => {
+    const h = normalizeHex(e.target.value);
+    if (h) { state.bg = h; renderMain(); }
+    else syncColorInputs();
+  });
+
+  $('btn-swap-colors').addEventListener('click', () => {
+    [state.fg, state.bg] = [state.bg, state.fg];
+    syncColorInputs();
+    renderMain();
+  });
+
+  // Mode List
+  document.querySelectorAll('#mode-buttons .mode-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mode = Number(btn.dataset.mode);
+      state.strength = (state.mode === 2 || state.mode === 3) ? 0.35 : 1.0;
+      $('slider-strength').value = String(state.strength);
+      $('val-strength').textContent = state.strength.toFixed(2);
+      $('mode-status-tag').textContent = MODE_LABELS[state.mode].tag;
+      document.querySelectorAll('#mode-buttons .mode-item').forEach((b) => b.classList.toggle('active', b === btn));
+      renderMain();
+    });
+  });
+
+  // Font & Typography Sliders
+  $('select-font').addEventListener('change', (e) => {
+    state.slot = Number(e.target.value);
+    state.selectedDiag = -1;
+    updateFontControls();
+    renderMain();
+  });
+
+  $('slider-size').addEventListener('input', (e) => {
+    state.size = Number(e.target.value);
+    renderMain();
+  });
+
+  $('slider-wght').addEventListener('input', (e) => {
+    state.wght = Number(e.target.value);
+    $('val-wght').textContent = String(Math.round(state.wght));
+    renderMain();
+  });
+
+  document.querySelectorAll('#dpr-buttons .seg').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.dpr = Number(btn.dataset.dpr);
+      document.querySelectorAll('#dpr-buttons .seg').forEach((b) => b.classList.toggle('active', b === btn));
+      renderMain();
+    });
+  });
+
+  $('slider-strength').addEventListener('input', (e) => {
+    state.strength = Number(e.target.value);
+    $('val-strength').textContent = state.strength.toFixed(2);
+    renderMain();
+  });
+
+  $('btn-reset-strength').addEventListener('click', () => {
+    state.strength = (state.mode === 2 || state.mode === 3) ? 0.35 : 1.0;
+    $('slider-strength').value = String(state.strength);
+    $('val-strength').textContent = state.strength.toFixed(2);
+    renderMain();
+  });
+
+  // Scenario Presets & Editable Text
+  document.querySelectorAll('#scenario-presets .preset-tab').forEach((btn) => {
+    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+  });
+
+  $('input-text').addEventListener('input', (e) => {
+    state.text = e.target.value;
+    state.rtl = 0;
+    renderMain();
+  });
+
+  // Font Upload + Drag & Drop
+  $('input-font-file').addEventListener('change', (e) => {
+    if (e.target.files?.[0]) handleFontUpload(e.target.files[0]);
+  });
+
+  const dropzone = $('canvas-dropzone');
+  dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+  dropzone.addEventListener('drop', (e) => {
+    e.preventDefault();
+    dropzone.classList.remove('drag-over');
+    const file = e.dataTransfer?.files?.[0];
+    if (file) handleFontUpload(file);
+  });
+
+  // Wipe Curtain Drag + Click-to-Inspect Glyph
+  const canvas = $('gpu-canvas');
+  let dragging = false;
+  let moved = false;
+  let downX = 0;
+
+  canvas.addEventListener('pointerdown', (e) => {
+    dragging = true;
+    moved = false;
+    downX = e.clientX;
+    canvas.setPointerCapture(e.pointerId);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!dragging || state.viewMode !== 0) return;
+    if (Math.abs(e.clientX - downX) > 4) moved = true;
+    if (!moved) return;
+    const rect = canvas.getBoundingClientRect();
+    state.splitRatio = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+    updateWipeUI();
+    state.engine?.recompositeOnly({ splitRatio: state.splitRatio });
+  });
+
+  canvas.addEventListener('pointerup', async (e) => {
+    if (!dragging) return;
+    dragging = false;
+    canvas.releasePointerCapture(e.pointerId);
+    if (!moved && state.engine) {
+      const rect = canvas.getBoundingClientRect();
+      const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      const hit = state.engine.hitTestQuad(px, py);
+      if (hit) {
+        state.selectedDiag = hit.diagIdx;
+        await refreshSelectedGlyphInspector();
+      }
+    }
+  });
+
+  // Verify CPU = GPU Parity
+  $('btn-verify-parity').addEventListener('click', async () => {
+    if (!state.engine) return;
+    const res = await state.engine.verifyCpuGpuParity();
+    const banner = $('parity-banner');
+    banner.classList.remove('hidden', 'warn');
+    if (res.mismatchedPixels === 0) {
+      banner.textContent = `Verified bit-exact GPU = CPU across ${res.checkedPixels.toLocaleString()} atlas pixels (0 mismatches, max Δ = 0 LSB, backend=${res.backend}).`;
+    } else if (res.maxAbsDiff <= 1) {
+      banner.textContent = `Verified GPU vs CPU across ${res.checkedPixels.toLocaleString()} pixels (${res.mismatchedPixels} within ±1 LSB rounding, max Δ = ${res.maxAbsDiff}, backend=${res.backend}).`;
+    } else {
+      banner.classList.add('warn');
+      banner.textContent = `GPU vs CPU diff: ${res.mismatchedPixels}/${res.checkedPixels} pixels differed (max Δ = ${res.maxAbsDiff} LSB).`;
+    }
+  });
+
+  // Inspector Zoom
+  document.querySelectorAll('#insp-zoom-group .seg').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      state.inspZoom = Number(btn.dataset.zoom);
+      document.querySelectorAll('#insp-zoom-group .seg').forEach((b) => b.classList.toggle('active', b === btn));
+      await refreshSelectedGlyphInspector();
+    });
+  });
+
+  // macOS Reference Gallery
+  const updateRef = (key) => {
+    const info = REF_GALLERY[key];
+    if (!info) return;
+    $('ref-image').src = info.src;
+    $('ref-caption').textContent = info.caption;
+    document.querySelectorAll('#ref-selector .preset-tab').forEach((b) => b.classList.toggle('active', b.dataset.ref === key));
+  };
+  document.querySelectorAll('#ref-selector .preset-tab').forEach((btn) => {
+    btn.addEventListener('click', () => updateRef(btn.dataset.ref));
+  });
+  updateRef('ui_light');
+
+  document.querySelectorAll('#ref-zoom-group .seg').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const z = Number(btn.dataset.refzoom);
+      document.querySelectorAll('#ref-zoom-group .seg').forEach((b) => b.classList.toggle('active', b === btn));
+      const img = $('ref-image');
+      img.style.transform = z === 2 ? 'scale(2)' : 'none';
+      img.style.transformOrigin = 'top left';
+    });
+  });
+
+  // Blind A/B Switch & Picks
+  document.querySelectorAll('#blind-mode-switch .seg').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const m = btn.dataset.bmode;
+      document.querySelectorAll('#blind-mode-switch .seg').forEach((b) => b.classList.toggle('active', b === btn));
+      $('blind-live-panel').classList.toggle('hidden', m !== 'live');
+      $('blind-retina2x-panel').classList.toggle('hidden', m !== 'retina2x');
+      $('blind-formal-panel').classList.toggle('hidden', m !== 'formal');
+      if (m === 'formal') {
+        const frame = $('formal-study-iframe');
+        if (frame.src === 'about:blank') frame.src = './blind_study.html';
+      } else if (m === 'retina2x') {
+        const frame = $('retina2x-study-iframe');
+        if (frame.src === 'about:blank') frame.src = './retina_2x_blind_study.html';
+      } else if (!state.blindReady) {
+        await startBlindGauntlet();
+      }
+    });
+  });
+
+  document.querySelectorAll('.blind-pick').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const choice = btn.dataset.choice;
+      state.blindAnswers.push({ trial: state.blindTrials[state.blindIdx], choice });
+      state.blindIdx++;
+      if (state.blindIdx >= state.blindTrials.length) {
+        showBlindResults();
+      } else {
+        await renderBlindTrial();
+      }
+    });
+  });
+
+  $('btn-blind-restart').addEventListener('click', () => startBlindGauntlet());
+  $('btn-blind-again').addEventListener('click', () => startBlindGauntlet());
+  $('btn-blind-copy').addEventListener('click', async () => {
+    const md = formatBlindMarkdown();
+    try {
+      await navigator.clipboard.writeText(md);
+      $('btn-blind-copy').textContent = 'Copied';
+      setTimeout(() => { $('btn-blind-copy').textContent = 'Copy Markdown'; }, 1600);
+    } catch (_) {
+      window.prompt('Copy Markdown summary:', md);
+    }
+  });
+
+  window.addEventListener('resize', () => { renderMain(); });
+}
+
+async function boot() {
+  initShellTheme();
+  bindUI();
+  $('input-text').value = state.text;
+  syncColorInputs();
+
+  const engine = await ClearstemEngine.create($('gpu-canvas'));
+  state.engine = engine;
+  setBackendBadge(engine);
+
+  await Promise.all(BUNDLED_FONTS.map(async (f) => {
+    const resp = await fetch(f.url);
+    if (!resp.ok) throw new Error(`Failed to fetch ${f.url}`);
+    const buf = await resp.arrayBuffer();
+    const meta = engine.loadFont(f.slot, buf);
+    state.fontMetas.set(f.slot, meta);
+  }));
+
+  updateFontControls();
+  await renderMain();
+
+  window.__clearstemDebug = {
+    state,
+    engine,
+    applyPreset,
+    setShellTheme,
+    renderMain,
+    verifyParity: () => engine.verifyCpuGpuParity(),
+    getTelemetry: () => engine.getTelemetry(),
+  };
+}
+
+boot().catch((err) => {
+  console.error('[Clearstem Demo Boot Error]', err);
+  $('backend-label').textContent = 'Init Error';
+  $('backend-badge').className = 'status-pill is-warn';
+  $('backend-badge').title = err.message;
+});
