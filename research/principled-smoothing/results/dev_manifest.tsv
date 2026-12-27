@@ -1,0 +1,70 @@
+id	path	face_index	wght_override	category	script	label	sha256	font_revision
+ibm_plex_sans_reg	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Regular-1.3.6.ttf	0	0	latin-sans	latin	IBM Plex Sans Regular (1.3.6)	b47ebd72b5ce53b60f909033ff84d6fc12358cc147e2981f8c321ad3f36246b6	3.0060
+ibm_plex_var_300	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	300	variable-wght	latin	IBM Plex Sans Var (wght=300)	3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3	3.2010
+ibm_plex_var_400	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	400	variable-wght	latin	IBM Plex Sans Var (wght=400)	3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3	3.2010
+ibm_plex_var_500	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	500	variable-wght	latin	IBM Plex Sans Var (wght=500)	3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3	3.2010
+ibm_plex_var_700	/home/dj/.t3/scratch/2026-12-25-hm-i-want-a-safari-4dc47dd4/clearstem/research/ibm-plex/.fonts/IBMPlexSans-Variable-GoogleFonts.ttf	0	700	variable-wght	latin	IBM Plex Sans Var (wght=700)	3b031aa4216174205bd8471f88a49b91f093169e9e87bd5262242bc5967fe2e3	3.2010
+inter_var_200	/usr/share/fonts/inter/InterVariable.ttf	0	200	variable-wght	latin	Inter Variable TTF (wght=200)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_300	/usr/share/fonts/inter/InterVariable.ttf	0	300	variable-wght	latin	Inter Variable TTF (wght=300)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_400	/usr/share/fonts/inter/InterVariable.ttf	0	400	variable-wght	latin	Inter Variable TTF (wght=400)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_500	/usr/share/fonts/inter/InterVariable.ttf	0	500	variable-wght	latin	Inter Variable TTF (wght=500)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_600	/usr/share/fonts/inter/InterVariable.ttf	0	600	variable-wght	latin	Inter Variable TTF (wght=600)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_700	/usr/share/fonts/inter/InterVariable.ttf	0	700	variable-wght	latin	Inter Variable TTF (wght=700)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+inter_var_800	/usr/share/fonts/inter/InterVariable.ttf	0	800	variable-wght	latin	Inter Variable TTF (wght=800)	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+adwaita_var_300	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	300	variable-wght	latin	Adwaita Sans Var (wght=300)	8381c33b9a44f066f2b99dba3d416a2342891e28c956a35dfd8d16ee2987e6d4	4.0010
+adwaita_var_400	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	400	variable-wght	latin	Adwaita Sans Var (wght=400)	8381c33b9a44f066f2b99dba3d416a2342891e28c956a35dfd8d16ee2987e6d4	4.0010
+adwaita_var_600	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	600	variable-wght	latin	Adwaita Sans Var (wght=600)	8381c33b9a44f066f2b99dba3d416a2342891e28c956a35dfd8d16ee2987e6d4	4.0010
+adwaita_var_700	/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf	0	700	variable-wght	latin	Adwaita Sans Var (wght=700)	8381c33b9a44f066f2b99dba3d416a2342891e28c956a35dfd8d16ee2987e6d4	4.0010
+adwaita_mono_reg	/usr/share/fonts/Adwaita/AdwaitaMono-Regular.ttf	0	0	latin-mono	latin	Adwaita Mono Regular	ffc549b7fc28057d624086111f1ba0b1f752d2d7ff7c5363dfa064e4dca17d47	34.0800
+adwaita_mono_bold	/usr/share/fonts/Adwaita/AdwaitaMono-Bold.ttf	0	0	latin-mono	latin	Adwaita Mono Bold	9963c9a54805dd29cd803aa5f816c9f7c74c7bdae015467a485ae729868d2325	34.0800
+source_serif_light	/usr/share/fonts/adobe-source-serif/SourceSerif4-Light.otf	0	0	latin-serif-cff	latin	Source Serif 4 Light (CFF)	4128f8b2af440ca367c0c42fec1c32ccce7bc45dc1672af997518300e5e53d3c	4.0050
+source_serif_reg	/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf	0	0	latin-serif-cff	latin	Source Serif 4 Regular (CFF)	edf160d0d584deee8a3bb2c3371b2a7624ca63580fbe02c57c1f4c91e84d8787	4.0050
+source_serif_bold	/usr/share/fonts/adobe-source-serif/SourceSerif4-Bold.otf	0	0	latin-serif-cff	latin	Source Serif 4 Bold (CFF)	f5fb9a7b1611353fdfebcf8b1e46c7d9108470f25999b841816d8b643b1856ff	4.0050
+source_serif_var_400	/usr/share/fonts/adobe-source-serif/SourceSerif4Variable-Roman.otf	0	400	variable-wght	latin	Source Serif 4 Var (CFF wght=400)	867b73c6a954a4a64616906d179f94572a748790a1d022ebeeff07f56ea0221a	4.0050
+geist_mono_light	/usr/share/fonts/OTF/GeistMonoNerdFont-Light.otf	0	0	latin-mono-cff	latin	GeistMono NF Light (CFF)	11f2f96990c0ec7c18907127e250d5d6896ca3c8772cd63cc5fe34be0f4c8453	1.7000
+geist_mono_reg	/usr/share/fonts/OTF/GeistMonoNerdFont-Regular.otf	0	0	latin-mono-cff	latin	GeistMono NF Regular (CFF)	7d914b940c7f7a92f324ede9d6cdfe747e1498bd6b3f2a68b6f88f9c7cf79c89	1.7000
+geist_mono_bold	/usr/share/fonts/OTF/GeistMonoNerdFont-Bold.otf	0	0	latin-mono-cff	latin	GeistMono NF Bold (CFF)	409e56b01d024b13a974e0a4c857d36899bb0e3703d7b6c6ab0ecbb69e01e2f7	1.7000
+noto_sans_thin	/usr/share/fonts/noto/NotoSans-Thin.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Thin Thin,Regular	ebcc5796482176cca93418db799297554fa9f739489e81fb707990d9300841cb	2.0150
+noto_sans_light	/usr/share/fonts/noto/NotoSans-Light.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Light Light,Regular	8bf10e8d399c5b70554eb76fe2629899a1098f1a8acb599804b76c619845ce0c	2.0150
+noto_sans_reg	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	latin-sans	latin	Noto Sans Regular	478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823	2.0150
+noto_sans_med	/usr/share/fonts/noto/NotoSans-Medium.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Medium Medium,Regular	635d93d1131d791f2576de90b3bb0f7cdf61929906e8420a61b5f7f8e76420bb	2.0150
+noto_sans_bold	/usr/share/fonts/noto/NotoSans-Bold.ttf	0	0	weight-ladder	latin	Noto Sans Bold	1df075a380fc7cb898acf64c1f7b3b4dd780de3caa860178bf929de35817a913	2.0150
+noto_sans_black	/usr/share/fonts/noto/NotoSans-Black.ttf	0	0	weight-ladder	latin	Noto Sans,Noto Sans Black Black,Regular	5d4d9e0ded710a4603e10afebfce2c2d56fa0d216890e8915511d2a53a004c1c	2.0150
+noto_serif_light	/usr/share/fonts/noto/NotoSerif-Light.ttf	0	0	latin-serif	latin	Noto Serif,Noto Serif Light Light,Regular	0f3960036f3f9c3c88f813ac9c51681645c21df60aadaf4a34a4767a2e8aadbd	2.0150
+noto_serif_reg	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	latin-serif	latin	Noto Serif Regular	19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88	2.0150
+noto_serif_bold	/usr/share/fonts/noto/NotoSerif-Bold.ttf	0	0	latin-serif	latin	Noto Serif Bold	96656aa5cec8f1d6fd0e804c1fad397e1a1cfa082e6642124e0bda68cd8363ce	2.0150
+ia_writer_duo	/usr/share/fonts/ttf-ia-writer/iAWriterDuoS-Regular.ttf	0	0	latin-mono	latin	iA Writer Duo S Regular	454a20d2b4569ba66810f0f710bb022065cbaac11c82fdcef677545ab27329f2	2.0000
+ia_writer_quattro	/usr/share/fonts/ttf-ia-writer/iAWriterQuattroS-Regular.ttf	0	0	latin-sans	latin	iA Writer Quattro S Regular	6e367e0e00e057d383680ffae7b64f520d06e1f96abd28bddd67d424fee8e8df	2.0000
+nimbus_sans_reg	/usr/share/fonts/gsfonts/NimbusSans-Regular.otf	0	0	latin-sans-cff	latin	Nimbus Sans Regular	7c25be4d78155523080ab85b10277150657ff7dabbcad7037bdd536c9b6d0d08	1.0000
+nimbus_roman_reg	/usr/share/fonts/gsfonts/NimbusRoman-Regular.otf	0	0	latin-serif-cff	latin	Nimbus Roman Regular	fd41669443616a7ae890c42e53a58f47fa24a940fd1e367acaff665cf5b6e9d8	1.0000
+c059_reg	/usr/share/fonts/gsfonts/C059-Roman.otf	0	0	latin-serif-cff	latin	C059 Roman	e00cc7b88f0cf25ae43f0e48de39d0043fe042b55719a3ac32669ab3369542ec	1.0000
+noto_sans_cyr	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	script-cyrillic	cyrillic	Noto Sans Regular	478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823	2.0150
+inter_var_cyr	/usr/share/fonts/inter/InterVariable.ttf	0	0	script-cyrillic	cyrillic	Inter Variable Regular	4989b125924991b90d05b2d16e0e388c48f7d5bb8b30539bbf9c755278d0ccaf	4.0010
+noto_serif_cyr	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	script-cyrillic	cyrillic	Noto Serif Regular	19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88	2.0150
+noto_sans_grk	/usr/share/fonts/noto/NotoSans-Regular.ttf	0	0	script-greek	greek	Noto Sans Regular	478c558ea716033cd60c03438f628dfa75694dcf6b5f6d505a2f05fd2b4f3823	2.0150
+noto_serif_grk	/usr/share/fonts/noto/NotoSerif-Regular.ttf	0	0	script-greek	greek	Noto Serif Regular	19e72cd8d595fae5bd74a5206f5d938512e1183d4fed7abb1ec1be1d7efa5f88	2.0150
+noto_sans_arabic_reg	/usr/share/fonts/noto/NotoSansArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Sans Arabic Regular	bdff3e5659d67e67def05b33f749683b9376ae819d65d3dd62ac4640b3aaef48	2.0130
+noto_sans_arabic_bold	/usr/share/fonts/noto/NotoSansArabic-Bold.ttf	0	0	script-arabic	arabic	Noto Sans Arabic Bold	4e5462d2e8be880317b9f49b5b2da109ddb6a3563d91cc604b67f3535832a555	2.0130
+noto_naskh_arabic_reg	/usr/share/fonts/noto/NotoNaskhArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Naskh Arabic Regular	6f0a92031367b2f5a2078fe9d24f3433122b61a0bad57c423aad8f3c39aa2e6e	2.0210
+noto_kufi_arabic_reg	/usr/share/fonts/noto/NotoKufiArabic-Regular.ttf	0	0	script-arabic	arabic	Noto Kufi Arabic Regular	76f539d38a44907365dbccc98466c9c607e74abbfd209add21a254a8ce8668da	2.1100
+noto_sans_hebrew_reg	/usr/share/fonts/noto/NotoSansHebrew-Regular.ttf	0	0	script-hebrew	hebrew	Noto Sans Hebrew Regular	cdefaf8efd47045f6820928eba84db5bed7557539328952b5f828315485e02ee	3.0010
+noto_sans_hebrew_bold	/usr/share/fonts/noto/NotoSansHebrew-Bold.ttf	0	0	script-hebrew	hebrew	Noto Sans Hebrew Bold	da9226e886c245a7e11673c24dec82bded64d8574c1e1f03983bf89297d2aaa8	3.0010
+noto_rashi_hebrew_reg	/usr/share/fonts/noto/NotoRashiHebrew-Regular.ttf	0	0	script-hebrew	hebrew	Noto Rashi Hebrew Regular	7c6d4d4d32e6e5a6591ec0fab621e61cc87b8462e783c30ebda978dfedc46cc8	1.0070
+noto_devanagari_reg	/usr/share/fonts/noto/NotoSansDevanagari-Regular.ttf	0	0	script-indic	devanagari	Noto Sans Devanagari Regular	4e3c66638958c3e2ab5d37f47a8deb89fffeb7be9985c665a519bbc7ba762313	2.0070
+noto_devanagari_bold	/usr/share/fonts/noto/NotoSansDevanagari-Bold.ttf	0	0	script-indic	devanagari	Noto Sans Devanagari Bold	6a09c8d797cfc803d32cdc731e809424d74cbaff59f503de34ade421a08e5bc2	2.0070
+noto_serif_devanagari_reg	/usr/share/fonts/noto/NotoSerifDevanagari-Regular.ttf	0	0	script-indic	devanagari	Noto Serif Devanagari Regular	e272d11d271c61a8d5d0f65764fd368ae53b9f9dabcce244a8941aa8f32ccc70	2.0060
+noto_bengali_reg	/usr/share/fonts/noto/NotoSansBengali-Regular.ttf	0	0	script-indic	bengali	Noto Sans Bengali Regular	b55c62ee531e3214da6c0701daecea89a52ba42db7d8206b92e6b51f397a3193	3.0110
+noto_gujarati_reg	/usr/share/fonts/noto/NotoSansGujarati-Regular.ttf	0	0	script-indic	gujarati	Noto Sans Gujarati Regular	9b5a7aaeeb649a2e75a49d8b006a1f87db1b61c0df3b001609f4e0725d88dbf6	2.1060
+noto_tamil_reg	/usr/share/fonts/noto/NotoSansTamil-Regular.ttf	0	0	script-indic	tamil	Noto Sans Tamil Regular	3c0a186feb3c63c7f6d63e1511dcdc144e745ae09b98e217c83f3e317974f6f9	2.0040
+noto_thai_reg	/usr/share/fonts/noto/NotoSansThai-Regular.ttf	0	0	script-thai	thai	Noto Sans Thai Regular	61cf814eec46b294d6ea4401ac295d0cecd5207bd2331dcc5a15e7301d30ee44	2.0020
+noto_serif_thai_reg	/usr/share/fonts/noto/NotoSerifThai-Regular.ttf	0	0	script-thai	thai	Noto Serif Thai Regular	747b5bb1fdd329850ddd3218d872a3d2a96ab0dd544f51e5300c6d1b12071b62	2.0020
+noto_armenian_reg	/usr/share/fonts/noto/NotoSansArmenian-Regular.ttf	0	0	script-armenian	armenian	Noto Sans Armenian Regular	720df88c332417a235b4d6209d14ec2e2bf4bfe2a954b7453d869ea593bfce1e	2.0080
+noto_georgian_reg	/usr/share/fonts/noto/NotoSansGeorgian-Regular.ttf	0	0	script-georgian	georgian	Noto Sans Georgian Regular	d3e33254b09e7bb2c5cf0f17e554b80462056c5a107097f258d495168c3a9346	2.0050
+noto_cjk_jp_light	/usr/share/fonts/noto-cjk/NotoSansCJK-Light.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP,Noto Sans CJK JP Light Light,Regular	872def437cf8b9c41bf1736da891e34a8c25b764c0c4a51418d3745570660f42	2.0040
+noto_cjk_jp_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP Regular	b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a	2.0040
+noto_cjk_jp_bold	/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP Bold	faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb	2.0040
+noto_cjk_jp_black	/usr/share/fonts/noto-cjk/NotoSansCJK-Black.ttc	0	0	script-cjk	cjk	Noto Sans CJK JP,Noto Sans CJK JP Black Black,Regular	3cffb10242b4b7e6edd439ebf3bd7e392345525e093ea08149e0a0158a1b5151	2.0040
+noto_cjk_sc_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	2	0	script-cjk	cjk	Noto Sans CJK SC Regular	b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a	2.0040
+noto_cjk_kr_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	1	0	script-cjk	cjk	Noto Sans CJK KR Regular	b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a	2.0040
+noto_cjk_tc_reg	/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc	3	0	script-cjk	cjk	Noto Sans CJK TC Regular	b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a	2.0040
+noto_serif_cjk_jp_reg	/usr/share/fonts/noto-cjk/NotoSerifCJK-Regular.ttc	0	0	script-cjk	cjk	Noto Serif CJK JP Regular	5d9c31a059600193c9d7968a998bde886ccdc77e934006ad243b41794c496a7d	2.0030

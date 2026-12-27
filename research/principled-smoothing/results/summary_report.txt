@@ -1,0 +1,198 @@
+
+================ SYNTHETIC FIXTURES ================
+1) Uniform stem (w=1.00 px across 16 phases):
+  A1_stock_srgb        PhCV=22.06%  Peak=0.738  w_BoW=0.964  w_WoB=1.040  WoB/BoW=1.079  dx=0.000
+  A2_stock_linear      PhCV=40.78%  Peak=0.478  w_BoW=0.580  w_WoB=1.466  WoB/BoW=2.529  dx=0.000
+  A3_coverage_only     PhCV=29.07%  Peak=0.577  w_BoW=0.782  w_WoB=1.466  WoB/BoW=1.875  dx=0.000
+  A4_legacy_coretext   PhCV=28.24%  Peak=0.714  w_BoW=0.963  w_WoB=1.614  WoB/BoW=1.675  dx=0.241
+  A5_pr13_macos_fit    PhCV=42.02%  Peak=0.571  w_BoW=0.707  w_WoB=1.936  WoB/BoW=2.738  dx=0.147
+  A6_pgoc_principled   PhCV=25.50%  Peak=0.733  w_BoW=0.994  w_WoB=1.303  WoB/BoW=1.310  dx=0.188
+  A7_pgoc_cont_y       PhCV=25.50%  Peak=0.733  w_BoW=0.994  w_WoB=1.303  WoB/BoW=1.310  dx=0.188
+  A8_g3_ref_opt        PhCV=27.18%  Peak=0.700  w_BoW=0.929  w_WoB=1.232  WoB/BoW=1.327  dx=0.146
+2) Counter ring (gap=0.75 px & 1.00 px, stem=1.05 px):
+  gap=0.75 px:
+    A1_stock_srgb        open_max=0.749  dx=0.000
+    A2_stock_linear      open_max=0.880  dx=0.000
+    A3_coverage_only     open_max=0.768  dx=0.000
+    A4_legacy_coretext   open_max=0.636  dx=0.258
+    A5_pr13_macos_fit    open_max=0.793  dx=0.165
+    A6_pgoc_principled   open_max=0.678  dx=0.160
+    A7_pgoc_cont_y       open_max=0.678  dx=0.160
+    A8_g3_ref_opt        open_max=0.704  dx=0.137
+  gap=1.00 px:
+    A1_stock_srgb        open_max=0.780  dx=0.000
+    A2_stock_linear      open_max=0.896  dx=0.000
+    A3_coverage_only     open_max=0.789  dx=0.000
+    A4_legacy_coretext   open_max=0.755  dx=0.258
+    A5_pr13_macos_fit    open_max=0.855  dx=0.165
+    A6_pgoc_principled   open_max=0.767  dx=0.173
+    A7_pgoc_cont_y       open_max=0.767  dx=0.173
+    A8_g3_ref_opt        open_max=0.779  dx=0.139
+3) High-contrast serif H (true ratio 2.0/0.6 = 3.333):
+  A1_stock_srgb        stem=1.979  hair=0.552  ratio=3.588  dx=0.000  dy=0.000
+  A2_stock_linear      stem=1.590  hair=0.278  ratio=5.718  dx=0.000  dy=0.000
+  A3_coverage_only     stem=1.780  hair=0.467  ratio=3.813  dx=0.000  dy=0.000
+  A4_legacy_coretext   stem=1.944  hair=0.525  ratio=3.704  dx=0.200  dy=0.200
+  A5_pr13_macos_fit    stem=1.830  hair=0.399  ratio=4.591  dx=0.212  dy=0.212
+  A6_pgoc_principled   stem=1.939  hair=0.457  ratio=4.246  dx=0.140  dy=0.049
+  A7_pgoc_cont_y       stem=1.939  hair=0.457  ratio=4.246  dx=0.140  dy=0.049
+  A8_g3_ref_opt        stem=1.871  hair=0.481  ratio=3.893  dx=0.085  dy=0.085
+4) Pixel-grid 1.00 px fixture (target: 0.00% modified pixels):
+  A1_stock_srgb        dx=0.0000  modified_px=0.00%
+  A2_stock_linear      dx=0.0000  modified_px=0.00%
+  A3_coverage_only     dx=0.0000  modified_px=0.00%
+  A4_legacy_coretext   dx=0.2500  modified_px=66.67%
+  A5_pr13_macos_fit    dx=0.1176  modified_px=61.11%
+  A6_pgoc_principled   dx=0.0000  modified_px=0.00%
+  A7_pgoc_cont_y       dx=0.0000  modified_px=0.00%
+  A8_g3_ref_opt        dx=0.0184  modified_px=0.00%
+
+================ DEV CORPUS (69 FACES × 8 SIZES) ================
+Arch                  MaxAdv  Clip%  PhCV%  PeakC  Ink/GT  WoB/BoW    ShH    ShV  CntOp  Plug%  dx_px    us/g Cache
+-------------------------------------------------------------------------------------------------------------------
+A1_stock_srgb         0.0000   0.00   1.52  0.964   0.971    1.054  0.570  0.582  0.973   0.66  0.000    2.12    1x
+A2_stock_linear       0.0000   0.00   4.24  0.901   0.701    1.992  0.502  0.527  0.986   0.03  0.000    2.07    1x
+A3_coverage_only      0.0000   0.00   3.08  0.922   0.844    1.587  0.482  0.498  0.975   0.08  0.000    2.04    1x
+A4_legacy_coretext    0.0000   0.00   1.82  0.968   0.975    1.474  0.536  0.555  0.968   0.58  0.209    3.18    1x
+A5_pr13_macos_fit     0.0000   0.00   3.23  0.939   0.841    2.121  0.528  0.552  0.980   0.19  0.229    3.28    5x
+A6_pgoc_principled    0.0000   0.00   1.81  0.964   0.959    1.221  0.541  0.558  0.972   0.38  0.143    3.29    1x
+A7_pgoc_cont_y        0.0000   0.00   1.54  0.969   0.977    1.208  0.572  0.565  0.973   0.43  0.143    2.99    1x
+
+--- Dev Inter Variable Weight Progression Distortion (14 ppem) ---
+Ground truth vector ratio: w200/w400=0.527, w700/w400=1.524
+  A1_stock_srgb        w200/w400=0.508 ( -3.8%)  w700/w400=1.529 ( +0.3%)
+  A2_stock_linear      w200/w400=0.399 (-24.4%)  w700/w400=1.798 (+18.0%)
+  A3_coverage_only     w200/w400=0.492 ( -6.7%)  w700/w400=1.631 ( +7.0%)
+  A4_legacy_coretext   w200/w400=0.541 ( +2.5%)  w700/w400=1.515 ( -0.6%)
+  A5_pr13_macos_fit    w200/w400=0.449 (-14.8%)  w700/w400=1.658 ( +8.8%)
+  A6_pgoc_principled   w200/w400=0.493 ( -6.5%)  w700/w400=1.479 ( -3.0%)
+  A7_pgoc_cont_y       w200/w400=0.491 ( -6.9%)  w700/w400=1.479 ( -3.0%)
+
+--- DEV CORPUS: Small (10-16 ppem) vs Retina UI (20-28 ppem) vs Display (32 ppem) ---
+  Band 10-16 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 2.85%  Ink/GT=0.961  WoB/BoW=1.071  ShH=0.533  CntOp=0.960
+    A2_stock_linear      dx=0.000px  PhCV= 7.84%  Ink/GT=0.620  WoB/BoW=2.391  ShH=0.421  CntOp=0.980
+    A3_coverage_only     dx=0.000px  PhCV= 5.70%  Ink/GT=0.805  WoB/BoW=1.784  ShH=0.426  CntOp=0.962
+    A4_legacy_coretext   dx=0.251px  PhCV= 3.47%  Ink/GT=0.989  WoB/BoW=1.621  ShH=0.496  CntOp=0.949
+    A5_pr13_macos_fit    dx=0.153px  PhCV= 6.20%  Ink/GT=0.751  WoB/BoW=2.559  ShH=0.464  CntOp=0.971
+    A6_pgoc_principled   dx=0.164px  PhCV= 3.41%  Ink/GT=0.960  WoB/BoW=1.289  ShH=0.501  CntOp=0.956
+    A7_pgoc_cont_y       dx=0.164px  PhCV= 2.87%  Ink/GT=0.997  WoB/BoW=1.262  ShH=0.563  CntOp=0.959
+  Band 20-28 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 0.24%  Ink/GT=0.979  WoB/BoW=1.039  ShH=0.605  CntOp=0.987
+    A2_stock_linear      dx=0.000px  PhCV= 0.78%  Ink/GT=0.768  WoB/BoW=1.643  ShH=0.577  CntOp=0.993
+    A3_coverage_only     dx=0.000px  PhCV= 0.56%  Ink/GT=0.876  WoB/BoW=1.417  ShH=0.534  CntOp=0.988
+    A4_legacy_coretext   dx=0.219px  PhCV= 0.20%  Ink/GT=0.983  WoB/BoW=1.344  ShH=0.573  CntOp=0.987
+    A5_pr13_macos_fit    dx=0.282px  PhCV= 0.34%  Ink/GT=0.916  WoB/BoW=1.755  ShH=0.591  CntOp=0.988
+    A6_pgoc_principled   dx=0.130px  PhCV= 0.25%  Ink/GT=0.958  WoB/BoW=1.164  ShH=0.578  CntOp=0.988
+    A7_pgoc_cont_y       dx=0.130px  PhCV= 0.25%  Ink/GT=0.958  WoB/BoW=1.164  ShH=0.579  CntOp=0.988
+  Band 32 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 0.08%  Ink/GT=0.985  WoB/BoW=1.029  ShH=0.607  CntOp=0.988
+    A2_stock_linear      dx=0.000px  PhCV= 0.22%  Ink/GT=0.825  WoB/BoW=1.444  ShH=0.601  CntOp=0.993
+    A3_coverage_only     dx=0.000px  PhCV= 0.16%  Ink/GT=0.906  WoB/BoW=1.304  ShH=0.547  CntOp=0.990
+    A4_legacy_coretext   dx=0.014px  PhCV= 0.06%  Ink/GT=0.900  WoB/BoW=1.278  ShH=0.582  CntOp=0.991
+    A5_pr13_macos_fit    dx=0.376px  PhCV= 0.05%  Ink/GT=0.980  WoB/BoW=1.467  ShH=0.598  CntOp=0.988
+    A6_pgoc_principled   dx=0.097px  PhCV= 0.09%  Ink/GT=0.955  WoB/BoW=1.124  ShH=0.584  CntOp=0.990
+    A7_pgoc_cont_y       dx=0.097px  PhCV= 0.09%  Ink/GT=0.955  WoB/BoW=1.124  ShH=0.584  CntOp=0.990
+
+================ HELD-OUT CORPUS (25 FACES × 8 SIZES) ================
+Arch                  MaxAdv  Clip%  PhCV%  PeakC  Ink/GT  WoB/BoW    ShH    ShV  CntOp  Plug%  dx_px    us/g Cache
+-------------------------------------------------------------------------------------------------------------------
+A1_stock_srgb         0.0000   0.00   1.04  0.981   0.975    1.047  0.569  0.594  0.977   0.43  0.000    1.45    1x
+A2_stock_linear       0.0000   0.00   3.27  0.937   0.728    1.851  0.511  0.554  0.987   0.36  0.000    1.41    1x
+A3_coverage_only      0.0000   0.00   2.39  0.952   0.857    1.525  0.484  0.516  0.976   0.36  0.000    1.39    1x
+A4_legacy_coretext    0.0000   0.00   1.24  0.983   0.975    1.431  0.530  0.566  0.967   0.42  0.195    2.40    1x
+A5_pr13_macos_fit     0.0000   0.00   2.41  0.963   0.855    1.999  0.529  0.571  0.981   0.43  0.229    2.57    5x
+A6_pgoc_principled    0.0000   0.00   1.24  0.981   0.962    1.198  0.538  0.571  0.973   0.43  0.138    2.56    1x
+A7_pgoc_cont_y        0.0000   0.00   1.02  0.984   0.982    1.186  0.563  0.577  0.972   0.43  0.136    2.35    1x
+A8_g3_ref_opt         0.0000   0.00   1.29  0.980   0.959    1.200  0.538  0.570  0.974   0.43  0.127   95.11    1x
+PGOC_Off              0.0000   0.00   1.87  0.963   0.869    1.220  0.529  0.560  0.981   0.43  0.000    1.54    1x
+PGOC_Light            0.0000   0.00   1.55  0.973   0.914    1.208  0.534  0.566  0.977   0.43  0.069    2.60    1x
+PGOC_Strong           0.0000   0.00   0.96  0.987   1.009    1.189  0.541  0.574  0.969   0.43  0.204    2.55    1x
+
+--- HELD-OUT CORPUS: Small (10-16 ppem) vs Retina UI (20-28 ppem) vs Display (32 ppem) ---
+  Band 10-16 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 2.05%  Ink/GT=0.965  WoB/BoW=1.063  ShH=0.535  CntOp=0.966
+    A2_stock_linear      dx=0.000px  PhCV= 6.39%  Ink/GT=0.649  WoB/BoW=2.197  ShH=0.444  CntOp=0.983
+    A3_coverage_only     dx=0.000px  PhCV= 4.67%  Ink/GT=0.816  WoB/BoW=1.707  ShH=0.436  CntOp=0.964
+    A4_legacy_coretext   dx=0.266px  PhCV= 2.46%  Ink/GT=1.003  WoB/BoW=1.563  ShH=0.496  CntOp=0.947
+    A5_pr13_macos_fit    dx=0.153px  PhCV= 4.79%  Ink/GT=0.769  WoB/BoW=2.387  ShH=0.474  CntOp=0.974
+    A6_pgoc_principled   dx=0.164px  PhCV= 2.45%  Ink/GT=0.964  WoB/BoW=1.259  ShH=0.503  CntOp=0.959
+    A7_pgoc_cont_y       dx=0.161px  PhCV= 2.02%  Ink/GT=1.004  WoB/BoW=1.235  ShH=0.553  CntOp=0.957
+    A8_g3_ref_opt        dx=0.147px  PhCV= 2.54%  Ink/GT=0.957  WoB/BoW=1.262  ShH=0.504  CntOp=0.961
+    PGOC_Off             dx=0.000px  PhCV= 3.67%  Ink/GT=0.829  WoB/BoW=1.295  ShH=0.485  CntOp=0.973
+    PGOC_Light           dx=0.083px  PhCV= 3.05%  Ink/GT=0.895  WoB/BoW=1.276  ShH=0.495  CntOp=0.966
+    PGOC_Strong          dx=0.242px  PhCV= 1.91%  Ink/GT=1.032  WoB/BoW=1.245  ShH=0.510  CntOp=0.952
+  Band 20-28 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 0.04%  Ink/GT=0.983  WoB/BoW=1.034  ShH=0.597  CntOp=0.989
+    A2_stock_linear      dx=0.000px  PhCV= 0.20%  Ink/GT=0.793  WoB/BoW=1.548  ShH=0.570  CntOp=0.992
+    A3_coverage_only     dx=0.000px  PhCV= 0.14%  Ink/GT=0.890  WoB/BoW=1.370  ShH=0.526  CntOp=0.989
+    A4_legacy_coretext   dx=0.165px  PhCV= 0.02%  Ink/GT=0.962  WoB/BoW=1.318  ShH=0.559  CntOp=0.988
+    A5_pr13_macos_fit    dx=0.282px  PhCV= 0.04%  Ink/GT=0.925  WoB/BoW=1.675  ShH=0.579  CntOp=0.989
+    A6_pgoc_principled   dx=0.119px  PhCV= 0.03%  Ink/GT=0.959  WoB/BoW=1.146  ShH=0.568  CntOp=0.989
+    A7_pgoc_cont_y       dx=0.119px  PhCV= 0.03%  Ink/GT=0.960  WoB/BoW=1.146  ShH=0.568  CntOp=0.989
+    A8_g3_ref_opt        dx=0.113px  PhCV= 0.05%  Ink/GT=0.960  WoB/BoW=1.147  ShH=0.568  CntOp=0.989
+    PGOC_Off             dx=0.000px  PhCV= 0.10%  Ink/GT=0.902  WoB/BoW=1.155  ShH=0.567  CntOp=0.990
+    PGOC_Light           dx=0.060px  PhCV= 0.06%  Ink/GT=0.929  WoB/BoW=1.151  ShH=0.568  CntOp=0.990
+    PGOC_Strong          dx=0.178px  PhCV= 0.02%  Ink/GT=0.989  WoB/BoW=1.142  ShH=0.567  CntOp=0.988
+  Band 32 ppem:
+    A1_stock_srgb        dx=0.000px  PhCV= 0.00%  Ink/GT=0.989  WoB/BoW=1.025  ShH=0.615  CntOp=0.983
+    A2_stock_linear      dx=0.000px  PhCV= 0.00%  Ink/GT=0.846  WoB/BoW=1.376  ShH=0.599  CntOp=0.985
+    A3_coverage_only     dx=0.000px  PhCV= 0.00%  Ink/GT=0.919  WoB/BoW=1.264  ShH=0.550  CntOp=0.984
+    A4_legacy_coretext   dx=0.000px  PhCV= 0.00%  Ink/GT=0.904  WoB/BoW=1.245  ShH=0.583  CntOp=0.985
+    A5_pr13_macos_fit    dx=0.376px  PhCV= 0.00%  Ink/GT=0.986  WoB/BoW=1.422  ShH=0.599  CntOp=0.983
+    A6_pgoc_principled   dx=0.088px  PhCV= 0.00%  Ink/GT=0.958  WoB/BoW=1.109  ShH=0.587  CntOp=0.984
+    A7_pgoc_cont_y       dx=0.088px  PhCV= 0.00%  Ink/GT=0.958  WoB/BoW=1.109  ShH=0.587  CntOp=0.984
+    A8_g3_ref_opt        dx=0.088px  PhCV= 0.00%  Ink/GT=0.962  WoB/BoW=1.109  ShH=0.589  CntOp=0.984
+    PGOC_Off             dx=0.000px  PhCV= 0.00%  Ink/GT=0.928  WoB/BoW=1.113  ShH=0.589  CntOp=0.984
+    PGOC_Light           dx=0.044px  PhCV= 0.00%  Ink/GT=0.941  WoB/BoW=1.111  ShH=0.589  CntOp=0.984
+    PGOC_Strong          dx=0.131px  PhCV= 0.00%  Ink/GT=0.974  WoB/BoW=1.107  ShH=0.586  CntOp=0.983
+
+--- Held-Out Critical Subgroups ---
+  Pixel-Aligned (Unbroken):
+    A1_stock_srgb        dx=0.000  Ink/GT=0.986  WoB/BoW=1.037  CntOp=0.931  Plug%=  5.4  PixMod%= 0.00
+    A2_stock_linear      dx=0.000  Ink/GT=0.777  WoB/BoW=1.587  CntOp=0.941  Plug%=  5.4  PixMod%=61.39
+    A3_coverage_only     dx=0.000  Ink/GT=0.853  WoB/BoW=1.439  CntOp=0.934  Plug%=  5.4  PixMod%=56.60
+    A4_legacy_coretext   dx=0.219  Ink/GT=0.996  WoB/BoW=1.365  CntOp=0.919  Plug%=  5.4  PixMod%=66.10
+    A5_pr13_macos_fit    dx=0.229  Ink/GT=0.888  WoB/BoW=1.818  CntOp=0.932  Plug%=  5.4  PixMod%=65.67
+    A6_pgoc_principled   dx=0.104  Ink/GT=0.980  WoB/BoW=1.125  CntOp=0.929  Plug%=  5.4  PixMod%=49.32
+    A7_pgoc_cont_y       dx=0.104  Ink/GT=0.980  WoB/BoW=1.122  CntOp=0.929  Plug%=  5.4  PixMod%=48.84
+    A8_g3_ref_opt        dx=0.092  Ink/GT=0.973  WoB/BoW=1.125  CntOp=0.930  Plug%=  5.4  PixMod%=58.24
+  Dense CJK (Noto Serif CJK Bold):
+    A1_stock_srgb        dx=0.000  Ink/GT=0.970  WoB/BoW=1.060  CntOp=0.900  Plug%=  0.0  PixMod%= 0.00
+    A2_stock_linear      dx=0.000  Ink/GT=0.685  WoB/BoW=2.017  CntOp=0.951  Plug%=  0.0  PixMod%= 0.00
+    A3_coverage_only     dx=0.000  Ink/GT=0.837  WoB/BoW=1.622  CntOp=0.905  Plug%=  0.0  PixMod%= 0.00
+    A4_legacy_coretext   dx=0.145  Ink/GT=0.944  WoB/BoW=1.498  CntOp=0.877  Plug%=  1.6  PixMod%= 0.00
+    A5_pr13_macos_fit    dx=0.229  Ink/GT=0.841  WoB/BoW=2.103  CntOp=0.916  Plug%=  0.0  PixMod%= 0.00
+    A6_pgoc_principled   dx=0.126  Ink/GT=0.917  WoB/BoW=1.248  CntOp=0.898  Plug%=  0.0  PixMod%= 0.00
+    A7_pgoc_cont_y       dx=0.126  Ink/GT=0.917  WoB/BoW=1.245  CntOp=0.902  Plug%=  0.0  PixMod%= 0.00
+    A8_g3_ref_opt        dx=0.109  Ink/GT=0.933  WoB/BoW=1.247  CntOp=0.896  Plug%=  0.0  PixMod%= 0.00
+  Arabic Nastaliq:
+    A1_stock_srgb        dx=0.000  Ink/GT=0.974  WoB/BoW=1.053  CntOp=0.971  Plug%=  0.0  PixMod%= 0.00
+    A2_stock_linear      dx=0.000  Ink/GT=0.699  WoB/BoW=1.987  CntOp=0.987  Plug%=  0.0  PixMod%= 0.00
+    A3_coverage_only     dx=0.000  Ink/GT=0.849  WoB/BoW=1.601  CntOp=0.958  Plug%=  0.0  PixMod%= 0.00
+    A4_legacy_coretext   dx=0.219  Ink/GT=0.978  WoB/BoW=1.495  CntOp=0.937  Plug%=  0.0  PixMod%= 0.00
+    A5_pr13_macos_fit    dx=0.229  Ink/GT=0.838  WoB/BoW=2.155  CntOp=0.971  Plug%=  0.0  PixMod%= 0.00
+    A6_pgoc_principled   dx=0.163  Ink/GT=0.978  WoB/BoW=1.223  CntOp=0.948  Plug%=  0.0  PixMod%= 0.00
+    A7_pgoc_cont_y       dx=0.163  Ink/GT=0.977  WoB/BoW=1.220  CntOp=0.939  Plug%=  0.0  PixMod%= 0.00
+    A8_g3_ref_opt        dx=0.120  Ink/GT=0.964  WoB/BoW=1.226  CntOp=0.953  Plug%=  0.0  PixMod%= 0.00
+  High-Contrast Display/Heavy:
+    A1_stock_srgb        dx=0.000  Ink/GT=0.983  WoB/BoW=1.032  CntOp=0.967  Plug%=  0.0  PixMod%= 0.00
+    A2_stock_linear      dx=0.000  Ink/GT=0.809  WoB/BoW=1.514  CntOp=0.984  Plug%=  0.0  PixMod%= 0.00
+    A3_coverage_only     dx=0.000  Ink/GT=0.901  WoB/BoW=1.346  CntOp=0.967  Plug%=  0.0  PixMod%= 0.00
+    A4_legacy_coretext   dx=0.162  Ink/GT=0.978  WoB/BoW=1.306  CntOp=0.952  Plug%=  0.0  PixMod%= 0.00
+    A5_pr13_macos_fit    dx=0.229  Ink/GT=0.901  WoB/BoW=1.666  CntOp=0.976  Plug%=  0.0  PixMod%= 0.00
+    A6_pgoc_principled   dx=0.102  Ink/GT=0.958  WoB/BoW=1.139  CntOp=0.961  Plug%=  0.0  PixMod%= 0.00
+    A7_pgoc_cont_y       dx=0.102  Ink/GT=0.970  WoB/BoW=1.134  CntOp=0.959  Plug%=  0.0  PixMod%= 0.00
+    A8_g3_ref_opt        dx=0.098  Ink/GT=0.961  WoB/BoW=1.139  CntOp=0.965  Plug%=  0.0  PixMod%= 0.00
+  Condensed (Nimbus Narrow):
+    A1_stock_srgb        dx=0.000  Ink/GT=0.977  WoB/BoW=1.046  CntOp=0.989  Plug%=  0.0  PixMod%= 0.00
+    A2_stock_linear      dx=0.000  Ink/GT=0.730  WoB/BoW=1.829  CntOp=0.995  Plug%=  0.0  PixMod%= 0.00
+    A3_coverage_only     dx=0.000  Ink/GT=0.858  WoB/BoW=1.513  CntOp=0.987  Plug%=  0.0  PixMod%= 0.00
+    A4_legacy_coretext   dx=0.194  Ink/GT=0.974  WoB/BoW=1.418  CntOp=0.982  Plug%=  0.0  PixMod%= 0.00
+    A5_pr13_macos_fit    dx=0.229  Ink/GT=0.853  WoB/BoW=1.965  CntOp=0.992  Plug%=  0.0  PixMod%= 0.00
+    A6_pgoc_principled   dx=0.150  Ink/GT=0.973  WoB/BoW=1.193  CntOp=0.986  Plug%=  0.0  PixMod%= 0.00
+    A7_pgoc_cont_y       dx=0.150  Ink/GT=1.008  WoB/BoW=1.184  CntOp=0.981  Plug%=  0.0  PixMod%= 0.00
+    A8_g3_ref_opt        dx=0.132  Ink/GT=0.960  WoB/BoW=1.197  CntOp=0.988  Plug%=  0.0  PixMod%= 0.00
+[OK] Rendered charts/size_continuity_curves.png
+[OK] Rendered charts/heldout_pareto_and_counters.png
+[OK] Rendered charts/synthetic_fixtures_summary.png
