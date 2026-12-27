@@ -39,3 +39,7 @@ required-features = ["skrifa"]
 [[example]]
 name = "need_eval"
 required-features = ["skrifa"]
+
+[[example]]
+name = "autoneed_prod_audit"
+required-features = ["skrifa"]
