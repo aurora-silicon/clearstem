@@ -20,6 +20,7 @@
 
 pub mod darken;
 pub mod mode;
+pub mod macos;
 pub mod wgsl;
 
 #[cfg(feature = "skrifa")]

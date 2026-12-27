@@ -1,0 +1,170 @@
+diff --git a/src/cairo-ft-font.c b/src/cairo-ft-font.c
+index b9bdf81..fe1da63 100644
+--- a/src/cairo-ft-font.c
++++ b/src/cairo-ft-font.c
+@@ -57,6 +57,10 @@
+ #include <ft2build.h>
+ #include FT_FREETYPE_H
+ #include FT_OUTLINE_H
++
++/* Optional Linux extension. No dependency on a patched FreeType at link time. */
++extern FT_Error FT_Clearstem_Load_Glyph (FT_Face, FT_UInt, FT_Int32, FT_UInt)
++    __attribute__((weak, visibility("default")));
+ #include FT_IMAGE_H
+ #include FT_BITMAP_H
+ #include FT_TRUETYPE_TABLES_H
+@@ -2439,9 +2443,13 @@ _cairo_ft_scaled_glyph_load_glyph (cairo_ft_scaled_font_t *scaled_font,
+         load_flags |= FT_LOAD_NO_SVG;
+ #endif
+ 
+-    error = FT_Load_Glyph (face,
+-			   _cairo_scaled_glyph_index(scaled_glyph),
+-			   load_flags);
++    /* Bits 24..27 are the subpixel phases. Never dilate the UPEM
++     * design-space load Cairo uses for unrounded positioning. */
++    if (FT_Clearstem_Load_Glyph && (use_em_size || (scaled_glyph->hash_entry.hash >> 28)))
++        error = FT_Clearstem_Load_Glyph (face, _cairo_scaled_glyph_index (scaled_glyph),
++                                         load_flags, use_em_size ? 5 : scaled_glyph->hash_entry.hash >> 28);
++    else
++        error = FT_Load_Glyph (face, _cairo_scaled_glyph_index (scaled_glyph), load_flags);
+     /* XXX ignoring all other errors for now.  They are not fatal, typically
+      * just a glyph-not-found. */
+     if (error == FT_Err_Out_Of_Memory)
+@@ -3348,6 +3356,18 @@ _cairo_ft_scaled_glyph_init_metrics (cairo_ft_scaled_font_t  *scaled_font,
+ 				     &scaled_font->base,
+ 				     &fs_metrics);
+ 
++    /* Device-space damage/clipping must cover the brightest bucket even
++     * when the caller measured the run before selecting a source color. */
++    if (FT_Clearstem_Load_Glyph && glyph_priv->format == CAIRO_FT_GLYPH_TYPE_OUTLINE &&
++        fs_metrics.width > 0 && fs_metrics.height > 0) {
++        const char *mode = getenv ("CLEARSTEM_MODE");
++        if (mode && strcmp (mode, "macos") == 0) {
++            scaled_glyph->bbox.p1.x -= CAIRO_FIXED_ONE;
++            scaled_glyph->bbox.p1.y -= CAIRO_FIXED_ONE;
++            scaled_glyph->bbox.p2.x += CAIRO_FIXED_ONE;
++            scaled_glyph->bbox.p2.y += CAIRO_FIXED_ONE;
++        }
++    }
+     return status;
+ }
+ 
+diff --git a/src/cairo-image-compositor.c b/src/cairo-image-compositor.c
+index 8d5d610..70b7a5c 100644
+--- a/src/cairo-image-compositor.c
++++ b/src/cairo-image-compositor.c
+@@ -859,7 +859,7 @@ _cairo_image_compositor_reset_static_data (void)
+ static uint8_t clearstem_cairo_lut[CLEARSTEM_LUMA_BUCKETS][256];
+ static float clearstem_srgb8_to_lin[256];
+ static uint8_t clearstem_lin_to_bucket[4097];
+-static volatile int clearstem_cairo_state = 0; /* 0=uninit, 1=off, 2=on, 3=init */
++static volatile int clearstem_cairo_state = 0; /* 0=uninit, 1=off, 2=LUT, 3=init, 4=geometry */
+ 
+ void
+ _cairo_image_scaled_glyph_fini (cairo_scaled_font_t *scaled_font,
+@@ -929,7 +929,7 @@ static int
+ clearstem_cairo_gamma_init (void)
+ {
+     int state = __atomic_load_n (&clearstem_cairo_state, __ATOMIC_ACQUIRE);
+-    if (state == 1 || state == 2)
++    if (state == 1 || state == 2 || state == 4)
+ 	return state;
+ 
+     {
+@@ -948,8 +948,18 @@ clearstem_cairo_gamma_init (void)
+ 	int mode = 0; /* 0=off, 1=linear (SkMaskGamma), 2=perceptual */
+ 	double p1 = 0.0, p2 = 0.0;
+ 
+-	if (!env || !*env)
+-	    env = getenv ("CLEARSTEM_MODE");
++	const char *preset = getenv ("CLEARSTEM_MODE");
++
++        /* The outline is the only compensation in this mode. */
++        if (preset && strcmp (preset, "macos") == 0) {
++            int i;
++            for (i = 0; i <= 255; i++)
++                clearstem_srgb8_to_lin[i] = clearstem_to_linear (0, i / 255.0);
++            __atomic_store_n (&clearstem_cairo_state, 4, __ATOMIC_RELEASE);
++            return 4;
++        }
++        if (!env || !*env)
++            env = preset;
+ 	if (!env || !*env)
+ 	    env = getenv ("CAIRO_MACOS_GAMMA");
+ 
+@@ -1153,6 +1163,8 @@ composite_glyphs (void				*_dst,
+     pixman_glyph_t *pg;
+     int i;
+     int use_luma_bucket = -1;
++    int state;
++    unsigned long geometry_key = 0;
+ 
+     TRACE ((stderr, "%s\n", __FUNCTION__));
+ 
+@@ -1161,7 +1173,7 @@ composite_glyphs (void				*_dst,
+ 	_src != NULL &&
+ 	_src->backend == &_cairo_image_source_backend &&
+ 	((cairo_image_source_t *) _src)->has_solid_luma &&
+-	clearstem_cairo_gamma_init () == 2) {
++	(state = clearstem_cairo_gamma_init ()) >= 2) {
+ 	const cairo_image_source_t *src_img = (const cairo_image_source_t *) _src;
+ 	float y_lin = 0.2126f * clearstem_srgb8_to_lin[src_img->solid_r]
+ 		    + 0.7152f * clearstem_srgb8_to_lin[src_img->solid_g]
+@@ -1169,7 +1181,18 @@ composite_glyphs (void				*_dst,
+ 	int idx = (int) (y_lin * 4096.0f + 0.5f);
+ 	if (idx < 0) idx = 0;
+ 	if (idx > 4096) idx = 4096;
+-	use_luma_bucket = clearstem_lin_to_bucket[idx];
++        if (state == 4) {
++            if (cairo_scaled_font_get_type (info->font) == CAIRO_FONT_TYPE_FT) {
++                /* At most five masks, shared across destinations. */
++                const uint8_t *rgb = src_img->unassociated;
++                y_lin = 0.2126 * clearstem_srgb8_to_lin[rgb[0]]
++                      + 0.7152 * clearstem_srgb8_to_lin[rgb[1]]
++                      + 0.0722 * clearstem_srgb8_to_lin[rgb[2]];
++                geometry_key = (unsigned long) (4 * y_lin + 0.5) << 28;
++            }
++        } else {
++            use_luma_bucket = clearstem_lin_to_bucket[idx];
++        }
+     }
+ 
+     CAIRO_MUTEX_LOCK (_cairo_glyph_cache_mutex);
+@@ -1200,7 +1223,7 @@ composite_glyphs (void				*_dst,
+         xphase = PHASE(info->glyphs[i].x);
+         yphase = PHASE(info->glyphs[i].y);
+ 
+-	base_index = base_index | (xphase << 24) | (yphase << 26);
++	base_index |= (xphase << 24) | (yphase << 26) | geometry_key;
+ 	cache_key = (uintptr_t) base_index;
+ 	if (use_luma_bucket >= 0)
+ 	    cache_key |= ((uintptr_t) (use_luma_bucket + 1) << 28);
+diff --git a/src/cairo-image-source.c b/src/cairo-image-source.c
+index fad622a..59e104b 100644
+--- a/src/cairo-image-source.c
++++ b/src/cairo-image-source.c
+@@ -1651,8 +1651,12 @@ _cairo_image_source_create_for_pattern (cairo_surface_t *dst,
+     source->is_opaque_solid =
+ 	pattern == NULL || _cairo_pattern_is_opaque_solid (pattern);
+ 
++    memset (source->unassociated, 255, sizeof (source->unassociated));
+     if (pattern != NULL && pattern->type == CAIRO_PATTERN_TYPE_SOLID) {
+ 	const cairo_solid_pattern_t *solid = (const cairo_solid_pattern_t *) pattern;
++        source->unassociated[0] = (uint8_t) (solid->color.red * 255 + 0.5);
++        source->unassociated[1] = (uint8_t) (solid->color.green * 255 + 0.5);
++        source->unassociated[2] = (uint8_t) (solid->color.blue * 255 + 0.5);
+ 	source->solid_r = (uint8_t) (solid->color.red_short >> 8);
+ 	source->solid_g = (uint8_t) (solid->color.green_short >> 8);
+ 	source->solid_b = (uint8_t) (solid->color.blue_short >> 8);
+diff --git a/src/cairo-image-surface-private.h b/src/cairo-image-surface-private.h
+index 22fcb28..2269697 100644
+--- a/src/cairo-image-surface-private.h
++++ b/src/cairo-image-surface-private.h
+@@ -88,6 +88,7 @@ typedef struct _cairo_image_source {
+     pixman_image_t *pixman_image;
+     unsigned is_opaque_solid : 1;
+     unsigned has_solid_luma : 1;
++    uint8_t unassociated[3];
+     uint8_t solid_r;
+     uint8_t solid_g;
+     uint8_t solid_b;

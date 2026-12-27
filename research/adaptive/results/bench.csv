@@ -1,0 +1,7 @@
+mode,colors,first_pass_us_per_glyph,warm_us_per_glyph,live_heap_delta_KiB
+stock,1,9.7357,0.2911,436.2
+coretext,1,16.7366,0.2899,442.3
+macos,1,13.5939,0.2957,439.9
+stock,5,2.4688,0.2874,436.2
+coretext,5,4.5735,0.2861,656.5
+macos,5,11.8758,0.2964,1142.2

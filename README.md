@@ -71,6 +71,19 @@ All three library patches are **strictly opt-in**: when no Clearstem environment
 
 ---
 
+## Experimental adaptive smoothing
+
+After building all three patch series, run `clearstem preset macos` or
+`clearstem preset macos 0.5` for half strength. Restart the application with
+the new environment. The default preset remains `coretext`. Setting up the
+`macos` preset preserves your desktop font choices and Fontconfig aliases.
+
+The experiment fits the effective stroke widths measured in [PR #10](https://github.com/aurora-silicon/clearstem/pull/10).
+It uses physical raster size and five foreground luminance levels in Cairo
+and GTK4. FreeType clients without foreground information get the dark-text
+curve. See [measurements, images and renderer limits](research/adaptive/README.md)
+before trying it.
+
 ## Quick Setup
 
 ### Arch Linux (GNOME, KDE Plasma, Hyprland, Sway, Niri, Omarchy)
@@ -84,14 +97,14 @@ cd clearstem
 Log out and back in (or restart apps) to pick up the new libraries.
 
 Useful flags:
-- `--preset coretext|oled|accurate|retina|stock` — pick initial mode (default: `coretext`; use `oled` for QD-OLED anti-bloom)
+- `--preset coretext|oled|accurate|retina|stock|macos` — pick initial mode (default: `coretext`; use `oled` for QD-OLED anti-bloom)
 - `--desktop gnome|kde|hyprland|all` — override auto-detection
 - `--keep-fonts` — keep your current UI/mono font families (apply rendering & AA only)
 - `--no-gtk4` — skip building `gtk4-clearstem` (FreeType + Cairo only)
 
 ### GNOME & KDE Plasma on Other Distros (Fedora, Debian/Ubuntu, NixOS)
 
-1. Apply the standalone `-p1` patches in `patches/freetype2/`, `patches/cairo/`, and `patches/gtk4/` to FreeType 2.15.x, Cairo 1.18.x, and GTK 4.24.x.
+1. Apply the `-p1` patches in numerical order within each series in `patches/freetype2/`, `patches/cairo/`, and `patches/gtk4/` to FreeType 2.15.x, Cairo 1.18.x, and GTK 4.24.x.
 2. Install fonts (`Inter`, `Source Serif 4`, `GeistMono Nerd Font` — or pass `--keep-fonts`).
 3. Run the desktop configurator:
    ```bash
@@ -180,7 +193,8 @@ What the current regression suite verifies:
 | :--- | :--- |
 | **GTK4 / libadwaita** (GNOME apps, Nautilus, Ptyxis) | FreeType stem darkening + `gtk4-clearstem` GPU linear-light or perceptual shader (zero double-correction). |
 | **GTK3 / Pango / Cairo / GNOME Shell** | FreeType stem darkening + `cairo-clearstem` 16-bucket cached Pixman masks. |
-| **Chrome, Chromium, Electron, WebKitGTK** | FreeType stem darkening (`CLEARSTEM_FT_GAMMA=1.0`) + Skia's own `SkMaskGamma` (**zero double-gamma**). |
+| **Firefox on Linux** | WebRender can use system FreeType for outlines. Its coverage controls are separate. The [optional Firefox patch and test results](research/adaptive/README.md#firefox-and-webrender) cover both `coretext` and `macos`. |
+| **Chrome, Chromium, Electron, WebKitGTK** | Depends on the build and text backend. [Skia with Fontations](research/fontations/pipeline-architecture.md) can bypass FreeType entirely. |
 | **KDE Plasma / Qt6 Quick / Quickshell** | FreeType stem darkening + `QML_DISABLE_DISTANCEFIELD=1` + `PassThrough` fractional scaling. |
 | **Rust / Linebender (`parley`, `skrifa`, `swash`, `vello`)** | Pure-Rust companion crate [`rust/clearstem/`](rust/clearstem/README.md) (`#![forbid(unsafe_code)]`) with Parley 0.14 helpers, `skrifa::OutlinePen` emboldening, `swash` integration, true per-channel linear blending, and WGSL snippets. |
 | **GPU Terminals** (Kitty, Foot, Ghostty, Alacritty) | FreeType stem darkening + Fontconfig (`hintnone`, `rgba=none`); each terminal keeps its own GPU blending with **zero double-gamma** (statically bundled FreeType builds excluded). |
@@ -208,7 +222,8 @@ For pure-Rust UI/text stacks using [`parley`](https://github.com/linebender/parl
 | Variable | Default (Unset) | Description |
 | :--- | :--- | :--- |
 | `FREETYPE_PROPERTIES` | *(upstream)* | Native FreeType driver properties: `truetype:no-stem-darkening=0` and `truetype:darkening-parameters=500,325,1000,250,1667,200,2333,0` (alongside `cff`, `type1`, `t1cid`, `autofitter`). |
-| `CLEARSTEM_MODE` | `off` (opt-in) | Unified Cairo + GTK4 coverage mode: `stock` \| `accurate` \| `coretext` \| `oled` \| `retina` \| `linear:<gamma>,<contrast>` \| `perceptual:<dark>,<light>`. |
+| `CLEARSTEM_SMOOTHING` | `1` | Experimental `macos` multiplier from 0 to 2, up to three decimal places. |
+| `CLEARSTEM_MODE` | `off` (opt-in) | Mode for Cairo + GTK4, plus FreeType in `macos` mode. Choose `macos` \| `stock` \| `accurate` \| `coretext` \| `oled` \| `retina` \| `linear:<gamma>,<contrast>` \| `perceptual:<dark>,<light>`. |
 | `CLEARSTEM_CAIRO_GAMMA` | *(falls back to `CLEARSTEM_MODE`)* | Cairo-specific override (accepts any `CLEARSTEM_MODE` value or legacy `<dark>,<light>`). |
 | `CLEARSTEM_GTK_GAMMA` | *(falls back to `CLEARSTEM_MODE`)* | GTK4 GSK shader override (accepts any `CLEARSTEM_MODE` value or legacy `<dark>,<light>`). |
 | `CLEARSTEM_DARKEN` | `0` (opt-in) | Legacy TrueType stem-darkening scale (`0..2.5`) used when `truetype:no-stem-darkening` is not set via FreeType properties. |

@@ -1,0 +1,5 @@
+model,colors,masks,A8_bytes,fill_us_per_request,read_us_per_request
+geometry,1,94,20072,1.3442,0.0616
+hybrid,1,94,20072,1.2942,0.0612
+geometry,5,470,104905,1.399,0.0638
+hybrid,5,94,20072,0.2622,0.0615

@@ -1,7 +1,7 @@
 # Maintainer: Aurora Silicon <https://github.com/aurora-silicon/clearstem>
 pkgname=freetype2-clearstem
 pkgver=2.15.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Font rasterization library with Clearstem native TrueType stem-darkening properties"
 url="https://github.com/aurora-silicon/clearstem"
 arch=(x86_64 aarch64)
@@ -34,9 +34,11 @@ source=(
   0002-Enable-subpixel-rendering.patch
   0003-Enable-long-PCF-family-names.patch
   0004-clearstem-stem-darkening-and-gamma.patch
+  0005-clearstem-macos-experimental.patch
 )
 b2sums=(
   'b49bbcf6eae90159b8c3f315a8175d23a0c6a8f8574361aaff1b05d19984b31c000c1d637ba128e6f2f09d984d583f36cc7dd84e196152214f6fc8bed20e810d'
+  'SKIP'
   'SKIP'
   'SKIP'
   'SKIP'
@@ -51,6 +53,7 @@ prepare() {
   patch -Np1 -i ../0002-Enable-subpixel-rendering.patch
   patch -Np1 -i ../0003-Enable-long-PCF-family-names.patch
   patch -Np1 -i ../0004-clearstem-stem-darkening-and-gamma.patch
+  patch -Np1 -i ../0005-clearstem-macos-experimental.patch
 }
 
 build() {

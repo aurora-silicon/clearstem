@@ -155,6 +155,10 @@ static int run_gtk_child(const char *backend,
     unsetenv("CLEARSTEM_FT_GAMMA");
     unsetenv("FREETYPE_MACOS_GAMMA");
     unsetenv("FREETYPE_PROPERTIES");
+    if (gtk_env && !strcmp(gtk_env, "macos")) {
+      setenv("CLEARSTEM_MODE", "macos", 1);
+      setenv("CLEARSTEM_SMOOTHING", "1", 1);
+    }
     if (gtk_env) setenv("CLEARSTEM_GTK_GAMMA", gtk_env, 1);
     if (cairo_env) setenv("CLEARSTEM_CAIRO_GAMMA", cairo_env, 1);
 
@@ -233,6 +237,20 @@ static int verify_backend(const char *backend, int strict,
   /* Zero double-correction test: GTK=accurate while Cairo=oled! */
   if (run_gtk_child(backend, "accurate", "oled", &g_nodbl, &c_nodbl) != 0) return 1;
 
+  RenderStats g_mac, c_mac, g_conflict, c_conflict;
+  if (run_gtk_child(backend, "macos", "0", &g_mac, &c_mac) ||
+      run_gtk_child(backend, "macos", "oled", &g_conflict, &c_conflict)) return 1;
+  printf("[%s] macos black/blue/white GTK %.4f %.4f %.4f Cairo %.4f %.4f %.4f\n",
+         backend, g_mac.bow_ink, g_mac.blue_ink, g_mac.wob_ink,
+         c_mac.bow_ink, c_mac.blue_ink, c_mac.wob_ink);
+  if (!(g_mac.wob_ink > g_mac.blue_ink && g_mac.blue_ink > g_mac.bow_ink &&
+        g_mac.bow_ink > g_stock.bow_ink) ||
+      fabs(g_mac.wob_ink - g_conflict.wob_ink) > 0.001 ||
+      fabs(c_mac.bow_ink - c_conflict.bow_ink) > 0.001) {
+    fprintf(stderr, "FAIL: [%s] macos foreground routing or double correction\n", backend);
+    fails++;
+  }
+
   *acc_out = g_acc;
   *oled_out = g_oled;
 
@@ -285,8 +303,9 @@ static int verify_backend(const char *backend, int strict,
     { "accurate", g_acc, c_acc },
     { "coretext", g_ct, c_ct },
     { "oled", g_oled, c_oled },
+    { "macos", g_mac, c_mac },
   };
-  for (size_t i = 0; i < 4; i++) {
+  for (size_t i = 0; i < sizeof(pairs) / sizeof(*pairs); i++) {
     double d_bow  = fabs(pairs[i].g.bow_ink  - pairs[i].c.bow_ink)  / fmax(1.0, pairs[i].c.bow_ink);
     double d_wob  = fabs(pairs[i].g.wob_ink  - pairs[i].c.wob_ink)  / fmax(1.0, pairs[i].c.wob_ink);
     double d_blue = fabs(pairs[i].g.blue_ink - pairs[i].c.blue_ink) / fmax(1.0, pairs[i].c.blue_ink);

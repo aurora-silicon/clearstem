@@ -16,7 +16,7 @@ Usage: ./scripts/setup-desktop.sh [options]
 
 Options:
   --desktop <auto|gnome|kde|hyprland|all>                   Target desktop environment (default: auto)
-  --preset <coretext|oled|accurate|retina|stock|balanced>   Initial Clearstem preset (default: coretext)
+  --preset <coretext|oled|accurate|retina|stock|balanced|macos>   Initial Clearstem preset (default: coretext)
   --keep-fonts                                              Skip changing UI font families (apply AA/hinting/env only)
   -h, --help                                                Show this help
 EOF
@@ -445,6 +445,13 @@ configure_omarchy_hyprland() {
 
 TARGETS="$(detect_desktops)"
 echo "==> Detected desktop target(s): $TARGETS"
+
+# Opting into the experiment must never replace the user's own aliases,
+# families, or desktop font sizes. Existing presets retain their setup.
+if [[ "$PRESET" == macos ]]; then
+  install -Dm755 "$ROOT/bin/clearstem" "$HOME/.local/bin/clearstem"
+  exec "$HOME/.local/bin/clearstem" preset macos
+fi
 
 configure_fontconfig
 configure_gtk

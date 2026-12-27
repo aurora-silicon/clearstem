@@ -1,0 +1,143 @@
+diff --git a/gsk/gpu/gskgpucachedglyph.c b/gsk/gpu/gskgpucachedglyph.c
+index 70c28be..252563b 100644
+--- a/gsk/gpu/gskgpucachedglyph.c
++++ b/gsk/gpu/gskgpucachedglyph.c
+@@ -93,6 +93,7 @@ typedef struct
+   PangoFont *font;
+   PangoGlyph glyph;
+   gboolean is_color;
++  guint geometry;
+ } DrawGlyph;
+ 
+ static void
+@@ -117,9 +118,22 @@ draw_glyph (gpointer  data,
+    * (avoiding double-correction if cairo-clearstem is active) and applies
+    * Clearstem coverage correction once in gskgpucolorize.glsl.
+    */
+-  if (!dg->is_color)
+-    cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
+-  cairo_set_source_rgba (cr, 1, 1, 1, 1);
++  if (dg->geometry)
++    {
++      /* Transport linear-Y bucket to Cairo via an opaque sRGB gray on
++       * transparent black. Only alpha is sampled by the colorize shader. */
++      static const double gray[] = { 0, 0.5371, 0.7354, 0.8808, 1 };
++      double c = gray[dg->geometry - 1];
++
++      cairo_set_operator (cr, CAIRO_OPERATOR_OVER);
++      cairo_set_source_rgb (cr, c, c, c);
++    }
++  else
++    {
++      if (!dg->is_color)
++        cairo_set_operator (cr, CAIRO_OPERATOR_SOURCE);
++      cairo_set_source_rgba (cr, 1, 1, 1, 1);
++    }
+ 
+   /* The pango code for drawing hex boxes uses the glyph width */
+   if (dg->glyph & PANGO_GLYPH_UNKNOWN_FLAG)
+@@ -206,6 +220,13 @@ gsk_gpu_cached_glyph_lookup (GskGpuCache            *self,
+   origin.y = floor (ink_rect.y * 1.0 / PANGO_SCALE + subpixel_y);
+   rect.size.width = ceil ((ink_rect.x + ink_rect.width) * 1.0 / PANGO_SCALE + subpixel_x) - origin.x;
+   rect.size.height = ceil ((ink_rect.y + ink_rect.height) * 1.0 / PANGO_SCALE + subpixel_y) - origin.y;
++  if (flags >> 4)
++    {
++      origin.x -= 1;
++      origin.y -= 1;
++      rect.size.width += 2;
++      rect.size.height += 2;
++    }
+   padding = 1;
+ 
+   cache = gsk_gpu_cached_new_from_atlas (self,
+@@ -255,6 +276,7 @@ gsk_gpu_cached_glyph_lookup (GskGpuCache            *self,
+                                 g_memdup2 (&(DrawGlyph) {
+                                   .font = g_object_ref (scaled_font),
+                                   .glyph = glyph,
++                                  .geometry = flags >> 4,
+                                   .is_color = is_color
+                                 }, sizeof (DrawGlyph)),
+                                 draw_glyph_free);
+diff --git a/gsk/gpu/gskgpunodeprocessor.c b/gsk/gpu/gskgpunodeprocessor.c
+index ec4fc8e..cc16134 100644
+--- a/gsk/gpu/gskgpunodeprocessor.c
++++ b/gsk/gpu/gskgpunodeprocessor.c
+@@ -2662,7 +2662,9 @@ clearstem_get_gtk_config (ClearstemGtkConfig *out)
+       if (env == NULL || *env == '\0')
+         env = g_getenv ("CLEARSTEM_CAIRO_GAMMA");
+ 
+-      if (env != NULL && *env != '\0')
++      if (g_strcmp0 (g_getenv ("CLEARSTEM_MODE"), "macos") == 0)
++        cfg.mode = 3;
++      else if (env != NULL && *env != '\0')
+         {
+           if (g_strcmp0 (env, "0") == 0 ||
+               g_strcmp0 (env, "off") == 0 ||
+@@ -2763,7 +2765,7 @@ clearstem_get_gtk_config (ClearstemGtkConfig *out)
+   *out = cfg;
+ }
+ 
+-static void
++static guint
+ clearstem_compute_shader_params (const GdkColor  *color,
+                                  graphene_vec4_t *params_out)
+ {
+@@ -2775,15 +2777,21 @@ clearstem_compute_shader_params (const GdkColor  *color,
+   if (cfg.mode == 0)
+     {
+       graphene_vec4_init (params_out, 0.0f, 1.0f, 0.0f, 0.0f);
+-      return;
++      return 0;
+     }
+ 
+   gdk_color_to_float (color, GDK_COLOR_STATE_SRGB, rgba);
+   y_lin = 0.2126 * clearstem_srgb_to_linear (CLAMP (rgba[0], 0.0f, 1.0f))
+         + 0.7152 * clearstem_srgb_to_linear (CLAMP (rgba[1], 0.0f, 1.0f))
+         + 0.0722 * clearstem_srgb_to_linear (CLAMP (rgba[2], 0.0f, 1.0f));
+-  luma = clearstem_srgb_from_linear (y_lin);
+ 
++  if (cfg.mode == 3)
++    {
++      /* No shader correction. Return 1..5 for the outline cache. */
++      graphene_vec4_init (params_out, 0, 0, 0, 0);
++      return 1 + (guint) floor (4 * y_lin + 0.5);
++    }
++  luma = clearstem_srgb_from_linear (y_lin);
+   if (cfg.mode == 1)
+     {
+       graphene_vec4_init (params_out, 1.0f, (float) luma, cfg.p1, cfg.p2);
+@@ -2793,6 +2801,7 @@ clearstem_compute_shader_params (const GdkColor  *color,
+       float gamma = cfg.p1 + (cfg.p2 - cfg.p1) * (float) luma;
+       graphene_vec4_init (params_out, 2.0f, 1.0f / gamma, 0.0f, 0.0f);
+     }
++  return 0;
+ }
+ 
+ static void
+@@ -2813,6 +2822,7 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+   GdkColorState *acs;
+   GdkColor color2;
+   graphene_vec4_t clearstem_params;
++  guint geometry = 0;
+ 
+   if (gsk_gpu_render_pass_has_opacity (self) &&
+       gsk_text_node_has_color_glyphs (node))
+@@ -2828,7 +2838,7 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+   offset = *gsk_text_node_get_offset (node);
+   hint_style = gsk_text_node_get_font_hint_style (node);
+   color = gsk_text_node_get_gdk_color (node);
+-  clearstem_compute_shader_params (color, &clearstem_params);
++  geometry = clearstem_compute_shader_params (color, &clearstem_params);
+ 
+   acs = gsk_gpu_color_states_find (self->ccs, color);
+   gdk_color_convert (&color2, acs, color);
+@@ -2869,6 +2879,9 @@ gsk_gpu_node_processor_add_glyph_node (GskGpuRenderPass *self,
+       glyph_origin.x = glyph_origin.x / align_scale_x - self->offset.x;
+       glyph_origin.y = glyph_origin.y / align_scale_y - self->offset.y;
+ 
++      /* Flags are already hashed and compared. Low nibble is phase. */
++      if (geometry && !glyphs[i].attr.is_color)
++        flags |= geometry << 4;
+       image = gsk_gpu_cached_glyph_lookup (cache,
+                                            self->frame,
+                                            font,

@@ -15,6 +15,8 @@ pub enum Mode {
     /// Unmodified sRGB alpha compositing (`out = src * a + dst * (1 - a)`).
     #[default]
     Stock,
+    /// Experimental outline-only compensation. Use [crate::macos::Smoothing].
+    Macos,
     /// Skia-style foreground-aware IEC 61966-2-1 linear-light coverage approximation
     /// (`gamma = sRGB`, `contrast = 0.0`). Exact for black-on-white and white-on-black;
     /// cacheable approximation for colored text and arbitrary backgrounds.
@@ -54,6 +56,7 @@ impl Mode {
         match s {
             "" | "0" | "off" | "stock" | "none" => Self::Stock,
             "accurate" | "linear" => Self::Accurate,
+            "macos" => Self::Macos,
             "coretext" => Self::CoreText,
             "oled" | "balanced" | "1" => Self::Oled,
             "retina" => Self::Retina,
@@ -140,7 +143,7 @@ impl Mode {
         }
         let luma = luma.clamp(0.0, 1.0);
         match self {
-            Self::Stock => alpha,
+            Self::Stock | Self::Macos => alpha,
             Self::Accurate => skia_mask_gamma(alpha, luma, 0.0, 0.0),
             Self::CoreText => skia_mask_gamma(alpha, luma, 1.8, 0.25),
             Self::Linear { gamma, contrast } => skia_mask_gamma(alpha, luma, gamma, contrast),

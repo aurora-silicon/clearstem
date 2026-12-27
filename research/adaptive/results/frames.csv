@@ -1,0 +1,7 @@
+mode,polarity,output,renderer,scale,presentations,mean_interval_ms,intervals_over_25ms
+stock,light,eDP-1,GskVulkanRenderer,1.750,76,16.894,1
+stock,dark,eDP-1,GskVulkanRenderer,1.750,77,16.672,0
+coretext,light,eDP-1,GskVulkanRenderer,1.750,77,16.672,0
+coretext,dark,eDP-1,GskVulkanRenderer,1.750,77,16.672,0
+macos,light,eDP-1,GskVulkanRenderer,1.750,77,16.672,0
+macos,dark,eDP-1,GskVulkanRenderer,1.750,77,16.672,0

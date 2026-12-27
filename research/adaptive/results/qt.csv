@@ -1,0 +1,13 @@
+preset,font,weight,advance,black_ink,white_ink
+previous_face,Noto Sans,400,280.2188,2057.992,2057.992
+stock,Inter,400,283.7031,2162.804,2162.804
+coretext,Inter,400,283.7031,2606.514,2606.514
+accurate,Inter,400,283.7031,2162.804,2162.804
+retina,Inter,400,283.7031,2437.110,2437.110
+coverage_only,Inter,400,283.7031,2162.804,2162.804
+macos_half,Inter,400,283.7031,2293.725,2293.725
+macos,Inter,400,283.7031,2489.196,2489.196
+bold,Inter,700,288.9688,3274.820,3274.820
+black,Inter,900,293.5781,4496.141,4496.141
+mono_coretext,GeistMono Nerd Font,400,358.6562,2358.753,2988.110
+mono_macos,GeistMono Nerd Font,400,358.6562,2214.024,2872.318
