@@ -20,6 +20,7 @@
 
 pub mod darken;
 pub mod mode;
+pub mod pgoc;
 pub mod wgsl;
 
 #[cfg(feature = "skrifa")]
@@ -35,4 +36,8 @@ pub use darken::{DarkeningParams, StemDarkening, compute_darkening};
 pub use mode::{
     CoverageLut, LUMA_BUCKETS, Mode, blend_srgb_true_linear, blend_srgb_with_mode,
     srgb_from_linear, srgb_luma_rec709, srgb_to_linear,
+};
+pub use pgoc::{
+    PGOC_WEAK_SRGB_CANDIDATE_STRENGTH, PgocError, PgocMode, PgocParams, PgocResult, PgocScratch,
+    compensate_contours, compute_pgoc_result,
 };

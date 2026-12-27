@@ -100,6 +100,19 @@ Live controls include: font picker (TT, CFF, CFF2 Variable, CJK, pixel-aligned `
 ### Re-Run the Probes
 ```bash
 cd experiments/pgoc
-make all snapshots
+make all test snapshots
 ./pgoc_investigate results/unseen_audit_manifest.tsv results
 ```
+
+---
+
+## 6. Focused FreeType 2.15.0 & Skrifa Integration (Experimental)
+
+See [`MAINTAINER_NOTES.md`](MAINTAINER_NOTES.md) for the full upstream-oriented architecture write-up, hardening matrix, real Pango+Cairo application evaluation, and linear-light vs. sRGB response sweep.
+
+Key additions:
+- **FreeType 2.15.0 patch:** [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) — default OFF, neutral `smooth:optical-compensation` / `smooth:optical-compensation-strength` properties (`FT_Property_Set` & `FREETYPE_PROPERTIES`), zero `libm` dependency, zero new exported symbols, zero toolkit patches, hinting-orthogonal, 1× foreground-agnostic cache semantics.
+- **Skrifa (Fontations) integration:** [`rust/clearstem/src/pgoc.rs`](../../rust/clearstem/src/pgoc.rs) (`#![forbid(unsafe_code)]`, `PgocPen`, `PgocScratch`, `detect_face_pixel_grid`) + [`rust/clearstem/tests/pgoc_skrifa.rs`](../../rust/clearstem/tests/pgoc_skrifa.rs).
+- **Hardening & integration tests:** [`tests/test_pgoc_hardening.c`](tests/test_pgoc_hardening.c) (48 assertions), [`tests/test_ft_patch.c`](tests/test_ft_patch.c) (40 assertions against locally compiled patched `libfreetype.so.6`, bit-exact parity `6391 == 6391`), and `cargo test --all-features` / `--no-default-features` (`RUSTFLAGS="-D warnings"`).
+- **Real Pango+Cairo app evaluation:** [`src/app_eval_pango.c`](src/app_eval_pango.c) & [`results/app_eval/`](results/app_eval/) (`light_5way_pango_cairo.png`, `dark_5way_pango_cairo.png`, `hinting_orthogonality_pango_cairo.png`, `light_zoom2x_crops.png`, `dark_zoom2x_crops.png`).
+- **Linear-light vs. sRGB sweep:** [`src/linear_vs_srgb_sweep.c`](src/linear_vs_srgb_sweep.c) & [`results/app_eval/linear_vs_srgb_sweep.txt`](results/app_eval/linear_vs_srgb_sweep.txt).
