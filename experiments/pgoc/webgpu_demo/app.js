@@ -5,6 +5,20 @@ import {
   srgbFromLinear1,
 } from './webgpu_engine.js';
 
+const VIEW_NAMES = ['split', 'clearstem', 'stock', 'diff'];
+const MODE_SLUGS = ['off', 'auto', 'pgoc', 'hydraulic', 'linear_hdr'];
+
+function track(name, data) {
+  window.ClearstemTelemetry?.track(name, data);
+}
+function trackDebounced(key, name, data, waitMs = 600) {
+  window.ClearstemTelemetry?.trackDebounced(key, name, data, waitMs);
+}
+function viewportClass() {
+  const w = window.innerWidth || 0;
+  return w <= 680 ? 'mobile' : w <= 1080 ? 'tablet' : 'desktop';
+}
+
 const BUNDLED_FONTS = [
   { slot: 0, name: 'Inter Variable — Sans (VF 100–900)', url: './fonts/InterVariable.ttf' },
   { slot: 1, name: 'Source Serif 4 — Editorial CFF', url: './fonts/SourceSerif4-Regular.otf' },
@@ -530,6 +544,8 @@ async function handleFontUpload(file) {
   state.selectedDiag = -1;
   updateFontControls();
   await renderMain();
+  const ext = (file.name.split('.').pop() || 'unknown').toLowerCase().slice(0, 8);
+  track('playground_font', { kind: 'custom_upload', ext });
 }
 
 // ============================================================================
@@ -656,6 +672,12 @@ function showBlindResults() {
   ].map(([k, v]) => `<div class="diag-cell"><span class="diag-k">${k}</span><span class="diag-v">${v}</span></div>`).join('');
 
   $('blind-results-tbody').innerHTML = rowsHtml;
+  track('blind_gauntlet_complete', {
+    trials: state.blindAnswers.length,
+    wins_clearstem: csWins,
+    wins_stock: stockWins,
+    ties,
+  });
 }
 
 function formatBlindMarkdown() {
@@ -687,7 +709,9 @@ function formatBlindMarkdown() {
 function bindUI() {
   // Shell Light / Dark Theme Toggle (independent of specimen FG/BG!)
   $('btn-theme-toggle').addEventListener('click', () => {
-    setShellTheme(state.shellTheme === 'dark' ? 'light' : 'dark');
+    const next = state.shellTheme === 'dark' ? 'light' : 'dark';
+    setShellTheme(next);
+    track('playground_theme_toggle', { theme: next });
   });
 
   // Top Tabs
@@ -701,6 +725,7 @@ function bindUI() {
       document.querySelectorAll('.tab-panel').forEach((p) =>
         p.classList.toggle('active', p.id === `tab-${target}`)
       );
+      track('playground_tab', { tab: target });
       if (target === 'inspector') await refreshSelectedGlyphInspector();
       if (target === 'blind') {
         const activeBtn = document.querySelector('#blind-mode-switch .seg.active');
@@ -716,6 +741,7 @@ function bindUI() {
   });
 
   $('btn-open-inspector').addEventListener('click', () => {
+    track('playground_glyph_inspect', { via: 'button' });
     document.querySelector('.tab[data-tab="inspector"]').click();
   });
 
@@ -728,6 +754,7 @@ function bindUI() {
       );
       updateWipeUI();
       state.engine?.recompositeOnly({ viewMode: state.viewMode, splitRatio: state.splitRatio });
+      track('playground_view', { view: VIEW_NAMES[state.viewMode] || String(state.viewMode) });
     });
   });
 
@@ -738,6 +765,7 @@ function bindUI() {
       state.bg = btn.dataset.bg;
       syncColorInputs();
       renderMain();
+      track('playground_surface', { kind: 'swatch', bg: state.bg, fg: state.fg });
     });
   });
 
@@ -745,30 +773,39 @@ function bindUI() {
     state.fg = e.target.value;
     syncColorInputs();
     renderMain();
+    trackDebounced('surface_custom', 'playground_surface', { kind: 'custom', bg: state.bg, fg: state.fg }, 800);
   });
 
   $('input-bg').addEventListener('input', (e) => {
     state.bg = e.target.value;
     syncColorInputs();
     renderMain();
+    trackDebounced('surface_custom', 'playground_surface', { kind: 'custom', bg: state.bg, fg: state.fg }, 800);
   });
 
   $('input-fg-hex').addEventListener('change', (e) => {
     const h = normalizeHex(e.target.value);
-    if (h) { state.fg = h; renderMain(); }
-    else syncColorInputs();
+    if (h) {
+      state.fg = h;
+      renderMain();
+      track('playground_surface', { kind: 'hex', bg: state.bg, fg: state.fg });
+    } else syncColorInputs();
   });
 
   $('input-bg-hex').addEventListener('change', (e) => {
     const h = normalizeHex(e.target.value);
-    if (h) { state.bg = h; renderMain(); }
-    else syncColorInputs();
+    if (h) {
+      state.bg = h;
+      renderMain();
+      track('playground_surface', { kind: 'hex', bg: state.bg, fg: state.fg });
+    } else syncColorInputs();
   });
 
   $('btn-swap-colors').addEventListener('click', () => {
     [state.fg, state.bg] = [state.bg, state.fg];
     syncColorInputs();
     renderMain();
+    track('playground_surface', { kind: 'swap', bg: state.bg, fg: state.fg });
   });
 
   // Mode List
@@ -781,6 +818,7 @@ function bindUI() {
       $('mode-status-tag').textContent = MODE_LABELS[state.mode].tag;
       document.querySelectorAll('#mode-buttons .mode-item').forEach((b) => b.classList.toggle('active', b === btn));
       renderMain();
+      track('playground_mode', { mode: MODE_SLUGS[state.mode] || String(state.mode) });
     });
   });
 
@@ -790,17 +828,24 @@ function bindUI() {
     state.selectedDiag = -1;
     updateFontControls();
     renderMain();
+    const bundled = BUNDLED_FONTS.find((f) => f.slot === state.slot);
+    track('playground_font', {
+      kind: bundled ? 'bundled' : 'custom_slot',
+      slot: state.slot,
+    });
   });
 
   $('slider-size').addEventListener('input', (e) => {
     state.size = Number(e.target.value);
     renderMain();
+    trackDebounced('param_size', 'playground_param', { param: 'size', value: state.size }, 700);
   });
 
   $('slider-wght').addEventListener('input', (e) => {
     state.wght = Number(e.target.value);
     $('val-wght').textContent = String(Math.round(state.wght));
     renderMain();
+    trackDebounced('param_wght', 'playground_param', { param: 'wght', value: Math.round(state.wght) }, 700);
   });
 
   document.querySelectorAll('#dpr-buttons .seg').forEach((btn) => {
@@ -808,6 +853,7 @@ function bindUI() {
       state.dpr = Number(btn.dataset.dpr);
       document.querySelectorAll('#dpr-buttons .seg').forEach((b) => b.classList.toggle('active', b === btn));
       renderMain();
+      track('playground_param', { param: 'dpr', value: state.dpr });
     });
   });
 
@@ -815,6 +861,7 @@ function bindUI() {
     state.strength = Number(e.target.value);
     $('val-strength').textContent = state.strength.toFixed(2);
     renderMain();
+    trackDebounced('param_strength', 'playground_param', { param: 'strength', value: Math.round(state.strength * 100) / 100 }, 700);
   });
 
   $('btn-reset-strength').addEventListener('click', () => {
@@ -822,17 +869,22 @@ function bindUI() {
     $('slider-strength').value = String(state.strength);
     $('val-strength').textContent = state.strength.toFixed(2);
     renderMain();
+    track('playground_param', { param: 'strength_reset', value: state.strength });
   });
 
   // Scenario Presets & Editable Text
   document.querySelectorAll('#scenario-presets .preset-tab').forEach((btn) => {
-    btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+    btn.addEventListener('click', () => {
+      applyPreset(btn.dataset.preset);
+      track('playground_preset', { preset: btn.dataset.preset });
+    });
   });
 
   $('input-text').addEventListener('input', (e) => {
     state.text = e.target.value;
     state.rtl = 0;
     renderMain();
+    trackDebounced('text_edit', 'playground_text_edited', { char_len: state.text.length }, 2000);
   });
 
   // Font Upload + Drag & Drop
@@ -877,7 +929,9 @@ function bindUI() {
     if (!dragging) return;
     dragging = false;
     canvas.releasePointerCapture(e.pointerId);
-    if (!moved && state.engine) {
+    if (moved) {
+      trackDebounced('split_drag', 'playground_split_drag', { split_pct: Math.round(state.splitRatio * 100) }, 800);
+    } else if (state.engine) {
       const rect = canvas.getBoundingClientRect();
       const px = ((e.clientX - rect.left) / rect.width) * canvas.width;
       const py = ((e.clientY - rect.top) / rect.height) * canvas.height;
@@ -885,6 +939,7 @@ function bindUI() {
       if (hit) {
         state.selectedDiag = hit.diagIdx;
         await refreshSelectedGlyphInspector();
+        track('playground_glyph_inspect', { via: 'canvas_tap' });
       }
     }
   });
@@ -893,6 +948,11 @@ function bindUI() {
   $('btn-verify-parity').addEventListener('click', async () => {
     if (!state.engine) return;
     const res = await state.engine.verifyCpuGpuParity();
+    track('playground_parity_verify', {
+      mismatches: res.mismatchedPixels,
+      max_diff: res.maxAbsDiff,
+      backend: res.backend,
+    });
     const banner = $('parity-banner');
     banner.classList.remove('hidden', 'warn');
     if (res.mismatchedPixels === 0) {
@@ -923,7 +983,10 @@ function bindUI() {
     document.querySelectorAll('#ref-selector .preset-tab').forEach((b) => b.classList.toggle('active', b.dataset.ref === key));
   };
   document.querySelectorAll('#ref-selector .preset-tab').forEach((btn) => {
-    btn.addEventListener('click', () => updateRef(btn.dataset.ref));
+    btn.addEventListener('click', () => {
+      updateRef(btn.dataset.ref);
+      track('ref_gallery_view', { ref: btn.dataset.ref });
+    });
   });
   updateRef('ui_light');
 
@@ -934,6 +997,7 @@ function bindUI() {
       const img = $('ref-image');
       img.style.transform = z === 2 ? 'scale(2)' : 'none';
       img.style.transformOrigin = 'top left';
+      track('ref_gallery_zoom', { zoom: z });
     });
   });
 
@@ -967,7 +1031,10 @@ function bindUI() {
   };
 
   document.querySelectorAll('#blind-mode-switch .seg').forEach((btn) => {
-    btn.addEventListener('click', () => activateBlindMode(btn.dataset.bmode));
+    btn.addEventListener('click', () => {
+      activateBlindMode(btn.dataset.bmode);
+      track('blind_tab_switch', { study: btn.dataset.bmode });
+    });
   });
 
   // Deep-link support: ?tab=blind&study=public3way
@@ -1027,6 +1094,12 @@ async function boot() {
   const engine = await ClearstemEngine.create($('gpu-canvas'));
   state.engine = engine;
   setBackendBadge(engine);
+  track('playground_boot', {
+    backend: engine.backend || 'unknown',
+    dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+    viewport_class: viewportClass(),
+    shell_theme: state.shellTheme,
+  });
 
   await Promise.all(BUNDLED_FONTS.map(async (f) => {
     const resp = await fetch(f.url);

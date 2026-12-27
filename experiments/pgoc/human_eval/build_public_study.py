@@ -30,6 +30,7 @@ import pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent
 MANIFEST_PATH = ROOT / "cells_manifest.json"
+TELEMETRY_JS_PATH = ROOT.parent / "webgpu_demo" / "telemetry.js"
 OUT_MAIN = ROOT / "public_blind_study.html"
 OUT_DEMO = ROOT.parent / "webgpu_demo" / "public_blind_study.html"
 
@@ -64,6 +65,7 @@ def main() -> None:
         )
 
     data_json = json.dumps(embedded, separators=(",", ":"), ensure_ascii=False)
+    telemetry_js = TELEMETRY_JS_PATH.read_text(encoding="utf-8") if TELEMETRY_JS_PATH.exists() else ""
 
     html = f"""<!doctype html>
 <html lang="en" data-theme="light">
@@ -1135,7 +1137,20 @@ def main() -> None:
 </div>
 
 <script>
+{telemetry_js}
+</script>
+<script>
 const CELLS = {data_json};
+
+function track(name, data) {{
+  window.ClearstemTelemetry && window.ClearstemTelemetry.track(name, data);
+}}
+function bucketMs(ms) {{
+  if (ms < 1000) return '<1s';
+  if (ms < 3000) return '1-3s';
+  if (ms < 8000) return '3-8s';
+  return '8s+';
+}}
 
 const ARM_LABELS = {{
   stock: 'Stock (Unmodified)',
@@ -1500,16 +1515,18 @@ function renderTrial(animate = true) {{
 
 function goBackOneTrial() {{
   if (state.isAdvancing || state.idx <= 0 || state.answers.length === 0) return;
+  const fromTrial = state.idx + 1;
   const prev = state.answers.pop();
   if (prev) {{
     const tPrev = state.trials[state.idx - 1];
     if (tPrev) state.seenPairKeys.delete(tPrev.pkey);
   }}
   state.idx = Math.max(0, state.idx - 1);
+  track('study_undo', {{ from_trial: fromTrial }});
   renderTrial(true);
 }}
 
-function recordPick(side) {{
+function recordPick(side, inputMethod = 'button') {{
   if (state.isAdvancing) return;
   const t = state.trials[state.idx];
   if (!t) return;
@@ -1521,6 +1538,7 @@ function recordPick(side) {{
   const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
   const elapsed = Math.round(performance.now() - state.trialStartMs);
+  const inspClass = classifyTrialInspection(t.cell, info);
   state.seenPairKeys.add(t.pkey);
   state.answers.push({{
     trial_idx: state.answers.length,
@@ -1531,7 +1549,7 @@ function recordPick(side) {{
     scale: t.cell.scale,
     ppem: t.cell.ppem,
     logical_px: Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10,
-    inspection_class: classifyTrialInspection(t.cell, info),
+    inspection_class: inspClass,
     used_loupe: Boolean(state.loupeUsedThisTrial),
     theme: t.cell.theme,
     pair_type: t.pair_type,
@@ -1541,6 +1559,21 @@ function recordPick(side) {{
     pick_arm: pickArm,
     note_tag: state.selectedNote,
     response_ms: elapsed,
+  }});
+
+  track('study_pick', {{
+    trial_num: state.idx + 1,
+    inspection_class: inspClass,
+    language: t.cell.language,
+    typeface: t.cell.typeface,
+    scale: t.cell.scale,
+    theme: t.cell.theme,
+    used_loupe: Boolean(state.loupeUsedThisTrial),
+    input_method: inputMethod,
+    is_tie: side === 'tie',
+    has_note: Boolean(state.selectedNote),
+    note_tag: state.selectedNote || 'none',
+    response_bucket: bucketMs(elapsed),
   }});
 
   const delayMs = side === 'tie' ? 90 : 190;
@@ -1632,11 +1665,26 @@ async function flushQueuedSubmissions() {{
 
 async function submitSessionAutomatically(payload) {{
   const statusEl = $('submit-status');
+  const finishTrack = (submissionStatus) => {{
+    track('study_complete', {{
+      completed: Boolean(payload.completed),
+      trials_completed: payload.trials.length,
+      planned_trials: payload.planned_trials,
+      display_mode: payload.client.display_mode,
+      os_family: payload.client.os_family,
+      language_filter: payload.preferences.language_filter,
+      scale_filter: payload.preferences.scale_filter,
+      theme_filter: payload.preferences.theme_filter,
+      role: payload.profile.role,
+      submission_status: submissionStatus,
+    }});
+  }};
   if (location.protocol === 'file:') {{
     queueLocally(payload);
     statusEl.className = 'submit-note';
     statusEl.textContent =
       `Saved locally (${{payload.trials.length}} responses · ID ${{payload.session_id.slice(0, 8)}}). Use Download JSON below to share.`;
+    finishTrack('file');
     return;
   }}
   try {{
@@ -1650,22 +1698,26 @@ async function submitSessionAutomatically(payload) {{
       statusEl.className = 'submit-note ok';
       statusEl.textContent =
         `Saved anonymously · ${{payload.trials.length}} responses · ID ${{payload.session_id.slice(0, 8)}}`;
+      finishTrack('stored');
     }} else if (res.ok && data.storage === 'kv_unbound') {{
       queueLocally(payload);
       statusEl.className = 'submit-note warn';
       statusEl.textContent =
         `Saved locally in your browser (ID ${{payload.session_id.slice(0, 8)}}). You can also use Download JSON below.`;
+      finishTrack('kv_unbound');
     }} else {{
       queueLocally(payload);
       statusEl.className = 'submit-note warn';
       statusEl.textContent =
         `Saved locally (HTTP ${{res.status}}) — will retry automatically.`;
+      finishTrack('http_error');
     }}
   }} catch (_) {{
     queueLocally(payload);
     statusEl.className = 'submit-note warn';
     statusEl.textContent =
       `Offline — saved locally and will submit automatically on your next visit.`;
+    finishTrack('offline');
   }}
 }}
 
@@ -1752,6 +1804,16 @@ function startSession(continueMore = false) {{
   }}
   state.trials = trials;
   state.idx = 0;
+  const info = getDisplayInfo();
+  track(continueMore ? 'study_continue_more' : 'study_start', {{
+    planned_trials: trials.length,
+    language: state.prefs.language,
+    scale: state.prefs.scale,
+    theme: state.prefs.theme,
+    display_mode: info.display_mode,
+    os_family: info.os_family,
+    dpr: info.dpr,
+  }});
   document.body.classList.add('in-trial');
   $('view-intro').classList.add('hidden');
   $('view-results').classList.add('hidden');
@@ -1788,8 +1850,13 @@ document.querySelectorAll('[data-pref]').forEach((group) => {{
       state.prefs[key] = btn.dataset.val;
       group.querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b === btn));
       updateSessionPreview();
+      track('study_filter_change', {{ filter: key, value: btn.dataset.val }});
     }});
   }});
+}});
+
+$('customize-drawer').addEventListener('toggle', () => {{
+  track('study_customize_toggle', {{ open: $('customize-drawer').open }});
 }});
 
 $('profile-langs').querySelectorAll('.chip').forEach((btn) => {{
@@ -1799,6 +1866,7 @@ $('profile-langs').querySelectorAll('.chip').forEach((btn) => {{
     const i = state.profile.primary_languages.indexOf(lang);
     if (i >= 0) state.profile.primary_languages.splice(i, 1);
     else state.profile.primary_languages.push(lang);
+    track('study_profile_lang', {{ lang, selected: i < 0 }});
   }});
 }});
 
@@ -1806,6 +1874,7 @@ $('profile-role').querySelectorAll('.chip').forEach((btn) => {{
   btn.addEventListener('click', () => {{
     state.profile.role = btn.dataset.role;
     $('profile-role').querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b === btn));
+    track('study_filter_change', {{ filter: 'role', value: state.profile.role }});
   }});
 }});
 
@@ -1837,13 +1906,23 @@ $('btn-restart').addEventListener('click', () => {{
   $('view-results').classList.add('hidden');
   $('view-intro').classList.remove('hidden');
   updateSessionPreview();
+  track('study_restart');
 }});
 $('btn-back').addEventListener('click', () => goBackOneTrial());
-$('btn-finish-early').addEventListener('click', () => finishSession(false));
+$('btn-finish-early').addEventListener('click', () => {{
+  track('study_finish_early', {{ answered: state.answers.length, planned: state.trials.length }});
+  finishSession(false);
+}});
 $('btn-zoom-toggle').addEventListener('click', () => {{
   state.loupe2x = !state.loupe2x;
   if (state.loupe2x) state.loupeUsedThisTrial = true;
   applyCurrentSpecimenSizing();
+  const cur = state.trials[state.idx];
+  track('study_loupe_toggle', {{
+    enabled: state.loupe2x,
+    trial_num: state.idx + 1,
+    scale: cur ? cur.cell.scale : 'unknown',
+  }});
 }});
 
 // Direct interactive card tap (ignores horizontal drag when zoomed)
@@ -1857,34 +1936,35 @@ function bindInteractiveCard(cardId, side) {{
   }});
   el.addEventListener('click', (e) => {{
     if (Math.hypot(e.clientX - downX, e.clientY - downY) > 12) return;
-    recordPick(side);
+    recordPick(side, 'card_tap');
   }});
   el.addEventListener('keydown', (e) => {{
     if (e.key === 'Enter' || e.key === ' ') {{
       e.preventDefault();
-      recordPick(side);
+      recordPick(side, 'keyboard');
     }}
   }});
 }}
 bindInteractiveCard('card-a', 'A');
 bindInteractiveCard('card-b', 'B');
 
-$('pick-a').addEventListener('click', () => recordPick('A'));
-$('pick-b').addEventListener('click', () => recordPick('B'));
-$('pick-tie').addEventListener('click', () => recordPick('tie'));
+$('pick-a').addEventListener('click', () => recordPick('A', 'button'));
+$('pick-b').addEventListener('click', () => recordPick('B', 'button'));
+$('pick-tie').addEventListener('click', () => recordPick('tie', 'button'));
 
 document.addEventListener('keydown', (e) => {{
   if ($('view-trial').classList.contains('hidden')) return;
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'a' || k === '1') {{ e.preventDefault(); recordPick('A'); }}
-  else if (k === 'b' || k === '2') {{ e.preventDefault(); recordPick('B'); }}
-  else if (k === 't' || k === '0') {{ e.preventDefault(); recordPick('tie'); }}
+  if (k === 'a' || k === '1') {{ e.preventDefault(); recordPick('A', 'keyboard'); }}
+  else if (k === 'b' || k === '2') {{ e.preventDefault(); recordPick('B', 'keyboard'); }}
+  else if (k === 't' || k === '0') {{ e.preventDefault(); recordPick('tie', 'keyboard'); }}
   else if (k === 'backspace') {{ e.preventDefault(); goBackOneTrial(); }}
 }});
 
 $('btn-download-json').addEventListener('click', () => {{
   if (!state.lastPayload) return;
+  track('study_export', {{ format: 'json', trials: state.lastPayload.trials.length }});
   const blob = new Blob([JSON.stringify(state.lastPayload, null, 2)], {{ type: 'application/json' }});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1895,6 +1975,7 @@ $('btn-download-json').addEventListener('click', () => {{
 
 $('btn-copy-md').addEventListener('click', async () => {{
   const md = formatMarkdownSummary();
+  track('study_export', {{ format: 'markdown', trials: state.answers.length }});
   try {{
     await navigator.clipboard.writeText(md);
     $('btn-copy-md').textContent = 'Copied';
@@ -1911,7 +1992,9 @@ function setTheme(theme) {{
 const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
 setTheme(prefersDark ? 'dark' : 'light');
 $('btn-theme').addEventListener('click', () => {{
-  setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  setTheme(next);
+  track('study_theme_toggle', {{ theme: next }});
 }});
 // Keep customize drawer open on spacious desktop, collapsed by default on mobile for calm 1-tap start
 if (window.innerWidth >= 720) {{
@@ -1929,6 +2012,17 @@ function watchDpr() {{
 }}
 window.addEventListener('resize', updateDisplayBanner);
 watchDpr();
+(() => {{
+  const info = getDisplayInfo();
+  track('study_view', {{
+    display_mode: info.display_mode,
+    os_family: info.os_family,
+    browser_family: info.browser_family,
+    dpr: info.dpr,
+    is_mobile_3x: info.is_mobile_3x,
+    embedded: window.self !== window.top,
+  }});
+}})();
 flushQueuedSubmissions();
 </script>
 </body>
