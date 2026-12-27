@@ -9,7 +9,7 @@
 (function initClearstemTelemetry() {
   const UMAMI_HOST = 'https://umami.djdev.me';
   const UMAMI_SCRIPT_URL = `${UMAMI_HOST}/script.js`;
-  const UMAMI_WEBSITE_ID = ''; // Set Umami Website UUID here when ready
+  const UMAMI_WEBSITE_ID = '5154f6dd-0c62-41c4-bdea-0da35152cd00';
 
   const websiteId =
     (typeof window !== 'undefined' && window.CLEARSTEM_UMAMI_ID) || UMAMI_WEBSITE_ID;
