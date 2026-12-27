@@ -1190,39 +1190,60 @@ input[type="range"]::-moz-range-thumb {
   #backend-badge {
     display: none;
   }
+  .topbar {
+    border-bottom: none;
+  }
+  .tabs {
+    border-top: none;
+  }
   .icon-btn {
     border-radius: 999px;
   }
   .container {
-    padding: 12px 12px max(28px, env(safe-area-inset-bottom));
+    padding: 8px 16px max(32px, env(safe-area-inset-bottom));
   }
   .workspace-frame {
-    border-radius: 20px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
   }
-  /* Clean hero-first stage order: Segmented view -> Canvas -> Presets -> Editor */
+  /* Clean hero-first stage order: Segmented view -> Rounded Canvas -> Presets -> Editor */
   .stage-col {
     display: flex;
     flex-direction: column;
+    border-bottom: none;
+    gap: 12px;
   }
   .stage-bar {
     order: 1;
-    padding: 10px 12px;
+    padding: 0;
     gap: 10px;
+    border-bottom: none;
+    background: transparent;
   }
   .canvas-viewport {
     order: 2;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
   }
   .presets-bar {
     order: 3;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    padding: 2px 10px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    gap: 4px;
   }
   .presets-bar::-webkit-scrollbar { display: none; }
   .editor-wrap {
     order: 4;
-    padding: 12px 14px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    background: var(--bg-subtle);
   }
   .telemetry-strip {
     display: none; /* Avoid empty dash clutter on mobile Canvas2D */
@@ -1233,6 +1254,8 @@ input[type="range"]::-moz-range-thumb {
     grid-template-columns: repeat(4, 1fr);
     border-radius: 14px;
     padding: 3px;
+    background: var(--bg-subtle);
+    border: none;
   }
   #view-mode-group .seg {
     padding: 7px 4px;
@@ -1240,7 +1263,7 @@ input[type="range"]::-moz-range-thumb {
     font-size: 12.5px;
     border-radius: 11px;
   }
-  /* Single airy surface row: 5 circular surface dots + swap button (no cluttered hex/color boxes) */
+  /* Single airy surface row: 5 circular surface dots + swap button */
   .surface-controls {
     width: 100%;
     justify-content: space-between;
@@ -1265,14 +1288,16 @@ input[type="range"]::-moz-range-thumb {
     border-radius: 999px;
   }
   .select-input {
-    height: 40px;
-    border-radius: 12px;
-    padding: 0 12px;
+    height: 42px;
+    border-radius: 14px;
+    padding: 0 13px;
     font-size: 16px; /* Prevents iOS Safari involuntary auto-zoom */
+    background: var(--bg-subtle);
+    border-color: transparent;
   }
   #input-text {
     font-size: 16px;
-    height: 54px;
+    height: 52px;
     resize: none;
   }
   #gpu-canvas {
@@ -1288,11 +1313,24 @@ input[type="range"]::-moz-range-thumb {
     padding: 3px 9px;
   }
   .preset-tab {
-    padding: 10px 11px;
+    padding: 7px 12px;
     font-size: 13px;
+    border-radius: 999px;
+  }
+  .preset-tab.active {
+    background: var(--bg-subtle);
+  }
+  .preset-tab.active::after {
+    display: none;
+  }
+  .rail-col {
+    background: transparent;
+    margin-top: 8px;
+    gap: 6px;
   }
   .rail-section {
-    padding: 16px 14px;
+    padding: 12px 0;
+    border-bottom: none;
   }
   #mode-status-tag,
   #font-meta-line {
@@ -1314,26 +1352,29 @@ input[type="range"]::-moz-range-thumb {
   .mode-item {
     flex-shrink: 0;
     padding: 8px 14px;
-    border: 1px solid var(--border);
+    border: none;
+    background: var(--bg-subtle);
     border-radius: 999px;
     width: auto;
   }
   .mode-item:last-child {
-    border-bottom: 1px solid var(--border);
+    border-bottom: none;
   }
   .mode-item.active {
-    border-color: var(--solid-bg);
+    background: var(--solid-bg);
   }
   .mode-sub,
   .mode-kbd {
     display: none;
   }
   #dpr-buttons {
-    border-radius: 12px;
+    border-radius: 14px;
     padding: 3px;
+    background: var(--bg-subtle);
+    border: none;
   }
   #dpr-buttons .seg {
-    border-radius: 9px;
+    border-radius: 11px;
   }
   /* Hide duplicate mini loupe on mobile Playground (Inspector tab handles it cleanly) */
   .rail-col .rail-section:last-child {
@@ -1357,6 +1398,8 @@ input[type="range"]::-moz-range-thumb {
     flex-wrap: nowrap;
     border-radius: 14px;
     padding: 3px;
+    background: var(--bg-subtle);
+    border: none;
   }
   #blind-mode-switch::-webkit-scrollbar { display: none; }
   #blind-mode-switch .seg {
@@ -1383,12 +1426,13 @@ input[type="range"]::-moz-range-thumb {
     font-size: 13px;
   }
   .formal-body {
-    padding: 10px 8px 10px;
+    padding: 10px 0 10px;
   }
   .formal-body iframe {
     height: calc(100dvh - 170px);
     min-height: 620px;
-    border-radius: 16px;
+    border: none;
+    border-radius: 0;
   }
   .results-table {
     display: block;

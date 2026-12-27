@@ -151,9 +151,8 @@ def main() -> None:
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-bottom: 14px;
-    margin-bottom: 20px;
-    border-bottom: 1px solid var(--border);
+    padding: 4px 0 8px;
+    margin-bottom: 18px;
   }}
   .title-wrap {{
     display: flex;
@@ -257,68 +256,48 @@ def main() -> None:
   .btn-solid:active {{ transform: scale(0.98); }}
   .btn-solid:disabled {{ opacity: 0.4; cursor: not-allowed; }}
   .card {{
-    background: var(--bg-elev);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-card);
-    padding: 26px;
-    box-shadow: var(--shadow-card);
-  }}
-  .eyebrow-pill {{
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 11.5px;
-    font-weight: 550;
-    color: var(--fg-muted);
-    background: var(--pill-bg);
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    padding: 4px 11px;
-    margin-bottom: 14px;
-  }}
-  .eyebrow-dot {{
-    width: 6px;
-    height: 6px;
-    border-radius: 999px;
-    background: var(--fg);
-    opacity: 0.7;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 6px 2px 12px;
+    box-shadow: none;
   }}
   .intro-hero {{
-    margin-bottom: 18px;
+    margin-bottom: 24px;
   }}
   .intro-lead {{
-    margin: 0 0 8px;
-    font-size: 21px;
+    margin: 0 0 10px;
+    font-size: 25px;
     font-weight: 650;
-    letter-spacing: -0.028em;
-    line-height: 1.26;
+    letter-spacing: -0.03em;
+    line-height: 1.22;
     color: var(--fg);
   }}
   .intro-sub {{
     margin: 0;
-    font-size: 14px;
+    font-size: 14.5px;
     line-height: 1.55;
     color: var(--fg-muted);
-    max-width: 580px;
+    max-width: 560px;
   }}
   .quick-pick-block {{
-    margin-top: 18px;
+    margin-top: 22px;
   }}
   .quick-pick-label {{
-    font-size: 11.5px;
-    font-weight: 600;
+    font-size: 12px;
+    font-weight: 550;
     color: var(--fg-soft);
-    margin-bottom: 8px;
+    margin-bottom: 9px;
   }}
   .cta-block {{
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 10px;
-    margin-top: 22px;
+    margin-top: 26px;
   }}
   .cta-block .btn-solid {{
-    min-height: 50px;
+    min-height: 52px;
     min-width: 210px;
     font-size: 15.5px;
     border-radius: 16px;
@@ -328,17 +307,15 @@ def main() -> None:
     gap: 8px;
   }}
   .start-summary {{
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--fg-soft);
   }}
   .customize-drawer {{
-    margin-top: 22px;
-    padding-top: 16px;
-    border-top: 1px solid var(--border);
+    margin-top: 26px;
   }}
   .customize-drawer > summary {{
     cursor: pointer;
-    font-size: 13px;
+    font-size: 13.5px;
     font-weight: 500;
     color: var(--fg-muted);
     user-select: none;
@@ -346,6 +323,7 @@ def main() -> None:
     display: flex;
     align-items: center;
     justify-content: space-between;
+    padding: 6px 0;
   }}
   .customize-drawer > summary::-webkit-details-marker {{ display: none; }}
   .customize-drawer > summary::after {{
@@ -358,31 +336,27 @@ def main() -> None:
     content: "−";
   }}
   .notice {{
-    font-size: 12.5px;
+    font-size: 13px;
     padding: 10px 14px;
     border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--bg-subtle);
+    border: none;
+    background: var(--pill-bg);
     color: var(--fg-muted);
-    margin-bottom: 16px;
+    margin-bottom: 20px;
   }}
   .notice.warn {{
     background: var(--warn-bg);
     color: var(--warn-fg);
-    border-color: var(--warn-border);
   }}
   .notice.ok {{
     background: var(--ok-bg);
     color: var(--ok-fg);
-    border-color: var(--ok-border);
   }}
   .pref-grid {{
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    margin: 16px 0 8px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
+    gap: 18px;
+    margin: 14px 0 8px;
   }}
   .pref-group h2 {{
     margin: 0 0 8px;
@@ -400,7 +374,7 @@ def main() -> None:
   .chip {{
     background: var(--pill-bg);
     color: var(--fg);
-    border: 1px solid var(--border);
+    border: 1px solid transparent;
     padding: 7px 14px;
     min-height: 36px;
     font-size: 13px;
@@ -417,9 +391,7 @@ def main() -> None:
     border-color: var(--pill-active-bg);
   }}
   .optional-box {{
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
+    margin-top: 16px;
   }}
   .optional-box summary {{
     cursor: pointer;
@@ -697,27 +669,23 @@ def main() -> None:
     color: var(--fg-soft);
   }}
 
-  /* Results — clean visual survey breakdown */
+  /* Results — open typographic layout, no nested card clutter */
   .bar-summary {{
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    margin: 18px 0 20px;
-    padding: 16px;
-    border-radius: 18px;
-    background: var(--bg-subtle);
-    border: 1px solid var(--border);
+    gap: 14px;
+    margin: 22px 0 28px;
   }}
   .bar-row {{
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
   }}
   .bar-row-head {{
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    font-size: 13px;
+    font-size: 14px;
   }}
   .bar-row-name {{
     font-weight: 560;
@@ -725,13 +693,13 @@ def main() -> None:
   }}
   .bar-row-val {{
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--fg-muted);
   }}
   .bar-track {{
-    height: 8px;
+    height: 7px;
     border-radius: 999px;
-    background: var(--border);
+    background: var(--pill-bg);
     overflow: hidden;
   }}
   .bar-fill {{
@@ -742,12 +710,12 @@ def main() -> None:
   }}
   .bar-fill.muted {{
     background: var(--fg-soft);
-    opacity: 0.55;
+    opacity: 0.45;
   }}
   .h2h-list {{
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 2px;
     margin-top: 8px;
   }}
   .h2h-row {{
@@ -755,19 +723,16 @@ def main() -> None:
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    padding: 12px 14px;
-    border-radius: 16px;
-    border: 1px solid var(--border);
-    background: var(--bg-subtle);
+    padding: 10px 0;
   }}
   .h2h-pair {{
-    font-size: 13px;
-    font-weight: 560;
+    font-size: 14px;
+    font-weight: 500;
     color: var(--fg);
   }}
   .h2h-score {{
     font-family: var(--font-mono);
-    font-size: 12px;
+    font-size: 12.5px;
     color: var(--fg-muted);
     white-space: nowrap;
   }}
@@ -802,8 +767,27 @@ def main() -> None:
   .actions-row {{
     display: flex;
     flex-wrap: wrap;
-    gap: 9px;
-    margin-top: 18px;
+    gap: 10px;
+    margin-top: 24px;
+  }}
+  .secondary-links {{
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    margin-top: 14px;
+  }}
+  .link-btn {{
+    background: transparent;
+    border: none;
+    color: var(--fg-muted);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 4px;
+    border-radius: 8px;
+  }}
+  .link-btn:hover {{
+    color: var(--fg);
   }}
   @media (hover: none) and (pointer: coarse), (max-width: 768px) {{
     .kbd, .desktop-only {{ display: none !important; }}
@@ -814,30 +798,29 @@ def main() -> None:
       --radius-btn: 16px;
     }}
     .page {{
-      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      padding: max(14px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
     }}
     body.in-trial .page {{
-      padding-left: max(10px, env(safe-area-inset-left));
-      padding-right: max(10px, env(safe-area-inset-right));
+      padding-left: max(12px, env(safe-area-inset-left));
+      padding-right: max(12px, env(safe-area-inset-right));
     }}
     .topbar {{
-      padding-bottom: 10px;
-      margin-bottom: 14px;
+      padding: 2px 0 6px;
+      margin-bottom: 20px;
     }}
     .card {{
-      padding: 20px 18px;
-      border-radius: 22px;
+      padding: 4px 0 12px;
     }}
     .intro-lead {{
-      font-size: 20px;
+      font-size: 24px;
     }}
     .intro-sub {{
-      font-size: 13.5px;
+      font-size: 14.5px;
     }}
     .cta-block {{
       align-items: stretch;
       text-align: center;
-      margin-top: 20px;
+      margin-top: 24px;
     }}
     .cta-block .btn-solid {{
       width: 100%;
@@ -847,12 +830,11 @@ def main() -> None:
     }}
     .pref-grid {{
       grid-template-columns: 1fr;
-      gap: 12px;
+      gap: 14px;
       margin: 12px 0 6px;
-      padding-top: 12px;
     }}
     .pref-group h2 {{
-      margin-bottom: 6px;
+      margin-bottom: 7px;
       font-size: 11px;
     }}
     .chip {{
@@ -865,7 +847,7 @@ def main() -> None:
       margin-bottom: 10px;
     }}
     .survey-prompt {{
-      font-size: 14px;
+      font-size: 14.5px;
       margin-bottom: 8px;
     }}
     .trial-stage {{
@@ -873,7 +855,7 @@ def main() -> None:
       padding: 0 0 8px;
     }}
     .pair-grid {{
-      gap: 11px;
+      gap: 12px;
     }}
     .specimen-card {{
       border-radius: 20px;
@@ -889,12 +871,9 @@ def main() -> None:
       position: sticky;
       bottom: 0;
       z-index: 20;
-      margin: auto -10px 0;
-      padding: 10px 10px max(14px, env(safe-area-inset-bottom));
-      background: color-mix(in srgb, var(--bg) 88%, transparent);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border-top: 1px solid var(--border);
+      margin: auto -12px 0;
+      padding: 18px 12px max(16px, env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 76%, transparent);
     }}
     .decision-bar {{
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -906,6 +885,7 @@ def main() -> None:
     }}
     .actions-row {{
       flex-direction: column;
+      margin-top: 24px;
     }}
     .actions-row button {{
       width: 100%;
@@ -942,7 +922,6 @@ def main() -> None:
   <!-- =================================================================== -->
   <section id="view-intro" class="card">
     <div class="intro-hero">
-      <div class="eyebrow-pill"><span class="eyebrow-dot"></span>Visual Preference Survey</div>
       <p class="intro-lead">
         Which text looks more natural to read?
       </p>
@@ -1103,8 +1082,7 @@ def main() -> None:
   <!-- VIEW 3: COMPLETION, AUTO-SUBMISSION & UNBLINDED BREAKDOWN           -->
   <!-- =================================================================== -->
   <section id="view-results" class="card hidden">
-    <div class="eyebrow-pill"><span class="eyebrow-dot"></span>Survey Complete</div>
-    <h2 style="margin:0 0 10px; font-size:20px; letter-spacing:-0.025em;">Thank you for participating</h2>
+    <h2 style="margin:0 0 12px; font-size:24px; letter-spacing:-0.03em;">Thank you</h2>
     <div id="submit-status" class="notice">Submitting anonymized results…</div>
 
     <div class="bar-summary" id="summary-bars"></div>
@@ -1136,8 +1114,10 @@ def main() -> None:
     <div class="actions-row">
       <button class="btn-solid" id="btn-more-trials">Continue (More Samples)</button>
       <button class="btn-outline" id="btn-restart">New Survey</button>
-      <button class="btn-outline" id="btn-download-json">Download JSON</button>
-      <button class="btn-outline" id="btn-copy-md">Copy Summary</button>
+    </div>
+    <div class="secondary-links">
+      <button class="link-btn" id="btn-download-json">Download JSON</button>
+      <button class="link-btn" id="btn-copy-md">Copy Summary</button>
     </div>
   </section>
 </div>
