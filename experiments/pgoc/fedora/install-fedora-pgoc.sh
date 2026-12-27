@@ -80,12 +80,27 @@ done
 
 if [[ "$ROLLBACK" -eq 1 ]]; then
   echo "==> Rolling back experimental Clearstem PGOC FreeType package"
+  ARCH="$(uname -m)"
   if [[ "$USE_OSTREE" -eq 1 ]]; then
     echo "    Detected Fedora Atomic / Aurora (rpm-ostree)"
-    sudo rpm-ostree override reset freetype
+    RESET_PKGS=()
+    for pkg in freetype freetype-devel; do
+      if rpm -q "${pkg}.${ARCH}" >/dev/null 2>&1; then
+        RESET_PKGS+=("$pkg")
+      fi
+    done
+    [[ ${#RESET_PKGS[@]} -gt 0 ]] || RESET_PKGS=(freetype)
+    sudo rpm-ostree override reset "${RESET_PKGS[@]}"
     echo "    Reboot to complete rpm-ostree rollback."
   else
-    sudo dnf reinstall -y freetype
+    REINSTALL_PKGS=()
+    for pkg in freetype freetype-devel; do
+      if rpm -q "${pkg}.${ARCH}" >/dev/null 2>&1; then
+        REINSTALL_PKGS+=("${pkg}.${ARCH}")
+      fi
+    done
+    [[ ${#REINSTALL_PKGS[@]} -gt 0 ]] || REINSTALL_PKGS=(freetype)
+    sudo dnf reinstall -y "${REINSTALL_PKGS[@]}"
   fi
   if command -v clearstem >/dev/null 2>&1; then
     clearstem preset coretext || clearstem preset stock
@@ -132,8 +147,8 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 if [[ "$USE_OSTREE" -eq 0 ]]; then
-  echo "==> Installing RPM build tools"
-  sudo dnf install -y rpm-build rpmdevtools dnf-plugins-core patch git
+  echo "==> Installing RPM build tools (dnf4 & dnf5 compatible)"
+  sudo dnf install -y rpm-build rpmdevtools 'dnf-command(download)' 'dnf-command(builddep)' patch git python3
 fi
 
 inject_patch_into_spec() {
@@ -167,7 +182,11 @@ if insert_at is None:
 
 lines.insert(insert_at + 1, f"Patch{patch_num}: {patch_name}")
 
-has_autoapply = any(re.match(r"^\s*%(autosetup|autopatch)\b", l) for l in lines)
+has_autoapply = any(
+    re.match(r"^\s*%autopatch\b", l)
+    or (re.match(r"^\s*%autosetup\b", l) and not re.search(r"(^|\s)-N(\s|$)", l))
+    for l in lines
+)
 if not has_autoapply:
     prep_idx = None
     last_apply_idx = None
@@ -176,7 +195,7 @@ if not has_autoapply:
             prep_idx = i
         elif prep_idx is not None and re.match(r"^\s*%(build|install|check|files)\b", line):
             break
-        elif prep_idx is not None and re.match(r"^\s*%(patch\d*|setup)\b", line):
+        elif prep_idx is not None and re.match(r"^\s*%(patch\d*|autosetup|setup)\b", line):
             last_apply_idx = i
     if last_apply_idx is None:
         raise SystemExit(f"Could not find %setup/%patch in %prep of {spec_path}")
@@ -234,6 +253,26 @@ for rpm_file in "$TOPDIR"/RPMS/"$ARCH"/*.rpm "$TOPDIR"/RPMS/noarch/*.rpm; do
   RPMS+=("$rpm_file")
 done
 
+# Sanity check: verify the freshly built freetype RPM actually contains 0005 (`optical-compensation`)
+FT_MAIN_RPM=""
+for rpm_file in "${RPMS[@]}"; do
+  if [[ "$(rpm -qp --qf '%{NAME}' "$rpm_file" 2>/dev/null || true)" == "freetype" ]]; then
+    FT_MAIN_RPM="$rpm_file"
+    break
+  fi
+done
+if [[ -n "$FT_MAIN_RPM" ]] && command -v rpm2cpio >/dev/null 2>&1 && command -v cpio >/dev/null 2>&1; then
+  VERIFY_DIR="$WORK/verify-rpm"
+  mkdir -p "$VERIFY_DIR"
+  (cd "$VERIFY_DIR" && rpm2cpio "$FT_MAIN_RPM" | cpio -idm --quiet 2>/dev/null)
+  FT_SO="$(find "$VERIFY_DIR" -name 'libfreetype.so.6.*' -type f | head -n 1 || true)"
+  if [[ -n "$FT_SO" ]] && ! grep -qa "optical-compensation" "$FT_SO"; then
+    echo "Error: built $FT_MAIN_RPM is missing 0005 optical-compensation symbols!" >&2
+    exit 1
+  fi
+  echo "==> Verified 0005 optical-compensation symbols in $(basename "$FT_MAIN_RPM")"
+fi
+
 if [[ "$BUILD_ONLY" -eq 1 ]]; then
   cp "${RPMS[@]}" "$BUILD_ONLY_DIR/"
   echo "Build complete. Experimental FreeType RPMs saved under $BUILD_ONLY_DIR/:"
@@ -242,6 +281,10 @@ if [[ "$BUILD_ONLY" -eq 1 ]]; then
   echo "Install on Fedora Workstation: sudo dnf reinstall -y $BUILD_ONLY_DIR/freetype-*.rpm"
   echo "Install on Aurora / Atomic:    sudo rpm-ostree override replace $BUILD_ONLY_DIR/freetype-*.rpm && systemctl reboot"
   exit 0
+fi
+
+if [[ "$ARCH" == "x86_64" ]] && rpm -q freetype.i686 >/dev/null 2>&1; then
+  echo "Note: 32-bit freetype.i686 is installed; it stays on stock Fedora FreeType (EVR matches, safe)."
 fi
 
 # Filter to currently installed subpackages (preserves multilib parity)
@@ -265,6 +308,9 @@ fi
 
 if [[ "$ENABLE_AUTO" -eq 1 ]]; then
   "$ROOT/bin/clearstem" smooth on
+  if [[ "$USE_OSTREE" -eq 1 ]]; then
+    echo "Note: reboot to boot into the staged rpm-ostree deployment so optical-compensation=auto takes effect."
+  fi
 else
   echo "Installed with optical-compensation OFF by default (shipping presets intact)."
   echo "Enable anytime:  $ROOT/bin/clearstem smooth on"

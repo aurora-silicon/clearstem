@@ -35,15 +35,17 @@ pub const PGOC_MAX_COORD_PX: f64 = 8_000_000.0;
 /// Treated explicitly as an experimental candidate, **not** a universally validated optimum.
 pub const PGOC_WEAK_SRGB_CANDIDATE_STRENGTH: f64 = 0.35;
 
-/// Automatic geometry-derived stock-sRGB transition width (`auto` mode).
-pub const PGOC_AUTO_W0_PX: f64 = 2.10;
-/// Automatic unified per-edge outline offset ceiling (`auto` mode at `strength = 1.0`).
-pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.072;
-/// Automatic unified thin-stem ramp scale (`auto` mode).
-pub const PGOC_AUTO_W_MIN_PX: f64 = 0.50;
-/// Automatic unified counter/aperture clearance cap fraction (`auto` mode).
-pub const PGOC_AUTO_BETA_CLEAR: f64 = 0.18;
-/// Automatic unified PGOC-gated concave coverage polish weight (`auto` mode).
+/// Canonical unified automatic transition width (`auto` mode; matches FreeType `140902` in 16.16).
+pub const PGOC_AUTO_W0_PX: f64 = 2.15;
+/// Canonical unified automatic per-edge offset ceiling (`auto` mode; matches FreeType `6226` in 16.16).
+pub const PGOC_AUTO_DELTA_MAX_PX: f64 = 0.095;
+/// Canonical unified automatic thin-stem ramp scale (`auto` mode; matches FreeType `36045` in 16.16).
+pub const PGOC_AUTO_W_MIN_PX: f64 = 0.55;
+/// Canonical unified automatic proportional thin-stem cap (`auto` mode; matches FreeType `7209` in 16.16).
+pub const PGOC_AUTO_RHO_THIN: f64 = 0.11;
+/// Canonical unified automatic counter/aperture clearance cap (`auto` mode; matches FreeType `8520` in 16.16).
+pub const PGOC_AUTO_BETA_CLEAR: f64 = 0.13;
+/// Canonical unified automatic PGOC-gated concave coverage polish weight (`auto` mode; matches FreeType `27525` in 16.16).
 pub const PGOC_AUTO_COVERAGE_BETA: f64 = 0.42;
 
 /// Optical compensation algorithm selection.
@@ -131,7 +133,7 @@ impl PgocParams {
             w0_px: if is_auto { PGOC_AUTO_W0_PX } else { 1.80 },
             delta_max_px: if is_auto { PGOC_AUTO_DELTA_MAX_PX } else { 0.16 },
             w_min_px: if is_auto { PGOC_AUTO_W_MIN_PX } else { 0.55 },
-            rho_thin: 0.14,
+            rho_thin: if is_auto { PGOC_AUTO_RHO_THIN } else { 0.14 },
             beta_clear: if is_auto { PGOC_AUTO_BETA_CLEAR } else { 0.16 },
             coverage_beta: if is_auto { PGOC_AUTO_COVERAGE_BETA } else { 0.0 },
             ppem: 0.0,
@@ -1003,7 +1005,7 @@ fn compute_result_from_scratch(
 
     let unified_auto = params.mode == PgocMode::Auto;
 
-    if unified_auto && params.ppem >= 56.0 {
+    if unified_auto && params.ppem >= 56.0 - 1e-4 {
         return Ok(PgocResult {
             bypassed: true,
             ..PgocResult::default()

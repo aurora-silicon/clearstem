@@ -5,7 +5,8 @@ use std::cell::Cell;
 
 use clearstem::darken::ContourCmd;
 use clearstem::pgoc::{
-    PGOC_AUTO_DELTA_MAX_PX, PGOC_AUTO_W0_PX, PGOC_WEAK_SRGB_CANDIDATE_STRENGTH, PgocError,
+    PGOC_AUTO_BETA_CLEAR, PGOC_AUTO_COVERAGE_BETA, PGOC_AUTO_DELTA_MAX_PX, PGOC_AUTO_RHO_THIN,
+    PGOC_AUTO_W_MIN_PX, PGOC_AUTO_W0_PX, PGOC_WEAK_SRGB_CANDIDATE_STRENGTH, PgocError,
     PgocMode, PgocParams, PgocPen, PgocScratch, compensate_contours, compensate_in_scratch,
     compute_pgoc_result, detect_face_pixel_grid,
 };
@@ -64,9 +65,12 @@ fn pgoc_parameter_validation_and_defaults() {
     let auto = PgocParams::auto();
     assert_eq!(auto.mode, PgocMode::Auto);
     assert!((auto.strength - 1.0).abs() < 1e-12);
-    assert!((auto.w0_px - PGOC_AUTO_W0_PX).abs() < 1e-12);
-    assert!((auto.delta_max_px - PGOC_AUTO_DELTA_MAX_PX).abs() < 1e-12);
-    assert!((auto.coverage_beta - 0.42).abs() < 1e-12);
+    assert!((auto.w0_px - 2.15).abs() < 1e-12 && (auto.w0_px - PGOC_AUTO_W0_PX).abs() < 1e-12);
+    assert!((auto.delta_max_px - 0.095).abs() < 1e-12 && (auto.delta_max_px - PGOC_AUTO_DELTA_MAX_PX).abs() < 1e-12);
+    assert!((auto.w_min_px - 0.55).abs() < 1e-12 && (auto.w_min_px - PGOC_AUTO_W_MIN_PX).abs() < 1e-12);
+    assert!((auto.rho_thin - 0.11).abs() < 1e-12 && (auto.rho_thin - PGOC_AUTO_RHO_THIN).abs() < 1e-12);
+    assert!((auto.beta_clear - 0.13).abs() < 1e-12 && (auto.beta_clear - PGOC_AUTO_BETA_CLEAR).abs() < 1e-12);
+    assert!((auto.coverage_beta - 0.42).abs() < 1e-12 && (auto.coverage_beta - PGOC_AUTO_COVERAGE_BETA).abs() < 1e-12);
     assert!(auto.validate().is_ok());
 
     let auto_scaled = PgocParams::auto_scaled(0.8);
@@ -406,4 +410,114 @@ fn pgoc_unified_auto_and_guarded_coverage_polish() {
     ];
     polish_grayscale_bitmap(&mut hairline, 3, 3, 3, &auto, 255, &mut sc);
     assert_eq!(hairline[4], 110, "isolated subpixel dot/hairline protected by core-support guard");
+}
+
+/// Shared cross-engine test vectors proving bit-exact coverage-polish parity and tight
+/// geometry/authority parity between C FreeType (`ftoptcomp.c`) and Rust (`clearstem::pgoc`).
+#[test]
+fn cross_engine_freetype_rust_vectors() {
+    use clearstem::pgoc::polish_grayscale_bitmap;
+
+    let mut sc = PgocScratch::new();
+    let auto = PgocParams::auto();
+
+    // 1. Bit-exact coverage-polish bitmap vectors generated from FreeType ft_optcomp_polish_bitmap:
+    let v_valley: [u8; 15] = [
+        0,   0,   0,   0,   0,
+        0, 128, 255,  60, 255,
+        0,   0,   0,   0,   0,
+    ];
+    let mut b = v_valley.to_vec();
+    polish_grayscale_bitmap(&mut b, 5, 3, 5, &auto, 255, &mut sc);
+    assert_eq!(b, [0, 0, 0, 0, 0, 0, 155, 255, 60, 255, 0, 0, 0, 0, 0]);
+
+    let mut b = v_valley.to_vec();
+    polish_grayscale_bitmap(&mut b, 5, 3, 5, &auto, 180, &mut sc);
+    assert_eq!(b, [0, 0, 0, 0, 0, 0, 147, 255, 60, 255, 0, 0, 0, 0, 0]);
+
+    let v_grad: [u8; 24] = [
+        0,  40, 180, 255, 180,  40,
+        0,  90, 210, 255, 120,  20,
+        0, 140, 175, 220,  80,   0,
+        0,  60,  95, 145,  50,   0,
+    ];
+    let mut b = v_grad.to_vec();
+    polish_grayscale_bitmap(&mut b, 6, 4, 6, &auto, 255, &mut sc);
+    assert_eq!(
+        b,
+        [
+            0,  46, 202, 255, 202, 46,
+            0, 109, 226, 255, 147, 20,
+            0, 150, 196, 233, 101,  0,
+            0,  60, 105, 169,  51,  0,
+        ],
+        "gradient_auth255 must match FreeType ft_optcomp_polish_bitmap bit-for-bit"
+    );
+
+    let mut b = v_grad.to_vec();
+    polish_grayscale_bitmap(&mut b, 6, 4, 6, &auto, 128, &mut sc);
+    assert_eq!(
+        b,
+        [
+            0,  43, 191, 255, 191, 43,
+            0, 100, 218, 255, 134, 20,
+            0, 145, 185, 226,  90,  0,
+            0,  60, 100, 157,  50,  0,
+        ],
+        "gradient_auth128 must match FreeType ft_optcomp_polish_bitmap bit-for-bit"
+    );
+
+    // 2. Real-font Skrifa <-> FreeType geometry & coverage_auth cross-engine vectors:
+    //    (font_path, ppem, char, ft_dw, ft_dh, ft_auth)
+    let font_vectors: &[(&str, f32, char, f64, f64, u8)] = &[
+        ("/usr/share/fonts/inter/InterVariable.ttf", 14.0, 'H', 0.12500, 0.12500, 255),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 14.0, 'e', 0.12500, 0.12500, 228),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 14.0, 'o', 0.12500, 0.12500, 255),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 14.0, 'g', 0.12500, 0.12500, 255),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 14.0, 'i', 0.06250, 0.09375, 218),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 36.5, 'H', 0.06250, 0.06250, 144),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 36.5, 'e', 0.06250, 0.06250, 167),
+        ("/usr/share/fonts/inter/InterVariable.ttf", 56.0, 'H', 0.00000, 0.00000,   0),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 14.0, 'H', 0.12500, 0.03125, 255),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 14.0, 'e', 0.14062, 0.09375,  71),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 14.0, 'o', 0.12500, 0.12500, 208),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 36.5, 'e', 0.09375, 0.12500, 193),
+        ("/usr/share/fonts/adobe-source-serif/SourceSerif4-Regular.otf", 56.0, 'e', 0.00000, 0.00000,   0),
+    ];
+
+    for &(path, ppem, ch, ft_dw, ft_dh, ft_auth) in font_vectors {
+        if !std::path::Path::new(path).exists() {
+            continue;
+        }
+        let bytes = std::fs::read(path).expect("read font");
+        let font = FontRef::new(&bytes).expect("parse font");
+        let gid = font.charmap().map(ch).expect("charmap");
+        let og = font.outline_glyphs().get(gid).expect("outline");
+
+        let mut stock_pen = ControlBoundsPen::new();
+        og.draw(DrawSettings::unhinted(Size::new(ppem), LocationRef::default()), &mut stock_pen)
+            .expect("stock draw");
+        let sb = stock_pen.bounding_box().expect("stock bbox");
+
+        let p = PgocParams::auto().with_ppem(f64::from(ppem));
+        let mut auto_pen = PgocPen::new(ControlBoundsPen::new(), p, &mut sc);
+        og.draw(DrawSettings::unhinted(Size::new(ppem), LocationRef::default()), &mut auto_pen)
+            .expect("auto draw");
+        let (ab_pen, res) = auto_pen.finish().expect("finish");
+        let ab = ab_pen.bounding_box().expect("auto bbox");
+
+        let dw = f64::from((ab.x_max - ab.x_min) - (sb.x_max - sb.x_min));
+        let dh = f64::from((ab.y_max - ab.y_min) - (sb.y_max - sb.y_min));
+        let auth_diff = res.coverage_auth.abs_diff(ft_auth);
+
+        assert!(
+            (dw - ft_dw).abs() <= 0.032 && (dh - ft_dh).abs() <= 0.032,
+            "{path} {ppem} '{ch}': Rust (dw={dw:.5}, dh={dh:.5}) vs FreeType (dw={ft_dw:.5}, dh={ft_dh:.5})"
+        );
+        assert!(
+            auth_diff <= 6,
+            "{path} {ppem} '{ch}': Rust auth={} vs FreeType auth={ft_auth} (diff={auth_diff})",
+            res.coverage_auth
+        );
+    }
 }

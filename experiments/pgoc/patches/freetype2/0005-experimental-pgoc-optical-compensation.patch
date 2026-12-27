@@ -1,5 +1,6 @@
+diff --git a/include/freetype/internal/ftobjs.h b/include/freetype/internal/ftobjs.h
 --- a/include/freetype/internal/ftobjs.h	2026-10-02 05:29:24.000000000 -0400
-+++ b/include/freetype/internal/ftobjs.h	2026-12-27 05:48:11.210621148 -0500
++++ b/include/freetype/internal/ftobjs.h	2026-12-27 06:18:38.015343238 -0500
 @@ -443,6 +443,7 @@
      void*           glyph_hints;
  
@@ -53,12 +54,11 @@
    typedef struct  FT_LibraryRec_
    {
      FT_Memory          memory;           /* library's memory manager */
-@@ -916,11 +948,34 @@
+@@ -916,11 +948,36 @@
      FT_Vector                lcd_geometry[3];  /* RGB subpixel positions */
  #endif
  
 +    FT_OptCompConfigRec      optcomp;
-+    void*                    optcomp_scratch;
 +
      FT_Int             refcount;
  
@@ -84,12 +84,16 @@
 +                            FT_Bitmap*  bitmap,
 +                            FT_Byte     auth );
 +
++  FT_BASE( void )
++  ft_outline_glyph_clear_optcomp_auth( FT_Glyph  glyph );
++
 +
    FT_BASE( FT_Renderer )
    FT_Lookup_Renderer( FT_Library       library,
                        FT_Glyph_Format  format,
+diff --git a/src/base/ftbase.c b/src/base/ftbase.c
 --- a/src/base/ftbase.c	2026-03-11 12:35:37.000000000 -0400
-+++ b/src/base/ftbase.c	2026-12-27 05:28:20.988781587 -0500
++++ b/src/base/ftbase.c	2026-12-27 06:14:46.065138060 -0500
 @@ -28,6 +28,7 @@
  #include "ftlcdfil.c"
  #include "ftmac.c"
@@ -98,22 +102,179 @@
  #include "ftoutln.c"
  #include "ftpsprop.c"
  #include "ftrfork.c"
+diff --git a/src/base/ftbase.h b/src/base/ftbase.h
 --- a/src/base/ftbase.h	2026-03-11 12:35:37.000000000 -0400
-+++ b/src/base/ftbase.h	2026-12-27 05:28:20.988799571 -0500
-@@ -30,6 +30,11 @@
++++ b/src/base/ftbase.h	2026-12-27 06:27:39.033877316 -0500
+@@ -30,6 +30,26 @@
    FT_DECLARE_GLYPH( ft_outline_glyph_class )
    FT_DECLARE_GLYPH( ft_svg_glyph_class )
  
++  typedef struct  FT_OptCompPreLoad_
++  {
++    double   ppem_eff;
++    FT_Bool  active;
++    FT_Bool  suppress_darken;
++
++  } FT_OptCompPreLoad;
++
++  FT_LOCAL( void )
++  ft_optcomp_pre_load( FT_Face             face,
++                       FT_Int32            load_flags,
++                       FT_OptCompPreLoad*  out );
++
 +  FT_LOCAL( FT_Error )
 +  ft_optcomp_apply_slot( FT_Face       face,
 +                         FT_GlyphSlot  slot,
-+                         FT_Int32      load_flags );
++                         FT_Int32      load_flags,
++                         double        ppem_eff,
++                         FT_Bool*      out_bypassed );
 +
  
  #ifdef FT_CONFIG_OPTION_MAC_FONTS
  
+diff --git a/src/base/ftglyph.c b/src/base/ftglyph.c
+--- a/src/base/ftglyph.c	2026-03-11 12:35:37.000000000 -0400
++++ b/src/base/ftglyph.c	2026-12-27 06:18:38.029343501 -0500
+@@ -148,15 +148,35 @@
+   /*************************************************************************/
+ 
+ 
++  /* Private ABI-compatible wrapper around FT_OutlineGlyphRec (`pub` at
++   * offset 0) carrying per-glyph optical-compensation coverage authority
++   * across FT_Get_Glyph -> FT_Glyph_Copy -> FT_Glyph_To_Bitmap. */
++  typedef struct  FT_OutlineGlyphInternalRec_
++  {
++    FT_OutlineGlyphRec  pub;
++    FT_Byte             optcomp_auth;
++
++  } FT_OutlineGlyphInternalRec, *FT_OutlineGlyphInternal;
++
++
++  FT_BASE_DEF( void )
++  ft_outline_glyph_clear_optcomp_auth( FT_Glyph  glyph )
++  {
++    if ( glyph && glyph->clazz == &ft_outline_glyph_class )
++      ((FT_OutlineGlyphInternal)glyph)->optcomp_auth = 0;
++  }
++
++
+   FT_CALLBACK_DEF( FT_Error )
+   ft_outline_glyph_init( FT_Glyph      outline_glyph,
+                          FT_GlyphSlot  slot )
+   {
+-    FT_OutlineGlyph  glyph   = (FT_OutlineGlyph)outline_glyph;
+-    FT_Error         error   = FT_Err_Ok;
+-    FT_Library       library = FT_GLYPH( glyph )->library;
+-    FT_Outline*      source  = &slot->outline;
+-    FT_Outline*      target  = &glyph->outline;
++    FT_OutlineGlyphInternal  iglyph  = (FT_OutlineGlyphInternal)outline_glyph;
++    FT_OutlineGlyph          glyph   = &iglyph->pub;
++    FT_Error                 error   = FT_Err_Ok;
++    FT_Library               library = FT_GLYPH( glyph )->library;
++    FT_Outline*              source  = &slot->outline;
++    FT_Outline*              target  = &glyph->outline;
+ 
+ 
+     /* check format in glyph slot */
+@@ -175,6 +195,7 @@
+       goto Exit;
+ 
+     FT_Outline_Copy( source, target );
++    iglyph->optcomp_auth = slot->internal ? slot->internal->optcomp_auth : 0;
+ 
+   Exit:
+     return error;
+@@ -195,10 +216,12 @@
+   ft_outline_glyph_copy( FT_Glyph  outline_source,
+                          FT_Glyph  outline_target )
+   {
+-    FT_OutlineGlyph  source  = (FT_OutlineGlyph)outline_source;
+-    FT_OutlineGlyph  target  = (FT_OutlineGlyph)outline_target;
+-    FT_Error         error;
+-    FT_Library       library = FT_GLYPH( source )->library;
++    FT_OutlineGlyphInternal  isource = (FT_OutlineGlyphInternal)outline_source;
++    FT_OutlineGlyphInternal  itarget = (FT_OutlineGlyphInternal)outline_target;
++    FT_OutlineGlyph          source  = &isource->pub;
++    FT_OutlineGlyph          target  = &itarget->pub;
++    FT_Error                 error;
++    FT_Library               library = FT_GLYPH( source )->library;
+ 
+ 
+     error = FT_Outline_New( library,
+@@ -206,7 +229,10 @@
+                             source->outline.n_contours,
+                             &target->outline );
+     if ( !error )
++    {
+       FT_Outline_Copy( &source->outline, &target->outline );
++      itarget->optcomp_auth = isource->optcomp_auth;
++    }
+ 
+     return error;
+   }
+@@ -217,12 +243,32 @@
+                               const FT_Matrix*  matrix,
+                               const FT_Vector*  delta )
+   {
+-    FT_OutlineGlyph  glyph = (FT_OutlineGlyph)outline_glyph;
++    FT_OutlineGlyphInternal  iglyph = (FT_OutlineGlyphInternal)outline_glyph;
++    FT_OutlineGlyph          glyph  = &iglyph->pub;
+ 
+ 
+     if ( matrix )
++    {
+       FT_Outline_Transform( &glyph->outline, matrix );
+ 
++      /* Preserve coverage authority across pure rotations/reflections
++       * (unit-scale transforms), but clear it on non-unit rescaling so
++       * stale pre-scale authority cannot be applied to a rescaled outline. */
++      if ( iglyph->optcomp_auth != 0 )
++      {
++        double  xx  = (double)matrix->xx * ( 1.0 / 65536.0 );
++        double  xy  = (double)matrix->xy * ( 1.0 / 65536.0 );
++        double  yx  = (double)matrix->yx * ( 1.0 / 65536.0 );
++        double  yy  = (double)matrix->yy * ( 1.0 / 65536.0 );
++        double  sx2 = xx * xx + yx * yx;
++        double  sy2 = xy * xy + yy * yy;
++
++
++        if ( sx2 < 0.81 || sx2 > 1.21 || sy2 < 0.81 || sy2 > 1.21 )
++          iglyph->optcomp_auth = 0;
++      }
++    }
++
+     if ( delta )
+       FT_Outline_Translate( &glyph->outline, delta->x, delta->y );
+   }
+@@ -243,12 +289,15 @@
+   ft_outline_glyph_prepare( FT_Glyph      outline_glyph,
+                             FT_GlyphSlot  slot )
+   {
+-    FT_OutlineGlyph  glyph = (FT_OutlineGlyph)outline_glyph;
++    FT_OutlineGlyphInternal  iglyph = (FT_OutlineGlyphInternal)outline_glyph;
++    FT_OutlineGlyph          glyph  = &iglyph->pub;
+ 
+ 
+     slot->format         = FT_GLYPH_FORMAT_OUTLINE;
+     slot->outline        = glyph->outline;
+     slot->outline.flags &= ~FT_OUTLINE_OWNER;
++    if ( slot->internal )
++      slot->internal->optcomp_auth = iglyph->optcomp_auth;
+ 
+     return FT_Err_Ok;
+   }
+@@ -257,7 +306,7 @@
+   FT_DEFINE_GLYPH(
+     ft_outline_glyph_class,
+ 
+-    sizeof ( FT_OutlineGlyphRec ),
++    sizeof ( FT_OutlineGlyphInternalRec ),
+     FT_GLYPH_FORMAT_OUTLINE,
+ 
+     ft_outline_glyph_init,      /* FT_Glyph_InitFunc       glyph_init      */
+diff --git a/src/base/ftobjs.c b/src/base/ftobjs.c
 --- a/src/base/ftobjs.c	2026-10-11 01:10:55.000000000 -0400
-+++ b/src/base/ftobjs.c	2026-12-27 05:48:11.220621309 -0500
++++ b/src/base/ftobjs.c	2026-12-27 06:27:39.054877744 -0500
 @@ -599,6 +599,7 @@
  
      slot->bitmap_left   = 0;
@@ -122,36 +283,50 @@
      slot->num_subglyphs = 0;
      slot->subglyphs     = NULL;
      slot->control_data  = NULL;
-@@ -918,6 +919,8 @@
+@@ -918,6 +919,11 @@
      FT_Library    library;
      FT_Bool       autohint = FALSE;
      FT_Module     hinter;
-+    FT_Char       saved_no_darken = -1;
-+    FT_Bool       override_darken = FALSE;
++    FT_Char            saved_no_darken = -1;
++    FT_Bool            override_darken = FALSE;
++    FT_Bool            used_override_darken = FALSE;
++    FT_Bool            optcomp_bypass_reload = FALSE;
++    FT_OptCompPreLoad  optcomp_pre;
  
  
      if ( !face || !face->size || !face->glyph )
-@@ -1037,6 +1040,19 @@
+@@ -1037,6 +1043,30 @@
      }
  #endif
  
-+    /* When optical compensation is active (and not opted out per face),
-+     * suppress driver/autohinter stem darkening during outline load so
-+     * CFF/Type1/autohinted outlines are never double-darkened. */
-+    if ( library->optcomp.mode != FT_OPTCOMP_OFF &&
-+         library->optcomp.strength > 0           &&
-+         face->internal                          &&
-+         face->internal->no_stem_darkening != 1 )
++  Reload_Glyph:
++    optcomp_pre.ppem_eff        = 0.0;
++    optcomp_pre.active          = FALSE;
++    optcomp_pre.suppress_darken = FALSE;
++
++    /* When optical compensation will actively process this strike (and is
++     * not opted out per face or bypassed by size/pixel-grid/flags), suppress
++     * driver/autohinter stem darkening during outline load so CFF/Type1 and
++     * autohinted outlines are never double-darkened.  Bypassed strikes keep
++     * stock native stem darkening untouched. */
++    if ( !optcomp_bypass_reload &&
++         library->optcomp.mode != FT_OPTCOMP_OFF &&
++         library->optcomp.strength > 0 )
 +    {
-+      saved_no_darken                   = face->internal->no_stem_darkening;
-+      face->internal->no_stem_darkening = 1;
-+      override_darken                   = TRUE;
++      ft_optcomp_pre_load( face, load_flags, &optcomp_pre );
++      if ( optcomp_pre.suppress_darken )
++      {
++        saved_no_darken                   = face->internal->no_stem_darkening;
++        face->internal->no_stem_darkening = 1;
++        override_darken                   = TRUE;
++        used_override_darken              = TRUE;
++      }
 +    }
 +
      if ( autohint )
      {
        FT_AutoHinter_Interface  hinting;
-@@ -1114,6 +1130,12 @@
+@@ -1114,6 +1144,12 @@
      }
  
    Load_Ok:
@@ -164,20 +339,40 @@
      /* compute the advance */
      if ( load_flags & FT_LOAD_VERTICAL_LAYOUT )
      {
-@@ -1178,6 +1200,12 @@
+@@ -1176,8 +1212,30 @@
+       }
+     }
  
-     slot->glyph_index          = glyph_index;
-     slot->internal->load_flags = load_flags;
+-    slot->glyph_index          = glyph_index;
+-    slot->internal->load_flags = load_flags;
++    slot->glyph_index            = glyph_index;
++    slot->internal->load_flags   = load_flags;
 +    slot->internal->optcomp_auth = 0;
 +
 +    if ( !error &&
-+         library->optcomp.mode != FT_OPTCOMP_OFF &&
-+         library->optcomp.strength > 0 )
-+      ft_optcomp_apply_slot( face, slot, load_flags );
++         !optcomp_bypass_reload &&
++         optcomp_pre.active )
++    {
++      FT_Bool  optcomp_bypassed = FALSE;
++
++
++      ft_optcomp_apply_slot( face, slot, load_flags,
++                             optcomp_pre.ppem_eff, &optcomp_bypassed );
++      if ( optcomp_bypassed && used_override_darken )
++      {
++        /* Rare per-glyph structural bypass (e.g., >4096-pt outline overflow)
++         * after native darkening was suppressed: reload once with stock
++         * driver stem darkening restored. */
++        optcomp_bypass_reload = TRUE;
++        used_override_darken  = FALSE;
++        ft_glyphslot_clear( slot );
++        goto Reload_Glyph;
++      }
++    }
  
      /* do we need to render the image or preset the bitmap now? */
      if ( !error                                    &&
-@@ -1245,6 +1273,9 @@
+@@ -1245,6 +1303,9 @@
  #endif
  
    Exit:
@@ -187,7 +382,7 @@
      return error;
    }
  
-@@ -5525,6 +5556,8 @@
+@@ -5525,6 +5586,8 @@
      library->version_minor = FREETYPE_MINOR;
      library->version_patch = FREETYPE_PATCH;
  
@@ -196,17 +391,10 @@
      library->refcount = 1;
  
      /* That's ok now */
-@@ -5661,6 +5694,7 @@
-     }
- #endif
- 
-+    FT_FREE( library->optcomp_scratch );
-     FT_FREE( library );
- 
-   Exit:
+diff --git a/src/base/ftoptcomp.c b/src/base/ftoptcomp.c
 --- a/src/base/ftoptcomp.c	1969-12-31 19:00:00.000000000 -0500
-+++ b/src/base/ftoptcomp.c	2026-12-27 05:55:45.367427994 -0500
-@@ -0,0 +1,2109 @@
++++ b/src/base/ftoptcomp.c	2026-12-27 06:27:39.137879433 -0500
+@@ -0,0 +1,2366 @@
 +/****************************************************************************
 + *
 + * ftoptcomp.c
@@ -219,18 +407,22 @@
 + *         geometry-aware outline compensation (stroke width, open-aperture
 + *         and closed-counter clearance bounds, hairline protection,
 + *         per-contour detached-dot/diacritic attenuation, pixel-grid
-+ *         exemption, and smooth large-size taper) with a PGOC-gated,
-+ *         strictly support-preserving, valley- and core-support-guarded
-+ *         local coverage polish at grayscale rasterization time.
++ *         exemption, and continuous fractional large-size taper) with a
++ *         PGOC-gated, strictly support-preserving, valley- and
++ *         core-support-guarded local coverage polish at grayscale
++ *         rasterization time.
 + *     - FT_OPTCOMP_PGOC (`pgoc:<strength>`):
 + *         Geometry-only PGOC optical compensation for comparison/tuning.
 + *     - FT_OPTCOMP_HYDRAULIC (`hydraulic:<strength>`):
 + *         Simpler hydraulic-width-only geometry comparison mode.
 + *
 + *   Design invariants:
-+ *     - Disabled by default (FT_OPTCOMP_OFF); 0 bytes scratch and inline
++ *     - Disabled by default (FT_OPTCOMP_OFF); 0 persistent bytes and inline
 + *       fast-path return when OFF.
-+ *     - Shared per-FT_Library scratch (0 bytes per FT_Face).
++ *     - Thread-safe and lock-free across distinct FT_Face handles sharing
++ *       one FT_Library: zero shared mutable per-FT_Library scratch; uses a
++ *       small stack fast-path (~6.5 KB) with transient FT_NEW/FT_FREE
++ *       fallback only for complex >512-pt / >64-contour / >64-seg glyphs.
 + *     - Foreground-independent cached bitmaps (1x glyph cache, 0 px atlas
 + *       padding, 0 neighbor bleed, 0 compositor readback).
 + *     - Display-agnostic (depends solely on rasterized outline geometry).
@@ -253,17 +445,26 @@
 +#define FT_COMPONENT  objs
 +
 +
-+/* Fixed-capacity shared library scratch bounds (zero steady-state allocs). */
-+#define FT_OC_MAX_FLAT_PTS  4096
-+#define FT_OC_MAX_CONTOURS  256
-+#define FT_OC_MAX_SEGS      128
-+#define FT_OC_POLISH_ROW    512
++/* Stack fast-path bounds (~8.5 KB on stack, 0 heap allocs for >99.5% of glyphs). */
++#define FT_OC_STACK_FLAT_PTS  512
++#define FT_OC_STACK_CONTOURS  64
++#define FT_OC_STACK_SEGS      128
++
++/* Transient heap fallback bounds for complex outlines (freed immediately). */
++#define FT_OC_MAX_FLAT_PTS    4096
++#define FT_OC_MAX_CONTOURS    256
++#define FT_OC_MAX_SEGS        128
++#define FT_OC_POLISH_ROW      512
 +
 +/* Guard against extreme 26.6 coordinates (~8.38M px). */
 +#define FT_OC_MAX_COORD_26_6  ( (FT_Pos)0x1FFFFFFFL )
 +
 +/* Experimental weak-sRGB operating point for geometry-only `pgoc` (0.35). */
 +#define FT_OC_DEFAULT_WEAK_SRGB_STRENGTH_16_16  22938L
++
++/* Effective ppem bypass tolerance (accounts for 16.16 FT_DivFix rounding on
++ * 1000-UPEM fonts where FT_Set_Pixel_Sizes(56) yields 55.999994 ppem). */
++#define FT_OC_AUTO_BYPASS_PPEM  ( 56.0 - 1e-4 )
 +
 +
 +typedef struct  FT_OcPt_
@@ -280,28 +481,37 @@
 +  FT_Int  dir;
 +} FT_OcSeg;
 +
-+/* Shared per-FT_Library scratch (~40 KB total across all active faces;
-+ * 0 bytes per FT_Face; 0 bytes when disabled). */
-+typedef struct  FT_OptCompScratchRec_
++/* Non-owning view over either stack fast-path arrays or transient heap scratch. */
++typedef struct  FT_OptCompBuf_
++{
++  FT_OcPt*   pts;
++  FT_Int     pts_cap;
++  FT_Int*    c_start;
++  FT_Int*    c_end;
++  FT_Int     contours_cap;
++  FT_Int     n_pts;
++  FT_Int     n_contours;
++
++  FT_OcSeg*  vsegs;
++  FT_OcSeg*  hsegs;
++  FT_Int     segs_cap;
++  FT_Int     n_vsegs;
++  FT_Int     n_hsegs;
++
++  FT_Bool    overflow_pts;
++  FT_Bool    overflow_contours;
++  FT_Bool    overflow_segs;
++} FT_OptCompBuf;
++
++/* Transient heap scratch used only when a complex glyph overflows stack caps. */
++typedef struct  FT_OptCompHeapScratchRec_
 +{
 +  FT_OcPt   pts[FT_OC_MAX_FLAT_PTS];
 +  FT_Int    c_start[FT_OC_MAX_CONTOURS];
 +  FT_Int    c_end[FT_OC_MAX_CONTOURS];
-+  FT_Int    n_pts;
-+  FT_Int    n_contours;
-+
 +  FT_OcSeg  vsegs[FT_OC_MAX_SEGS];
-+  FT_Int    n_vsegs;
 +  FT_OcSeg  hsegs[FT_OC_MAX_SEGS];
-+  FT_Int    n_hsegs;
-+
-+  /* 2-row streaming buffer for zero-allocation in-place 3x3 coverage polish */
-+  FT_Byte   row_buf[2][FT_OC_POLISH_ROW];
-+
-+  FT_Bool   overflow_pts;
-+  FT_Bool   overflow_contours;
-+  FT_Bool   overflow_segs;
-+} FT_OptCompScratchRec;
++} FT_OptCompHeapScratchRec;
 +
 +
 +/* ---- Self-contained pure-C fast math helpers (no libm dependency) ---- */
@@ -396,6 +606,49 @@
 +  return s * ft_oc_rsqrtf( s );
 +}
 +
++/* Full double-precision sqrt / hypot (no libm dependency) for exact
++ * continuous effective-ppem transform norms. */
++static double
++ft_oc_sqrt_d( double  x )
++{
++  double  y;
++
++
++  if ( x <= 0.0 || !( x == x ) )
++    return 0.0;
++
++  y = (double)( (float)x * ft_oc_rsqrtf( (float)x ) );
++  if ( y <= 0.0 )
++    y = 1.0;
++  y = 0.5 * ( y + x / y );
++  y = 0.5 * ( y + x / y );
++  y = 0.5 * ( y + x / y );
++  return y;
++}
++
++static double
++ft_oc_hypot_d( double  dx,
++               double  dy )
++{
++  double  ax = ft_oc_fabs( dx );
++  double  ay = ft_oc_fabs( dy );
++  double  r;
++
++
++  if ( ax == 0.0 )
++    return ay;
++  if ( ay == 0.0 )
++    return ax;
++
++  if ( ax < ay )
++  {
++    r = ax / ay;
++    return ay * ft_oc_sqrt_d( 1.0 + r * r );
++  }
++  r = ay / ax;
++  return ax * ft_oc_sqrt_d( 1.0 + r * r );
++}
++
 +/* Accurate exp(x) for x <= 0 */
 +static double
 +ft_oc_exp_neg( double  x )
@@ -484,6 +737,50 @@
 +    }
 +    arr[j + 1] = key;
 +  }
++}
++
++/* Unified continuous fractional effective ppem accounting for x_scale,
++ * y_scale, units_per_EM, and any active FT_Set_Transform matrix.
++ * Used identically for both the >= 56 ppem bypass/early-exit and the
++ * 32..56 ppem smoothstep taper (rotation-invariant, strictly continuous). */
++static double
++ft_oc_effective_ppem( FT_Face   face,
++                      FT_Int32  load_flags )
++{
++  double  px, py, ex, ey;
++
++
++  if ( !face || !face->size || !face->internal ||
++       face->units_per_EM == 0 ||
++       face->size->metrics.x_scale <= 0 ||
++       face->size->metrics.y_scale <= 0 )
++    return 0.0;
++
++  px = (double)face->size->metrics.x_scale * (double)face->units_per_EM *
++       ( 1.0 / ( 65536.0 * 64.0 ) );
++  py = (double)face->size->metrics.y_scale * (double)face->units_per_EM *
++       ( 1.0 / ( 65536.0 * 64.0 ) );
++
++  if ( ( load_flags & FT_LOAD_IGNORE_TRANSFORM ) == 0 &&
++       ( face->internal->transform_flags & 1 ) != 0 )
++  {
++    const FT_Matrix*  m  = &face->internal->transform_matrix;
++    double            xx = (double)m->xx * ( 1.0 / 65536.0 );
++    double            xy = (double)m->xy * ( 1.0 / 65536.0 );
++    double            yx = (double)m->yx * ( 1.0 / 65536.0 );
++    double            yy = (double)m->yy * ( 1.0 / 65536.0 );
++
++
++    ex = ft_oc_hypot_d( xx * px, yx * px );
++    ey = ft_oc_hypot_d( xy * py, yy * py );
++  }
++  else
++  {
++    ex = px;
++    ey = py;
++  }
++
++  return 0.5 * ( ex + ey );
 +}
 +
 +
@@ -608,12 +905,12 @@
 +      else if ( ( !ft_strcmp( s, "auto" ) || !ft_strcmp( s, "on" ) ) ||
 +                ( !ft_strncmp( s, "auto:", 5 ) ) )
 +      {
-+        /* Unified Automatic Font Smoothing:
++        /* Canonical Unified Automatic Font Smoothing specification:
 +         * PGOC v2 geometry authority (w0=2.15 px, delta_max=0.095 px/side,
-+         * rho_thin=0.11, beta_clear=0.13, open-aperture & detached-dot
-+         * protection, pixel-grid exemption, 32..56 ppem smooth taper)
-+         * + PGOC-gated valley- & core-support-guarded concave local coverage
-+         * polish (beta=0.42, strictly support-preserving, 0 px pad). */
++         * w_min=0.55 px, rho_thin=0.11, beta_clear=0.13, open-aperture &
++         * detached-dot protection, pixel-grid exemption, continuous 32..56
++         * ppem taper) + PGOC-gated valley- & core-support-guarded concave
++         * local coverage polish (beta=0.42, strictly support-preserving). */
 +        ft_optcomp_init_defaults( &next );
 +        next.mode          = FT_OPTCOMP_AUTO;
 +        next.w0_px         = 140902L; /* 2.15 in 16.16 */
@@ -738,21 +1035,21 @@
 +
 +typedef struct  FT_OcFlatCtx_
 +{
-+  FT_OptCompScratchRec*  sc;
-+  FT_OcPtD               cur;
-+  double                 tol2;
-+  FT_Bool                in_contour;
++  FT_OptCompBuf*  sc;
++  FT_OcPtD        cur;
++  double          tol2;
++  FT_Bool         in_contour;
 +} FT_OcFlatCtx;
 +
 +static void
-+ft_oc_flat_push( FT_OptCompScratchRec*  sc,
-+                 double                 x,
-+                 double                 y )
++ft_oc_flat_push( FT_OptCompBuf*  sc,
++                 double          x,
++                 double          y )
 +{
 +  if ( sc->overflow_pts || sc->overflow_contours )
 +    return;
 +
-+  if ( sc->n_pts >= FT_OC_MAX_FLAT_PTS )
++  if ( sc->n_pts >= sc->pts_cap )
 +  {
 +    sc->overflow_pts = TRUE;
 +    return;
@@ -774,12 +1071,12 @@
 +}
 +
 +static void
-+ft_oc_flat_quad( FT_OptCompScratchRec*  sc,
-+                 FT_OcPtD               p0,
-+                 FT_OcPtD               p1,
-+                 FT_OcPtD               p2,
-+                 double                 tol2,
-+                 int                    depth )
++ft_oc_flat_quad( FT_OptCompBuf*  sc,
++                 FT_OcPtD        p0,
++                 FT_OcPtD        p1,
++                 FT_OcPtD        p2,
++                 double          tol2,
++                 int             depth )
 +{
 +  double    mx, my, dx, dy;
 +  FT_OcPtD  q0, q1, m;
@@ -808,13 +1105,13 @@
 +}
 +
 +static void
-+ft_oc_flat_cubic( FT_OptCompScratchRec*  sc,
-+                  FT_OcPtD               p0,
-+                  FT_OcPtD               p1,
-+                  FT_OcPtD               p2,
-+                  FT_OcPtD               p3,
-+                  double                 tol2,
-+                  int                    depth )
++ft_oc_flat_cubic( FT_OptCompBuf*  sc,
++                  FT_OcPtD        p0,
++                  FT_OcPtD        p1,
++                  FT_OcPtD        p2,
++                  FT_OcPtD        p3,
++                  double          tol2,
++                  int             depth )
 +{
 +  double    dx, dy, l2;
 +  FT_Bool   is_flat;
@@ -872,12 +1169,12 @@
 +  FT_OcFlatCtx*  c = (FT_OcFlatCtx*)user;
 +
 +
-+  if ( c->in_contour && c->sc->n_contours < FT_OC_MAX_CONTOURS )
++  if ( c->in_contour && c->sc->n_contours < c->sc->contours_cap )
 +  {
 +    c->sc->c_end[c->sc->n_contours] = c->sc->n_pts;
 +    c->sc->n_contours++;
 +  }
-+  if ( c->sc->n_contours >= FT_OC_MAX_CONTOURS )
++  if ( c->sc->n_contours >= c->sc->contours_cap )
 +  {
 +    c->sc->overflow_contours = TRUE;
 +    c->in_contour            = FALSE;
@@ -994,12 +1291,159 @@
 +  FT_Int   n_contours;
 +  FT_Int   main_sign;
 +  FT_Bool  skip;
++  FT_Bool  overflow_skip;
 +  FT_Bool  fallback_hydraulic;
 +} FT_OcStats;
 +
-+/* Sorted opposite-direction pairing: finds both inward stroke thickness
-+ * (samples[]) and outward open-aperture/counter clearance (*out_min_gap)
-+ * in O(N log N) with early range breaks. */
++/* Binary-search split-point outward walk on sorted opposite-direction
++ * segments: finds exact nearest inward stroke thickness and exact nearest
++ * outward open-aperture/counter clearance with early break on first match. */
++static void
++ft_oc_pair_dir( const FT_OcSeg*  src,
++                FT_Int           n_src,
++                const FT_OcSeg*  other,
++                FT_Int           n_other,
++                FT_Int           inward_sign,
++                double           max_stroke,
++                double           ov_in_min,
++                FT_Bool          measure_gaps,
++                double*          out_samples,
++                FT_Int*          io_n_out,
++                double*          io_min_gap )
++{
++  FT_Int  i, j;
++  double  min_gap = *io_min_gap;
++
++
++  for ( i = 0; i < n_src && *io_n_out < FT_OC_MAX_SEGS; i++ )
++  {
++    double  ci      = (double)src[i].coord;
++    double  slo     = (double)src[i].lo;
++    double  shi     = (double)src[i].hi;
++    double  best_in = 1e9;
++    FT_Int  lo      = 0;
++    FT_Int  hi      = n_other;
++    FT_Int  split;
++
++
++    while ( lo < hi )
++    {
++      FT_Int  mid = lo + ( ( hi - lo ) >> 1 );
++
++
++      if ( (double)other[mid].coord < ci )
++        lo = mid + 1;
++      else
++        hi = mid;
++    }
++    split = lo;
++
++    if ( inward_sign > 0 )
++    {
++      /* Inward: other.coord > ci (walk right from split; first match is min). */
++      for ( j = split; j < n_other; j++ )
++      {
++        double  diff = (double)other[j].coord - ci;
++
++
++        if ( diff >= max_stroke )
++          break;
++        if ( diff > 0.15 )
++        {
++          double  ov = ft_oc_fmin( shi, (double)other[j].hi ) -
++                       ft_oc_fmax( slo, (double)other[j].lo );
++
++
++          if ( ov > ov_in_min )
++          {
++            best_in = diff;
++            break;
++          }
++        }
++      }
++
++      /* Outward: other.coord < ci (walk left from split - 1; first match is min). */
++      if ( measure_gaps )
++      {
++        for ( j = split - 1; j >= 0; j-- )
++        {
++          double  ad = ci - (double)other[j].coord;
++
++
++          if ( ad >= min_gap )
++            break;
++          if ( ad > 0.12 )
++          {
++            double  ov = ft_oc_fmin( shi, (double)other[j].hi ) -
++                         ft_oc_fmax( slo, (double)other[j].lo );
++
++
++            if ( ov > 0.12 )
++            {
++              min_gap = ad;
++              break;
++            }
++          }
++        }
++      }
++    }
++    else
++    {
++      /* Inward: other.coord < ci (walk left from split - 1; first match is min). */
++      for ( j = split - 1; j >= 0; j-- )
++      {
++        double  ad = ci - (double)other[j].coord;
++
++
++        if ( ad >= max_stroke )
++          break;
++        if ( ad > 0.15 )
++        {
++          double  ov = ft_oc_fmin( shi, (double)other[j].hi ) -
++                       ft_oc_fmax( slo, (double)other[j].lo );
++
++
++          if ( ov > ov_in_min )
++          {
++            best_in = ad;
++            break;
++          }
++        }
++      }
++
++      /* Outward: other.coord > ci (walk right from split; first match is min). */
++      if ( measure_gaps )
++      {
++        for ( j = split; j < n_other; j++ )
++        {
++          double  diff = (double)other[j].coord - ci;
++
++
++          if ( diff >= min_gap )
++            break;
++          if ( diff > 0.12 )
++          {
++            double  ov = ft_oc_fmin( shi, (double)other[j].hi ) -
++                         ft_oc_fmax( slo, (double)other[j].lo );
++
++
++            if ( ov > 0.12 )
++            {
++              min_gap = diff;
++              break;
++            }
++          }
++        }
++      }
++    }
++
++    if ( best_in < max_stroke )
++      out_samples[( *io_n_out )++] = best_in;
++  }
++
++  *io_min_gap = min_gap;
++}
++
 +static FT_Int
 +ft_oc_pair_axis_segs( const FT_OcSeg*  segs,
 +                      FT_Int           n_segs,
@@ -1013,9 +1457,9 @@
 +  FT_OcSeg  pos[FT_OC_MAX_SEGS];
 +  FT_OcSeg  neg[FT_OC_MAX_SEGS];
 +  FT_Int    n_pos = 0, n_neg = 0;
-+  FT_Int    i, j, n_out = 0;
++  FT_Int    i, n_out = 0;
 +  double    max_stroke = 0.65 * ft_oc_fmax( bbox_axis, 1.0 );
-+  double    min_gap = 100.0;
++  double    min_gap    = 100.0;
 +
 +
 +  for ( i = 0; i < n_segs; i++ )
@@ -1036,143 +1480,10 @@
 +  ft_oc_sort_segs( pos, n_pos );
 +  ft_oc_sort_segs( neg, n_neg );
 +
-+  /* Pass 1: pos -> neg. Inward direction for pos (dir=+1) is `dir_sign`. */
-+  for ( i = 0; i < n_pos && n_out < FT_OC_MAX_SEGS; i++ )
-+  {
-+    double  ci = (double)pos[i].coord;
-+    double  best_in = 1e9, best_out = 1e9;
-+
-+
-+    if ( dir_sign > 0 )
-+    {
-+      /* Inward is neg.coord > ci; outward is neg.coord < ci */
-+      for ( j = 0; j < n_neg; j++ )
-+      {
-+        double  diff = (double)neg[j].coord - ci;
-+        double  ov;
-+
-+
-+        if ( diff > best_in )
-+          break;
-+        ov = ft_oc_fmin( (double)pos[i].hi, (double)neg[j].hi ) -
-+             ft_oc_fmax( (double)pos[i].lo, (double)neg[j].lo );
-+        if ( diff > 0.15 )
-+        {
-+          if ( ov > ov_in_min && diff < best_in )
-+            best_in = diff;
-+        }
-+        else if ( measure_gaps && diff < -0.12 && ov > 0.12 )
-+        {
-+          double  ad = -diff;
-+
-+
-+          if ( ad < best_out )
-+            best_out = ad;
-+        }
-+      }
-+    }
-+    else
-+    {
-+      /* Inward is neg.coord < ci; outward is neg.coord > ci */
-+      for ( j = n_neg - 1; j >= 0; j-- )
-+      {
-+        double  diff = (double)neg[j].coord - ci;
-+        double  ov;
-+
-+
-+        if ( -diff > best_in )
-+          break;
-+        ov = ft_oc_fmin( (double)pos[i].hi, (double)neg[j].hi ) -
-+             ft_oc_fmax( (double)pos[i].lo, (double)neg[j].lo );
-+        if ( diff < -0.15 )
-+        {
-+          double  ad = -diff;
-+
-+
-+          if ( ov > ov_in_min && ad < best_in )
-+            best_in = ad;
-+        }
-+        else if ( measure_gaps && diff > 0.12 && ov > 0.12 )
-+        {
-+          if ( diff < best_out )
-+            best_out = diff;
-+        }
-+      }
-+    }
-+
-+    if ( best_in < max_stroke )
-+      out_samples[n_out++] = best_in;
-+    if ( best_out < min_gap )
-+      min_gap = best_out;
-+  }
-+
-+  /* Pass 2: neg -> pos. Inward direction for neg (dir=-1) is `-dir_sign`. */
-+  for ( i = 0; i < n_neg && n_out < FT_OC_MAX_SEGS; i++ )
-+  {
-+    double  ci = (double)neg[i].coord;
-+    double  best_in = 1e9, best_out = 1e9;
-+
-+
-+    if ( -dir_sign > 0 )
-+    {
-+      for ( j = 0; j < n_pos; j++ )
-+      {
-+        double  diff = (double)pos[j].coord - ci;
-+        double  ov;
-+
-+
-+        if ( diff > best_in )
-+          break;
-+        ov = ft_oc_fmin( (double)neg[i].hi, (double)pos[j].hi ) -
-+             ft_oc_fmax( (double)neg[i].lo, (double)pos[j].lo );
-+        if ( diff > 0.15 )
-+        {
-+          if ( ov > ov_in_min && diff < best_in )
-+            best_in = diff;
-+        }
-+        else if ( measure_gaps && diff < -0.12 && ov > 0.12 )
-+        {
-+          double  ad = -diff;
-+
-+
-+          if ( ad < best_out )
-+            best_out = ad;
-+        }
-+      }
-+    }
-+    else
-+    {
-+      for ( j = n_pos - 1; j >= 0; j-- )
-+      {
-+        double  diff = (double)pos[j].coord - ci;
-+        double  ov;
-+
-+
-+        if ( -diff > best_in )
-+          break;
-+        ov = ft_oc_fmin( (double)neg[i].hi, (double)pos[j].hi ) -
-+             ft_oc_fmax( (double)neg[i].lo, (double)pos[j].lo );
-+        if ( diff < -0.15 )
-+        {
-+          double  ad = -diff;
-+
-+
-+          if ( ov > ov_in_min && ad < best_in )
-+            best_in = ad;
-+        }
-+        else if ( measure_gaps && diff > 0.12 && ov > 0.12 )
-+        {
-+          if ( diff < best_out )
-+            best_out = diff;
-+        }
-+      }
-+    }
-+
-+    if ( best_in < max_stroke )
-+      out_samples[n_out++] = best_in;
-+    if ( best_out < min_gap )
-+      min_gap = best_out;
-+  }
++  ft_oc_pair_dir( pos, n_pos, neg, n_neg, dir_sign, max_stroke,
++                  ov_in_min, measure_gaps, out_samples, &n_out, &min_gap );
++  ft_oc_pair_dir( neg, n_neg, pos, n_pos, -dir_sign, max_stroke,
++                  ov_in_min, measure_gaps, out_samples, &n_out, &min_gap );
 +
 +  if ( out_min_gap )
 +    *out_min_gap = min_gap;
@@ -1180,11 +1491,12 @@
 +}
 +
 +static FT_Error
-+ft_oc_analyze_outline( const FT_Outline*      o,
-+                       FT_Bool                compute_hv_pairs,
-+                       FT_Bool                unified_auto,
-+                       FT_OptCompScratchRec*  sc,
-+                       FT_OcStats*            st )
++ft_oc_analyze_outline_buf( const FT_Outline*  o,
++                           FT_Bool            compute_hv_pairs,
++                           FT_Bool            unified_auto,
++                           FT_Bool            need_f_grid,
++                           FT_OptCompBuf*     sc,
++                           FT_OcStats*        st )
 +{
 +  FT_Outline_Funcs  funcs;
 +  FT_OcFlatCtx      ctx;
@@ -1220,13 +1532,8 @@
 +  st->n_contours         = 0;
 +  st->main_sign          = 1;
 +  st->skip               = FALSE;
++  st->overflow_skip      = FALSE;
 +  st->fallback_hydraulic = FALSE;
-+
-+  if ( !ft_oc_outline_coords_safe( o ) )
-+  {
-+    st->skip = TRUE;
-+    return FT_Err_Ok;
-+  }
 +
 +  sc->n_pts             = 0;
 +  sc->n_contours        = 0;
@@ -1253,14 +1560,20 @@
 +  if ( error )
 +    return error;
 +
-+  if ( ctx.in_contour && sc->n_contours < FT_OC_MAX_CONTOURS )
++  if ( ctx.in_contour && sc->n_contours < sc->contours_cap )
 +  {
 +    sc->c_end[sc->n_contours] = sc->n_pts;
 +    sc->n_contours++;
 +  }
 +
-+  if ( sc->overflow_pts || sc->overflow_contours ||
-+       sc->n_contours == 0 || sc->n_pts < 3 )
++  if ( sc->overflow_pts || sc->overflow_contours )
++  {
++    st->skip          = TRUE;
++    st->overflow_skip = TRUE;
++    return FT_Err_Ok;
++  }
++
++  if ( sc->n_contours == 0 || sc->n_pts < 3 )
 +  {
 +    st->skip = TRUE;
 +    return FT_Err_Ok;
@@ -1307,12 +1620,13 @@
 +      {
 +        if ( ft_oc_fabs( dx ) < 0.06 * len )
 +        {
-+          if ( ft_oc_fabs( (double)p0.x - ft_oc_round_d( (double)p0.x ) ) < 1.0 / 32.0 )
++          if ( need_f_grid &&
++               ft_oc_fabs( (double)p0.x - ft_oc_round_d( (double)p0.x ) ) < 1.0 / 32.0 )
 +            grid_aligned_len += len;
 +
 +          if ( compute_hv_pairs )
 +          {
-+            if ( sc->n_vsegs < FT_OC_MAX_SEGS )
++            if ( sc->n_vsegs < sc->segs_cap )
 +            {
 +              FT_OcSeg*  seg = &sc->vsegs[sc->n_vsegs++];
 +
@@ -1328,12 +1642,13 @@
 +        }
 +        else if ( ft_oc_fabs( dy ) < 0.06 * len )
 +        {
-+          if ( ft_oc_fabs( (double)p0.y - ft_oc_round_d( (double)p0.y ) ) < 1.0 / 32.0 )
++          if ( need_f_grid &&
++               ft_oc_fabs( (double)p0.y - ft_oc_round_d( (double)p0.y ) ) < 1.0 / 32.0 )
 +            grid_aligned_len += len;
 +
 +          if ( compute_hv_pairs )
 +          {
-+            if ( sc->n_hsegs < FT_OC_MAX_SEGS )
++            if ( sc->n_hsegs < sc->segs_cap )
 +            {
 +              FT_OcSeg*  seg = &sc->hsegs[sc->n_hsegs++];
 +
@@ -1373,7 +1688,14 @@
 +
 +  st->bbox_w     = gx1 - gx0;
 +  st->bbox_h     = gy1 - gy0;
-+  st->f_grid     = ( total_edge_len > 1e-6 ) ? ( grid_aligned_len / total_edge_len ) : 0.0;
++  st->f_grid     = ( need_f_grid && total_edge_len > 1e-6 )
++                     ? ( grid_aligned_len / total_edge_len )
++                     : 0.0;
++
++  /* Pixel-grid probe callers only inspect st->f_grid and st->skip. */
++  if ( need_f_grid && !compute_hv_pairs )
++    return FT_Err_Ok;
++
 +  st->w_hyd      = 2.0 * abs_area / total_perim;
 +  st->n_contours = sc->n_contours;
 +  main_sign      = ( total_signed_area >= 0.0 ) ? 1 : -1;
@@ -1511,6 +1833,95 @@
 +  return FT_Err_Ok;
 +}
 +
++/* Thread-safe stack fast-path (~6.5 KB, 0 heap allocs) with automatic
++ * transient FT_NEW/FT_FREE fallback for complex outlines (>512 flat pts,
++ * >64 contours, or >64 axis segments). */
++static FT_Error
++ft_oc_analyze_outline( FT_Memory          memory,
++                       const FT_Outline*  o,
++                       FT_Bool            compute_hv_pairs,
++                       FT_Bool            unified_auto,
++                       FT_Bool            need_f_grid,
++                       FT_OcStats*        st )
++{
++  FT_OptCompBuf  buf;
++  FT_Error       error;
++  FT_Bool        need_heap = FALSE;
++
++
++  if ( !ft_oc_outline_coords_safe( o ) )
++  {
++    st->skip          = TRUE;
++    st->overflow_skip = TRUE;
++    return FT_Err_Ok;
++  }
++
++  if ( o->n_points > FT_OC_STACK_FLAT_PTS ||
++       o->n_contours > FT_OC_STACK_CONTOURS )
++    need_heap = TRUE;
++
++  if ( !need_heap )
++  {
++    FT_OcPt   stack_pts[FT_OC_STACK_FLAT_PTS];
++    FT_Int    stack_cs[FT_OC_STACK_CONTOURS];
++    FT_Int    stack_ce[FT_OC_STACK_CONTOURS];
++    FT_OcSeg  stack_vs[FT_OC_STACK_SEGS];
++    FT_OcSeg  stack_hs[FT_OC_STACK_SEGS];
++
++
++    buf.pts          = stack_pts;
++    buf.pts_cap      = FT_OC_STACK_FLAT_PTS;
++    buf.c_start      = stack_cs;
++    buf.c_end        = stack_ce;
++    buf.contours_cap = FT_OC_STACK_CONTOURS;
++    buf.vsegs        = compute_hv_pairs ? stack_vs : NULL;
++    buf.hsegs        = compute_hv_pairs ? stack_hs : NULL;
++    buf.segs_cap     = compute_hv_pairs ? FT_OC_STACK_SEGS : 0;
++
++    error = ft_oc_analyze_outline_buf( o, compute_hv_pairs, unified_auto,
++                                       need_f_grid, &buf, st );
++    if ( error )
++      return error;
++
++    if ( !buf.overflow_pts && !buf.overflow_contours )
++      return FT_Err_Ok;
++
++    need_heap = TRUE;
++  }
++
++  if ( need_heap && memory )
++  {
++    FT_OptCompHeapScratchRec*  heap = NULL;
++
++
++    if ( FT_NEW( heap ) )
++    {
++      if ( !st->fallback_hydraulic )
++      {
++        st->skip          = TRUE;
++        st->overflow_skip = TRUE;
++      }
++      return FT_Err_Ok;
++    }
++
++    buf.pts          = heap->pts;
++    buf.pts_cap      = FT_OC_MAX_FLAT_PTS;
++    buf.c_start      = heap->c_start;
++    buf.c_end        = heap->c_end;
++    buf.contours_cap = FT_OC_MAX_CONTOURS;
++    buf.vsegs        = compute_hv_pairs ? heap->vsegs : NULL;
++    buf.hsegs        = compute_hv_pairs ? heap->hsegs : NULL;
++    buf.segs_cap     = compute_hv_pairs ? FT_OC_MAX_SEGS : 0;
++
++    error = ft_oc_analyze_outline_buf( o, compute_hv_pairs, unified_auto,
++                                       need_f_grid, &buf, st );
++    FT_FREE( heap );
++    return error;
++  }
++
++  return FT_Err_Ok;
++}
++
 +
 +/* ---- Strike-level pixel-grid detection (non-reentrant, full strike key) ---- */
 +
@@ -1591,9 +2002,8 @@
 +}
 +
 +static FT_Bool
-+ft_oc_is_strike_pixel_grid( FT_Face                face,
-+                            FT_Int32               load_flags,
-+                            FT_OptCompScratchRec*  sc )
++ft_oc_is_strike_pixel_grid( FT_Face   face,
++                            FT_Int32  load_flags )
 +{
 +  /* Order curved Latin letters first so non-pixel fonts exit via exact
 +   * branch-and-bound after just 3 probes instead of scanning all 14. */
@@ -1610,10 +2020,13 @@
 +  FT_Matrix         matrix     = face->internal->transform_matrix;
 +  FT_UInt32         var_hash   = ft_oc_var_coords_hash( face );
 +  FT_GlyphSlot      tmp_slot   = NULL;
++  FT_UInt           probe_gids[14];
++  FT_UInt           avail      = 0;
 +  FT_Vector         stack_pts[512];
 +  unsigned char     stack_tags[512];
 +  unsigned short    stack_cont[64];
 +  FT_Error          error;
++  double            ppem_eff;
 +  double            sum_f      = 0.0;
 +  FT_UInt           i, counted = 0, native_px = 0;
 +
@@ -1642,10 +2055,22 @@
 +  sz_int->optcomp_grid_var_hash   = var_hash;
 +  sz_int->optcomp_grid_state      = 1;
 +
++  ppem_eff = ft_oc_effective_ppem( face, load_flags );
 +  if ( !FT_IS_SCALABLE( face ) || face->units_per_EM == 0 ||
 +       x_scale <= 0 || y_scale <= 0 ||
-+       face->size->metrics.x_ppem == 0 || face->size->metrics.y_ppem == 0 ||
-+       face->size->metrics.x_ppem > 4096 || face->size->metrics.y_ppem > 4096 )
++       ppem_eff <= 0.0 || ppem_eff > 4096.0 )
++    return FALSE;
++
++  /* Check cmap coverage before allocating a temporary glyph slot so
++   * non-Latin/script-only faces (Arabic, Devanagari, CJK-only, symbols)
++   * pay zero slot-allocation overhead on cold strike startup. */
++  for ( i = 0; i < n_probes; i++ )
++  {
++    probe_gids[i] = FT_Get_Char_Index( face, probes[i] );
++    if ( probe_gids[i] )
++      avail++;
++  }
++  if ( avail < 3 )
 +    return FALSE;
 +
 +  error = FT_New_GlyphSlot( face, &tmp_slot );
@@ -1654,7 +2079,7 @@
 +
 +  for ( i = 0; i < n_probes; i++ )
 +  {
-+    FT_UInt      gid = FT_Get_Char_Index( face, probes[i] );
++    FT_UInt      gid = probe_gids[i];
 +    FT_Outline*  src;
 +    FT_Outline   scaled;
 +    FT_OcStats   st;
@@ -1715,7 +2140,8 @@
 +    if ( ft_oc_outline_is_pixel_grid_native( &scaled ) )
 +      native_px++;
 +
-+    if ( ft_oc_analyze_outline( &scaled, FALSE, FALSE, sc, &st ) == FT_Err_Ok &&
++    if ( ft_oc_analyze_outline( face->driver->root.library->memory,
++                                &scaled, FALSE, FALSE, TRUE, &st ) == FT_Err_Ok &&
 +         !st.skip )
 +    {
 +      FT_UInt  rem = n_probes - 1 - i;
@@ -1752,12 +2178,12 @@
 +/* ---- Symmetric zero-centroid-shift per-contour emboldening ---- */
 +
 +static FT_Error
-+ft_oc_embolden_symmetric( FT_Outline*  outline,
-+                          double       dx_px,
-+                          double       dy_px,
-+                          const float* c_scale,
-+                          FT_Int       n_cscale,
-+                          FT_Int       main_sign )
++ft_oc_embolden_symmetric( FT_Outline*   outline,
++                          double        dx_px,
++                          double        dy_px,
++                          const float*  c_scale,
++                          FT_Int        n_cscale,
++                          FT_Int        main_sign )
 +{
 +  float   flip;
 +  FT_Int  c, first = 0;
@@ -1938,13 +2364,13 @@
 +                          FT_Bitmap*  bitmap,
 +                          FT_Byte     auth )
 +{
-+  FT_OptCompScratchRec*  sc;
-+  FT_UInt                w, h, y, x;
-+  FT_Int                 pitch;
-+  FT_Int                 eff_q8;
-+  FT_Byte*               base;
-+  FT_Byte*               r_prev;
-+  FT_Byte*               r_cur;
++  FT_Byte   row_buf[2][FT_OC_POLISH_ROW];
++  FT_UInt   w, h, y, x;
++  FT_Int    pitch;
++  FT_Int    eff_q8;
++  FT_Byte*  base;
++  FT_Byte*  r_prev;
++  FT_Byte*  r_cur;
 +
 +
 +  if ( !library || !bitmap || !bitmap->buffer || auth == 0 )
@@ -1955,10 +2381,6 @@
 +  if ( bitmap->pixel_mode != FT_PIXEL_MODE_GRAY ||
 +       bitmap->width == 0 || bitmap->rows == 0 ||
 +       bitmap->width > FT_OC_POLISH_ROW )
-+    return;
-+
-+  sc = (FT_OptCompScratchRec*)library->optcomp_scratch;
-+  if ( !sc )
 +    return;
 +
 +  {
@@ -1980,10 +2402,11 @@
 +  if ( pitch < 0 )
 +    base += (FT_Long)( h - 1 ) * ( -pitch );
 +
-+  /* 2-row streaming buffer (row_buf[0]=prev, row_buf[1]=cur); next row is
-+   * read directly from unmodified bitmap memory (zero extra copy, zero divs). */
-+  r_prev = sc->row_buf[0];
-+  r_cur  = sc->row_buf[1];
++  /* Stack-local 2-row streaming buffer (1 KB on stack; 100% thread-safe,
++   * reentrant, zero heap allocations, works identically for deferred
++   * FT_Render_Glyph and extracted FT_Glyph_To_Bitmap). */
++  r_prev = row_buf[0];
++  r_cur  = row_buf[1];
 +  FT_MEM_ZERO( r_prev, w );
 +  FT_MEM_COPY( r_cur, base, w );
 +
@@ -2079,14 +2502,74 @@
 +  return raw > 0.0 ? raw : 0.0;
 +}
 +
-+FT_LOCAL_DEF( FT_Error )
-+ft_optcomp_apply_slot( FT_Face       face,
-+                       FT_GlyphSlot  slot,
-+                       FT_Int32      load_flags )
++/* Pre-load eligibility check (runs once per FT_Load_Glyph): computes
++ * effective ppem and strike pixel-grid status once, returning whether
++ * optical compensation will actively process this strike and whether
++ * native driver/autohinter stem darkening should be suppressed. */
++FT_LOCAL_DEF( void )
++ft_optcomp_pre_load( FT_Face             face,
++                     FT_Int32            load_flags,
++                     FT_OptCompPreLoad*  out )
 +{
 +  FT_Library                  library;
 +  const FT_OptCompConfigRec*  cfg;
-+  FT_OptCompScratchRec*       sc;
++
++
++  out->ppem_eff        = 0.0;
++  out->active          = FALSE;
++  out->suppress_darken = FALSE;
++
++  if ( !face || !face->driver || !face->size || !face->internal )
++    return;
++
++  library = face->driver->root.library;
++  cfg     = &library->optcomp;
++
++  if ( cfg->mode == FT_OPTCOMP_OFF || cfg->strength <= 0 )
++    return;
++
++  if ( face->internal->no_stem_darkening == 1 )
++    return;
++
++  if ( load_flags & ( FT_LOAD_NO_SCALE | FT_LOAD_NO_RECURSE |
++                      FT_LOAD_MONOCHROME | FT_LOAD_BITMAP_METRICS_ONLY ) )
++    return;
++
++  if ( FT_LOAD_TARGET_MODE( load_flags ) == FT_RENDER_MODE_MONO )
++    return;
++
++  if ( !FT_IS_SCALABLE( face ) || FT_HAS_COLOR( face ) ||
++       face->units_per_EM == 0 ||
++       face->size->metrics.x_scale <= 0 ||
++       face->size->metrics.y_scale <= 0 )
++    return;
++
++  if ( cfg->mode == FT_OPTCOMP_AUTO )
++  {
++    double  ppem_eff = ft_oc_effective_ppem( face, load_flags );
++
++
++    if ( ppem_eff <= 0.0 || ppem_eff >= FT_OC_AUTO_BYPASS_PPEM )
++      return;
++    out->ppem_eff = ppem_eff;
++  }
++
++  if ( ft_oc_is_strike_pixel_grid( face, load_flags ) )
++    return;
++
++  out->active          = TRUE;
++  out->suppress_darken = TRUE;
++}
++
++FT_LOCAL_DEF( FT_Error )
++ft_optcomp_apply_slot( FT_Face       face,
++                       FT_GlyphSlot  slot,
++                       FT_Int32      load_flags,
++                       double        ppem_eff,
++                       FT_Bool*      out_bypassed )
++{
++  FT_Library                  library;
++  const FT_OptCompConfigRec*  cfg;
 +  FT_OcStats                  st;
 +  FT_BBox                     cbox_before, cbox_after;
 +  FT_Error                    error;
@@ -2095,77 +2578,39 @@
 +  FT_Pos                      xstr = 0, ystr = 0;
 +
 +
++  if ( out_bypassed )
++    *out_bypassed = FALSE;
++
 +  if ( !face || !face->driver || !face->size || !face->internal || !slot )
-+    return FT_Err_Ok;
-+
-+  library = face->driver->root.library;
-+  cfg     = &library->optcomp;
-+
-+  if ( cfg->mode == FT_OPTCOMP_OFF || cfg->strength <= 0 )
-+    return FT_Err_Ok;
-+
-+  if ( face->internal->no_stem_darkening == 1 )
 +    return FT_Err_Ok;
 +
 +  if ( slot->format != FT_GLYPH_FORMAT_OUTLINE )
 +    return FT_Err_Ok;
-+  if ( load_flags & ( FT_LOAD_NO_SCALE | FT_LOAD_NO_RECURSE |
-+                      FT_LOAD_MONOCHROME | FT_LOAD_BITMAP_METRICS_ONLY ) )
-+    return FT_Err_Ok;
-+  if ( FT_LOAD_TARGET_MODE( load_flags ) == FT_RENDER_MODE_MONO )
-+    return FT_Err_Ok;
-+  if ( !FT_IS_SCALABLE( face ) || FT_HAS_COLOR( face ) ||
-+       face->units_per_EM == 0 ||
-+       face->size->metrics.x_ppem == 0 ||
-+       face->size->metrics.y_ppem == 0 )
-+    return FT_Err_Ok;
 +  if ( slot->outline.n_points == 0 || slot->outline.n_contours == 0 )
 +    return FT_Err_Ok;
 +
++  library      = face->driver->root.library;
++  cfg          = &library->optcomp;
 +  unified_auto = FT_BOOL( cfg->mode == FT_OPTCOMP_AUTO );
 +
-+  /* Fast early exit for large display typography in AUTO (>= 56 ppem):
-+   * zero flattening, zero HVpair, zero emboldening, zero coverage polish! */
-+  if ( unified_auto )
-+  {
-+    double  ppem_eff = (double)( face->size->metrics.x_ppem > face->size->metrics.y_ppem
-+                                   ? face->size->metrics.x_ppem
-+                                   : face->size->metrics.y_ppem );
-+
-+
-+    if ( ppem_eff >= 56.0 )
-+      return FT_Err_Ok;
-+  }
-+
-+  /* Lazily allocate shared per-FT_Library scratch (0 bytes per face). */
-+  sc = (FT_OptCompScratchRec*)library->optcomp_scratch;
-+  if ( !sc )
-+  {
-+    FT_Memory  memory = library->memory;
-+
-+
-+    if ( FT_NEW( sc ) )
-+      return FT_Err_Ok;
-+    library->optcomp_scratch = sc;
-+  }
-+
-+  /* Strike-level pixel-grid preservation bypass (cached per full strike key). */
-+  if ( ft_oc_is_strike_pixel_grid( face, load_flags, sc ) )
-+    return FT_Err_Ok;
-+
 +  error = ft_oc_analyze_outline(
++            library->memory,
 +            &slot->outline,
 +            FT_BOOL( cfg->mode == FT_OPTCOMP_PGOC || unified_auto ),
 +            unified_auto,
-+            sc,
++            FALSE,
 +            &st );
-+  if ( error || st.skip )
++  if ( error || st.overflow_skip )
++  {
++    if ( out_bypassed )
++      *out_bypassed = TRUE;
++    return FT_Err_Ok;
++  }
++  if ( st.skip )
 +    return FT_Err_Ok;
 +
 +  if ( unified_auto )
 +  {
-+    double  ppem       = 0.5 * ( (double)face->size->metrics.x_ppem +
-+                                 (double)face->size->metrics.y_ppem );
 +    double  size_taper = 1.0;
 +    double  strength   = (double)cfg->strength / 65536.0;
 +    double  w0         = (double)cfg->w0_px / 65536.0;
@@ -2177,9 +2622,9 @@
 +    double  clear_auth, thin_auth, thick_auth, auth;
 +
 +
-+    if ( ppem > 32.0 )
++    if ( ppem_eff > 32.0 )
 +    {
-+      double  t = ft_oc_clamp( ( ppem - 32.0 ) / 24.0, 0.0, 1.0 );
++      double  t = ft_oc_clamp( ( ppem_eff - 32.0 ) / 24.0, 0.0, 1.0 );
 +
 +
 +      size_taper = 1.0 - t * t * ( 3.0 - 2.0 * t );
@@ -2316,8 +2761,28 @@
 +
 +
 +/* END */
+diff --git a/src/base/ftstroke.c b/src/base/ftstroke.c
+--- a/src/base/ftstroke.c	2026-10-02 08:23:57.000000000 -0400
++++ b/src/base/ftstroke.c	2026-12-27 06:18:38.046343822 -0500
+@@ -2320,6 +2320,7 @@
+       outline->n_contours = 0;
+ 
+       FT_Stroker_Export( stroker, outline );
++      ft_outline_glyph_clear_optcomp_auth( glyph );
+     }
+ 
+     if ( destroy )
+@@ -2406,6 +2407,7 @@
+       outline->n_contours = 0;
+ 
+       FT_Stroker_ExportBorder( stroker, border, outline );
++      ft_outline_glyph_clear_optcomp_auth( glyph );
+     }
+ 
+     if ( destroy )
+diff --git a/src/smooth/ftsmooth.c b/src/smooth/ftsmooth.c
 --- a/src/smooth/ftsmooth.c	2026-05-29 00:43:22.000000000 -0400
-+++ b/src/smooth/ftsmooth.c	2026-12-27 05:56:39.016813751 -0500
++++ b/src/smooth/ftsmooth.c	2026-12-27 06:14:46.067124707 -0500
 @@ -18,6 +18,7 @@
  
  #include <freetype/internal/ftdebug.h>

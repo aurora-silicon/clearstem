@@ -482,7 +482,7 @@ int main(int argc, char **argv) {
 
     /* 3. Strike-cache invalidation tests: fractional size, nonuniform scale, transform, variable coords */
     {
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 140902, 6226, 36045, 7209, 8520, 27525 };
         CHECK(FT_Property_Set(lib, "smooth", "optical-compensation", &auto_cfg) == 0, "enable auto");
 
         FT_Face vf = NULL;
@@ -528,7 +528,7 @@ int main(int argc, char **argv) {
     /* 4. Vertical & Transformed glyph metrics tests */
     {
         TestOptCompCfg off_cfg = cfg;
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 140902, 6226, 36045, 7209, 8520, 27525 };
 
         /* Vertical metrics on CJK face (has vertical metrics) */
         FT_Face cf = NULL;
@@ -590,7 +590,7 @@ int main(int argc, char **argv) {
 
     /* 5. Cache compatibility: FreeType FTC_ImageCache AND Cairo scaled-font glyph cache */
     {
-        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 137626, 4719, 32768, 9175, 11796, 27525 };
+        TestOptCompCfg auto_cfg = { TEST_OPTCOMP_AUTO, 65536, 140902, 6226, 36045, 7209, 8520, 27525 };
         CHECK(FT_Property_Set(lib, "smooth", "optical-compensation", &auto_cfg) == 0, "enable auto for cache tests");
 
         /* 5a. FTC_Manager + FTC_ImageCache */

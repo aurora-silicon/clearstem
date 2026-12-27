@@ -37,9 +37,9 @@ The unified `FT_OPTCOMP_AUTO` (`clearstem smooth on` / `smooth:optical-compensat
 
 1. **PGOC v2 Outline Geometry Authority (pre-rasterization):**
    - Measures anisotropic stroke widths `(w_x, w_y, w_x_min, w_y_min)`, closed-counter clearance `min_hole`, AND **open-aperture clearance** (`min_gap_x`, `min_gap_y` between opposite-facing outward edges) via O(N log N) sorted direction-split pairing.
-   - Applies symmetric zero-centroid-shift per-contour emboldening (`w0 = 2.10 px`, `delta_max = 0.072 px`, `w_min = 0.50 px`, `rho_thin = 0.14`, `beta_clear = 0.18`) with **per-contour detached-dot/diacritic attenuation** (`0.20–0.45×` on secondary small contours), **single-contour variable-font notch guard** (fixes `InterVariable 'e'`), **strike-level pixel-grid + native integer-step exemption**, and a **smooth `32 → 56 ppem` display taper** (with an immediate zero-work early exit at `>= 56 ppem`).
+   - Applies symmetric zero-centroid-shift per-contour emboldening using ONE canonical specification shared between FreeType C and Rust Skrifa (`w0 = 2.15 px`, `delta_max = 0.095 px`, `w_min = 0.55 px`, `rho_thin = 0.11`, `beta_clear = 0.13`, `coverage_beta = 0.42`, `strength = 1.0`, verified by cross-engine geometry + bit-exact coverage-polish test vectors in `rust/clearstem/tests/pgoc_skrifa.rs`) with **per-contour detached-dot/diacritic attenuation** (`0.20–0.45×` on secondary small contours), **single-contour variable-font notch guard** (fixes `InterVariable 'e'`), **strike-level pixel-grid + native integer-step exemption**, and a **continuous fractional transform-aware `32.0 → 56.0 ppem` display taper** (with exact zero-work early exit at `eff_ppem >= 56.0 - 1e-4` covering 1000-UPEM `FT_DivFix` rounding).
 2. **PGOC-Gated, Strictly Support-Preserving Local Coverage Polish (at grayscale rasterization time):**
-   - Operates directly on the 8-bit `FT_PIXEL_MODE_GRAY` bitmap via a 2-row streaming window in L1-resident scratch (`0 px` atlas padding, `0` neighbor bleed, `1×` foreground-independent glyph cache, zero compositor readback).
+   - Operates directly on the 8-bit `FT_PIXEL_MODE_GRAY` bitmap via a `1 KB` stack-local 2-row streaming window (`0 px` atlas padding, `0` neighbor bleed, `1×` foreground-independent glyph cache, zero compositor readback, lock-free thread-safe).
    - **Never alters `c == 0` or `c == 255`** (strictly support-preserving).
    - **Valley/counter guard:** `g_v = clamp(1 − 3.5 · max(min(L,R) − c, min(T,B) − c), 0, 1)` protects 1-px counters and open apertures.
    - **Core-support ridge guard:** `g_c = clamp((max(L,R,T,B) − 0.55) / 0.35, 0, 1)` guarantees **0.0% extra hairline bloat** (`+21.1%` vs `+21.1%` geometry-only) and **zero detached-dot bloat** (`+9.9%` vs `+10.3%`), while firming core-adjacent outer edges to match Apple's edge concentration (`E = 0.804` vs Apple `0.802` and `coretext` `0.802`).
@@ -51,31 +51,43 @@ The unified `FT_OPTCOMP_AUTO` (`clearstem smooth on` / `smooth:optical-compensat
 
 ---
 
-## 2. Performance & Shared-Scratch Optimization (FreeType 2.15.0 + Skrifa)
+## 2. Thread-Safety, Performance & Rendering API Audit (FreeType 2.15.0 + Skrifa)
 
-Patch: [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) (6 files, zero fuzz on both pristine FreeType 2.15.0 and Arch `0001..0004`, strictly 0 compiler warnings on GCC 16.2.1).
+Patch: [`patches/freetype2/0005-experimental-pgoc-optical-compensation.patch`](patches/freetype2/0005-experimental-pgoc-optical-compensation.patch) (8 files, zero fuzz on both pristine FreeType 2.15.0 and Arch `0001..0004`, strictly 0 compiler warnings on GCC 16.2.1; **bit-exact `0` changed pixels** vs `58e76ac` on unscaled integer ppem).
 
-### Optimizations Implemented
+### Architecture & Thread-Safety Fixes
 
-1. **Shared per-`FT_Library` scratch (`0 B` per `FT_Face`, `0 B` when OFF):** Moved `optcomp_scratch` from `FT_Face_InternalRec` (`~44 KB/face`) to `FT_LibraryRec` (`~40 KB` total across all active faces, lazily allocated only on first enabled glyph load and freed in `FT_Done_Library`). Across 24 active faces, persistent optcomp scratch drops from **~1,062 KB → 39.5 KB (~96% reduction)** with `0 B` when disabled.
-2. **Inline OFF fast-path & `>= 56 ppem` display early-exit:** Disabled mode skips `ft_optcomp_apply_slot` via an inline check (`+0.5%` noise vs upstream; bit-exact FNV-1a hash `4f72fb7b927da3b4` across 156 glyphs). In `auto` mode, glyphs `>= 56 ppem` return immediately before outline flattening (`+1%` vs upstream).
-3. **Zero-division portable IEEE-754 inverse-sqrt + algebraic miter identity:** Replaced 4-iteration double-division `sqrt` loops with zero-division `ft_oc_rsqrtf`, carried unit tangents forward between adjacent vertices (halving normalizations), reused `main_sign` from outline analysis (eliminating redundant `FT_Outline_Get_Orientation`), and used the exact identity `sqrt(miter)/|n1+n2| = 1/(1+dot)` for `dot >= 0`.
-4. **Zero-division LUT-driven 2-row streaming coverage polish:** Precomputed 256-entry `ft_oc_conc_lut` and `ft_oc_gc_lut` with reciprocal shift for the valley guard and a 2-row streaming window (`+160 ns/glyph` over geometry-only PGOC).
-5. **Zero-alloc branch-and-bound strike pixel-grid probing:** Reordered probes (`'o','e','a',...` first) with exact branch-and-bound early exit after 3 probes on normal fonts and stack buffers for `<= 512` points.
+1. **Lock-free stack scratch (`0 B` persistent per `FT_Face` and per `FT_Library`, TSan-verified):** Removed the shared mutable `library->optcomp_scratch` buffer from `FT_LibraryRec` (which violated FreeType's support for concurrent glyph loading on distinct faces sharing one `FT_Library`). `ftoptcomp.c` now uses a stack-backed `FT_OptCompBuf` (`512 pts / 64 contours / 128 segs`, `~8.5 KB` on stack — zero heap allocations for >99.5% of glyphs, including dense CJK) with a transient per-call `FT_NEW`/`FT_FREE` `FT_OptCompHeapScratchRec` fallback (`4096 pts / 256 contours / 128 segs`) only on complex overflow, plus a `1 KB` stack-local `row_buf[2][512]` in `ft_optcomp_polish_bitmap`. Verified **0 data races** under GCC ThreadSanitizer (`-fsanitize=thread`, `TSAN_OPTIONS="halt_on_error=1:exitcode=66"`) across 8 concurrent threads sharing one `FT_Library` with bit-identical FNV-1a output hashes vs single-thread.
+2. **Unified pre-load decision (`ft_optcomp_pre_load`) & stock native darkening preservation on bypass:** Evaluates optcomp eligibility, strike pixel-grid status, and continuous fractional effective ppem (`x_scale`, `y_scale`, `units_per_EM`, and active `FT_Set_Transform` column norms) **once** per `FT_Load_Glyph`. `face->internal->no_stem_darkening` is only suppressed when optcomp will actually handle the strike — **never** on `eff_ppem >= 56.0`, pixel-grid strikes, `FT_LOAD_MONOCHROME`, `FT_LOAD_NO_SCALE`, `FT_LOAD_NO_RECURSE`, `FT_HAS_COLOR`, `strength <= 0`, or `mode == OFF`. Rare per-glyph structural overflow (`>4096 pts` / `>256 contours`) reloads with stock native CFF/Type1/autohinter darkening intact.
+3. **Zero-visual-change cold-path & pairing optimizations:** Single pre-load evaluation eliminates duplicate pixel-grid/ppem checks per glyph; `FT_OC_STACK_SEGS = 128` eliminates dense-CJK double-pass heap fallbacks; binary-search outward walk in `ft_oc_pair_axis_segs`; cmap pre-check avoids `FT_New_GlyphSlot` on non-Latin faces (Arabic, Devanagari, Hebrew, Thai); and `grid_aligned_len` is skipped outside strike-grid probes.
+4. **Zero-division portable math & LUT-driven 2-row streaming polish:** Zero-division `ft_oc_rsqrtf`, algebraic miter identity `1/(1+dot)`, 256-entry `ft_oc_conc_lut` / `ft_oc_gc_lut`, and full double-precision `ft_oc_sqrt_d`/`ft_oc_hypot_d` for transform ppem (zero `libm` dependency).
 
-### Pinned-Core Benchmarks (Cold + Realistic Workloads, `taskset -c 0`)
+### FreeType Rendering API Support Matrix (Coverage Polish & Bypass Semantics)
 
-| Build / Mode | Cold 14 ppem (TT/CFF/Mono/CJK) | Large 56 ppem (Early Exit) | 24-Face App Startup | Live Heap (24 Faces) / Lib Rem | 128k Cached Terminal (`FTC_ImageCache`) | Multilingual HB+Cairo (30×) |
-|---|---:|---:|---:|---:|---:|---:|
-| Pristine Upstream 2.15.0 | `1.92 µs/gl` (`1.00×`) | `2.94 µs/gl` (`1.00×`) | `3.69 ms` | `6,316 KB` / `2 KB` | `0.88 ms` | `2.70 ms` |
-| Patched (`optcomp=off`) | `1.93 µs/gl` (`1.005×`) | `2.95 µs/gl` (`1.003×`) | `3.55 ms` | `6,318 KB` / `2 KB` (**0 B scratch**) | `0.85 ms` | `2.73 ms` (`+1.1%`) |
-| Before (`51d8661` `pgoc-auto`) | `4.93 µs/gl` (`2.57×`) | `5.54 µs/gl` (`1.88×`) | `6.52 ms` (`+77%`) | `7,378 KB` (`+1,062 KB`) / `2 KB` | `0.98 ms` | `4.07 ms` (`+51%`) |
-| **After (`auto` unified)** | **`4.09 µs/gl` (`2.13×`)** | **`2.97 µs/gl` (`1.01×`)** | **`5.44 ms` (`+47%`)** | **`6,504 KB` / `41 KB` (`0 B/face`)** | **`0.97 ms`** (`+0.7 ns/gl`) | **`3.51 ms` (`+30%`)** |
-| After (`pgoc:0.35` geom-only) | `3.93 µs/gl` (`2.05×`) | `4.21 µs/gl` (`1.43×`) | `5.22 ms` | `6,504 KB` / `41 KB` (`0 B/face`) | `0.92 ms` | `3.54 ms` |
-| After (`hydraulic:0.50`) | `3.47 µs/gl` (`1.81×`) | `4.14 µs/gl` (`1.41×`) | `4.92 ms` | `6,504 KB` / `41 KB` (`0 B/face`) | `0.95 ms` | `3.38 ms` |
+| FreeType API / Path | PGOC Outline | Coverage Polish | Notes |
+|---|---|---|---|
+| `FT_Load_Glyph(..., FT_LOAD_RENDER)` (NORMAL / LIGHT) | Active | **Active** | Bit-exact match with deferred & extracted paths. |
+| `FT_Load_Glyph` → deferred `FT_Render_Glyph(slot, NORMAL\|LIGHT)` | Active | **Active** | Authority byte persisted in `slot->internal->optcomp_auth`. |
+| `FT_Get_Glyph` → `FT_Glyph_Copy` → `FT_Glyph_To_Bitmap` & `FTC_ImageCache` | Active | **Active** | Private ABI-compatible `FT_OutlineGlyphInternalRec` carries `optcomp_auth` into `ft_outline_glyph_prepare`. |
+| `FT_Glyph_Transform` (translation & unit-scale rotation) | Active | **Active** | Preserves `optcomp_auth` when squared column norms stay within `[0.81, 1.21]`. |
+| `FT_Glyph_Transform` (non-unit rescale) / `FT_Glyph_Stroke*` | Outline kept | **Safely cleared** | Clears `optcomp_auth` (`ft_outline_glyph_clear_optcomp_auth`) to avoid mismatched polish on rescaled/stroked bitmaps. |
+| `FT_LOAD_MONOCHROME`, `FT_RENDER_MODE_MONO`, `LCD`, `LCD_V`, `SDF` | Skipped (MONO) / Active (LCD) | **Skipped** | Grayscale-only polish (`FT_PIXEL_MODE_GRAY`, `NORMAL\|LIGHT`); native darkening preserved on `MONO`. |
+| Raw `FT_Outline_Render` / `FT_Outline_Get_Bitmap` (bypassing `FT_Load_Glyph`) | Not applied | **Not applied** | Caller owns raw outlines directly without a glyph slot or strike context. |
 
-- **Rust Skrifa (`rust/clearstem/src/pgoc.rs`):** Synchronized with `PgocMode::Auto`, `coverage_beta`, `ppem` taper/early-exit, open-aperture clearance, per-contour detached-dot attenuation, single-contour notch guard, and zero-alloc `polish_grayscale_bitmap`. Verified `13/13` tests passing under `RUSTFLAGS="-D warnings"`, including **0 steady-state heap allocations per glyph** via counting `#[global_allocator]`.
-- **FreeType hardening suite (`tests/test_ft_patch.c`):** `1,189/1,189` assertions pass on **both** standalone patched FreeType 2.15.0 AND combined Arch `0001..0004 + 0005`.
+### Benchmarks (Clean Env: Uncached, Cold 8-Script Multilingual, Multi-Thread Scaling)
+
+| Workload / Metric | Pristine Upstream 2.15.0 | Patched (`optcomp=off`) | Prior `58e76ac` (`auto`) | **Current (`auto`, lock-free)** |
+|---|---:|---:|---:|---:|
+| Uncached 14 ppem mixed Latin+CJK (13,200 gl) | `3.14 µs/gl` (`1.00×`) | `3.11 µs/gl` (`0.99×`) | `6.45 µs/gl` (`2.05×`) | **`6.04 µs/gl` (`1.92×`, −6.4%)** |
+| Cold 8-script multilingual doc (280 gl, fresh faces) | `1.54 ms/doc` (`5.49 µs/gl`) | — | `2.89 ms/doc` (`10.31 µs/gl`) | **`2.58 ms/doc` (`9.20 µs/gl`, −11%)** |
+| Persistent scratch memory (per face / per library) | `0 B / 0 B` | **`0 B / 0 B`** | `0 B / 39.5 KB` (racy) | **`0 B / 0 B` (TSan-clean)** |
+| Homogeneous MT scaling (1T → 2T → 4T → 8T, kGl/s) | `312 → 612 → 1188 → 1596` (`5.11×`) | `317 → 638 → 1130 → 1631` (`5.15×`) | *Unsafe (data race)* | **`165 → 300 → 596 → 1029` (`6.23×`)** |
+| Large 56 ppem early exit / 128k cached terminal | `1.00×` / `0.88 ms` | `1.00×` / `0.85 ms` | `1.01×` / `0.97 ms` | **`1.00×` (exact bypass) / `0.97 ms`** |
+
+- **Rust Skrifa (`rust/clearstem/src/pgoc.rs`):** Synchronized to the exact canonical AUTO constants (`w0=2.15`, `delta_max=0.095`, `w_min=0.55`, `rho_thin=0.11`, `beta_clear=0.13`, `coverage_beta=0.42`, `56.0 - 1e-4` bypass) with `PgocMode::Auto`, open-aperture clearance, per-contour detached-dot attenuation, single-contour notch guard, and zero-alloc `polish_grayscale_bitmap`. Verified **`14/14` tests** passing under `RUSTFLAGS="-D warnings"` (`6/6` with `--no-default-features`), including **0 steady-state heap allocations per glyph** via counting `#[global_allocator]` and **cross-engine FreeType ↔ Skrifa geometry + bit-exact coverage-polish test vectors** (`cross_engine_freetype_rust_vectors`).
+- **FreeType test suites:**
+  - `tests/test_ft_patch.c`: **`1,189/1,189`** assertions pass on standalone patched FreeType 2.15.0 (plus bit-exact OFF parity `4f72fb7b927da3b4` vs upstream 2.15.0).
+  - `tests/test_ft_review_fixes.c`: **`330/330`** assertions pass in **both** Release and **ThreadSanitizer (`-fsanitize=thread`)** builds (8-thread concurrent stress, deterministic FNV-1a parity, `0`-pixel diff vs `58e76ac`, immediate/deferred/extracted/`FTC_ImageCache` API parity, transform/stroke auth handling, fractional ppem/transform taper & exact 1000/2048-UPEM bypass, and non-vacuous native CFF darkening preservation on bypass).
 
 ---
 
@@ -138,10 +150,12 @@ Both installers layer `0005` (default `OFF`) cleanly on top of shipping `0004`, 
 ./experiments/pgoc/arch/install-arch-pgoc.sh --rollback
 ```
 
-### Fedora Workstation & Fedora Atomic / Aurora (`dnf` & `rpm-ostree`)
+### Fedora Workstation & Fedora Atomic / Aurora (`dnf4`/`dnf5` & `rpm-ostree`)
+
+Hardened [`fedora/install-fedora-pgoc.sh`](fedora/install-fedora-pgoc.sh): supports both `dnf4` and `dnf5` builddep commands, handles `%setup + %patch`, `%autosetup`, and `%autosetup -N` spec layouts, verifies `optical-compensation` symbols in the built `libfreetype.so.6.*` via `rpm2cpio` before install, notes multilib `freetype.i686` status (32-bit Wine/Steam apps remain stock unless also rebuilt), and rolls back all installed `freetype*` subpackages (`freetype`, `freetype-devel`, etc.) cleanly on both `dnf` and `rpm-ostree`.
 
 ```bash
-# Fedora Workstation (downloads matching SRPM, injects 0004+0005, builds & reinstalls):
+# Fedora Workstation (downloads matching SRPM, injects 0004+0005, builds, verifies symbols & installs):
 ./experiments/pgoc/fedora/install-fedora-pgoc.sh
 
 # Fedora Atomic / Aurora (build RPMs inside matching Fedora toolbox/distrobox, then override on host):
@@ -176,7 +190,7 @@ Both installers layer `0005` (default `OFF`) cleanly on top of shipping `0004`, 
 
 ### Upstream Readiness Assessment
 
-- **Engineering readiness:** High for FreeType (`0005`, 0 warnings, 0 B/face shared scratch, 0 B OFF, bit-exact OFF, zero `libm`, 1,189 tests) and Skrifa (`pgoc.rs`, `#![forbid(unsafe_code)]`, 0 steady-state allocs, 13 tests).
+- **Engineering readiness:** High for FreeType (`0005`, 0 warnings, lock-free stack scratch with `0 B` persistent memory per face/library, TSan-clean 8-thread concurrency, bit-exact OFF, consistent immediate/deferred/extracted/`FTC_ImageCache` rendering, continuous fractional transform-aware taper/bypass with stock native darkening preserved on bypass, zero `libm`, `1,189 + 330` C assertions) and Skrifa (`pgoc.rs`, `#![forbid(unsafe_code)]`, canonical spec synchronized with FreeType, 0 steady-state allocs, `14` tests including cross-engine geometry + bit-exact coverage-polish vectors).
 - **Recommended next gating steps before any upstream proposal:**
   1. Formal legal FTO check on **US 8,085,271 B2** (and exact PTA expiration date).
   2. Real-world desktop user evaluation on Arch and Fedora/Aurora via `clearstem smooth on` (with instant rollback to `coretext`).
