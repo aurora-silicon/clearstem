@@ -1,0 +1,107 @@
+--- a/gfx/wr/wr_glyph_rasterizer/src/platform/unix/font.rs
++++ b/gfx/wr/wr_glyph_rasterizer/src/platform/unix/font.rs
+@@ -35,6 +35,60 @@
+ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+ 
+ 
++// Clearstem on Linux. This is an optional client of the system FreeType
++// extension. Do not pass faces between two different FreeType builds.
++type ClearstemLoad = unsafe extern "C" fn(FT_Face, FT_UInt, FT_Int32, FT_UInt) -> FT_Error;
++
++#[derive(Clone, Copy)]
++enum Smoothing {
++    Native,
++    CoreText,
++    Adaptive(ClearstemLoad),
++}
++
++lazy_static! {
++    static ref SMOOTHING: Smoothing = {
++        #[cfg(target_os = "linux")]
++        match std::env::var("CLEARSTEM_MODE").as_deref() {
++            Ok("coretext") => Smoothing::CoreText,
++            Ok("macos") => unsafe {
++                let load = dlsym(RTLD_DEFAULT, CString::new("FT_Load_Glyph").unwrap().as_ptr());
++                let adaptive = dlsym(RTLD_DEFAULT, CString::new("FT_Clearstem_Load_Glyph").unwrap().as_ptr());
++                if load == FT_Load_Glyph as *const () as *mut _ && !adaptive.is_null() {
++                    Smoothing::Adaptive(mem::transmute::<*mut libc::c_void, ClearstemLoad>(adaptive))
++                } else {
++                    Smoothing::Native
++                }
++            },
++            _ => Smoothing::Native,
++        }
++        #[cfg(not(target_os = "linux"))]
++        { Smoothing::Native }
++    };
++}
++
++fn clearstem_bucket(color: ColorU) -> FT_UInt {
++    lazy_static! {
++        static ref LINEAR: [f32; 256] = std::array::from_fn(|i| {
++            let v = i as f32 / 255.;
++            if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
++        });
++    }
++    let linear = &*LINEAR;
++    let y = 0.2126 * linear[color.r as usize] + 0.7152 * linear[color.g as usize]
++        + 0.0722 * linear[color.b as usize];
++    (y * 4.0).round() as FT_UInt
++}
++
++fn preblend(font: &FontInstance) -> (i16, i16) {
++    let options = font.platform_options.unwrap_or_default();
++    match *SMOOTHING {
++        Smoothing::Adaptive(_) => (-1, 0),
++        Smoothing::CoreText if options.gamma < 0 && options.enhanced_contrast == 0 => (180, 25),
++        _ => (options.gamma, options.enhanced_contrast),
++    }
++}
++
+ // These constants are not present in the freetype
+ // bindings due to bindgen not handling the way
+ // the macros are defined.
+@@ -597,7 +651,15 @@
+             return None;
+         }
+ 
+-        result = unsafe { FT_Load_Glyph(face, glyph.index() as FT_UInt, load_flags as FT_Int32) };
++        result = unsafe {
++            match *SMOOTHING {
++                Smoothing::Adaptive(load) if font.render_mode != FontRenderMode::Mono => {
++                    load(face, glyph.index() as FT_UInt, load_flags as FT_Int32,
++                         clearstem_bucket(font.color))
++                }
++                _ => FT_Load_Glyph(face, glyph.index() as FT_UInt, load_flags as FT_Int32),
++            }
++        };
+         if !succeeded(result) {
+             error!("Unable to load glyph: {}", result);
+             //let raw_error = unsafe { FT_Error_String(result) };
+@@ -814,7 +876,15 @@
+     }
+ 
+     pub fn prepare_font(font: &mut FontInstance) {
+-        let preblend_enabled = font.platform_options.map_or(false, |o| o.gamma >= 0 || o.enhanced_contrast > 0);
++        if matches!(*SMOOTHING, Smoothing::Adaptive(_)) && font.render_mode != FontRenderMode::Mono {
++            // The cache hashes this copy, not the color used to paint the run.
++            // Representatives map back to the same bucket on repeated preparation.
++            let gray = [0, 137, 188, 225, 255][clearstem_bucket(font.color) as usize];
++            font.color = ColorU::new(gray, gray, gray, 255);
++            return;
++        }
++        let (gamma, contrast) = preblend(font);
++        let preblend_enabled = gamma >= 0 || contrast > 0;
+         match font.render_mode {
+             FontRenderMode::Mono => {
+                 // In mono mode the color of the font is irrelevant.
+@@ -1166,8 +1236,7 @@
+         pixels: &mut Vec<u8>,
+         glyph_format: GlyphFormat,
+     ) {
+-        let FontInstancePlatformOptions { gamma, enhanced_contrast, .. } =
+-            font.platform_options.unwrap_or_default();
++        let (gamma, enhanced_contrast) = preblend(font);
+ 
+         if gamma < 0 && enhanced_contrast <= 0 {
+             return;

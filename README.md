@@ -193,7 +193,8 @@ What the current regression suite verifies:
 | :--- | :--- |
 | **GTK4 / libadwaita** (GNOME apps, Nautilus, Ptyxis) | FreeType stem darkening + `gtk4-clearstem` GPU linear-light or perceptual shader (zero double-correction). |
 | **GTK3 / Pango / Cairo / GNOME Shell** | FreeType stem darkening + `cairo-clearstem` 16-bucket cached Pixman masks. |
-| **Chrome, Chromium, Electron, WebKitGTK** | FreeType stem darkening (`CLEARSTEM_FT_GAMMA=1.0`) + Skia's own `SkMaskGamma` (**zero double-gamma**). |
+| **Firefox on Linux** | WebRender can use system FreeType for outlines. Its coverage controls are separate. The [optional Firefox patch and test results](research/adaptive/README.md#firefox-and-webrender) cover both `coretext` and `macos`. |
+| **Chrome, Chromium, Electron, WebKitGTK** | Depends on the build and text backend. [Skia with Fontations](research/fontations/pipeline-architecture.md) can bypass FreeType entirely. |
 | **KDE Plasma / Qt6 Quick / Quickshell** | FreeType stem darkening + `QML_DISABLE_DISTANCEFIELD=1` + `PassThrough` fractional scaling. |
 | **Rust / Linebender (`parley`, `skrifa`, `swash`, `vello`)** | Pure-Rust companion crate [`rust/clearstem/`](rust/clearstem/README.md) (`#![forbid(unsafe_code)]`) with Parley 0.14 helpers, `skrifa::OutlinePen` emboldening, `swash` integration, true per-channel linear blending, and WGSL snippets. |
 | **GPU Terminals** (Kitty, Foot, Ghostty, Alacritty) | FreeType stem darkening + Fontconfig (`hintnone`, `rgba=none`); each terminal keeps its own GPU blending with **zero double-gamma** (statically bundled FreeType builds excluded). |

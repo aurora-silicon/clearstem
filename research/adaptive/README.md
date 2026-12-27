@@ -52,8 +52,27 @@ MacBook Neo, Fedora 45 Aurora, KDE Wayland, 175% scaling. Timing varies with loa
 ![Qt raster samples at 175 percent](results/qt.png)
 
 * [Qt 6.12.1 QPainter](results/qt.csv) used the same 10 pt size at 96 DPI. Inter Regular advances stayed at 283.7031. Coretext gave 2,607 ink equivalents vs 4,496 with the old accidental Black weight. Coverage-only matched stock (2,163). The experiment produced 2,489 for both polarities. Qt received base geometry without the Cairo foreground path. A size trace also showed 13 ppem with a 1.75× transform. Results do not generalize to all Qt Quick paths.
-* [Firefox 162.0.2](results/firefox.csv) used a synthetic page, fresh headless profiles and 14 CSS px Inter with requested scale 1.75. The original stock and coretext screenshots matched exactly. A trace showed `FT_LOAD_COLOR` even for ordinary Inter, which the old TT path skips. The experiment checks the actual face and slot, changing 5,648 pixels and increasing measured ink by 13.5% in both polarities. This tests page content only. Firefox chrome, other profiles, fonts and GPU presentation can differ.
-* [The pinned Skia audit](../fontations/pipeline-architecture.md) identifies a Fontations/Skrifa path with its own mask gamma. Our real Skrifa test exercises the Rust pen. A browser using that path would have to adopt the pen or equivalent, supply its foreground, update strike keys and reconcile mask gamma. This branch does not patch Skia, Chromium, Firefox or Qt.
+* [The pinned Skia audit](../fontations/pipeline-architecture.md) identifies a Fontations/Skrifa path with its own mask gamma. Our real Skrifa test exercises the Rust pen. A browser using that path would have to adopt the pen or equivalent, supply its foreground, update strike keys and reconcile mask gamma. This branch does not patch Skia, Chromium or Qt.
+
+## Firefox and WebRender
+
+**Correction to the original result.** The [headless screenshot](results/firefox.csv) gave identical stock and coretext pixels. That result does not describe a displayed tab. We ran the installed Firefox 162.0.2 Wayland client in a private Sway compositor with a virtual output, fresh profiles, 14 CSS px Inter and a requested 1.75 scale. The [compositor captures](results/firefox-window.csv) show the installed FreeType darkening reaching page text. Each number sums normalized ink over the same line. Compare within this table only.
+
+| Installed browser, system FreeType path | Dark on light | Light on dark |
+|---|---:|---:|
+| Stock | 4265 | 4265 |
+| Coretext | 4504 | 4504 |
+| Firefox preblend only | 3825 | 4854 |
+| Coretext + Firefox preblend | 4072 | 5107 |
+| Experimental FreeType, unmodified Firefox | 4868 | 4868 |
+
+The displayed page trace included ordinary loads (`0x20a`) at 24.7031 ppem alongside `FT_LOAD_COLOR` requests (`0x10020a`). The latter are excluded from legacy TrueType darkening. The earlier screenshot only showed the color-flagged path for this text. Firefox can take different paths for page display, snapshots, canvas and browser chrome. No conclusion about every page or GPU follows from this sample.
+
+[Firefox's Linux font backend](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_2_RELEASE/gfx/2d/ScaledFontFontconfig.cpp#L464-L467) passes its own preblend settings to WebRender. With [default Linux preferences](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_2_RELEASE/modules/libpref/init/StaticPrefList.yaml#L8125-L8146), [WebRender](https://github.com/mozilla-firefox/firefox/blob/FIREFOX_162_0_2_RELEASE/gfx/wr/wr_glyph_rasterizer/src/platform/unix/font.rs#L816-L842) replaces foreground color in the cache key with white, allowing a mask to be shared. The ordinary FreeType call conveys no foreground. For the coretext preblend trial we set `gfx.font_rendering.freetype.gamma=180` and `gfx.font_rendering.freetype.enhanced_contrast=25` in a temporary profile. Those settings give Firefox its own 1.8/0.25 coverage adjustment. They cannot implement a ppem-dependent geometry curve. Avoid stacking them on adaptive outlines.
+
+The [optional WebRender patch](../../patches/firefox/0001-clearstem-webrender.patch) targets the Firefox 162.0.2 release source. Apply with `patch -p1` from the browser source root for Linux builds using system FreeType. It is outside the desktop installer. Coretext uses the existing preblend stage with 180/25 when no preblend is configured. Adaptive rendering canonicalizes only the glyph-cache copy of the color to five gray representatives, passes the bucket to FreeType and bypasses preblend. The draw color stays intact. Missing FreeType extension support falls back to Firefox's native path.
+
+[Component results](results/webrender.csv) use the release's actual `wr_glyph_rasterizer` crate built separately on ARM64. At 24.5 ppem the Inter H alpha sums were 28,876 / 30,399 / 32,729 for black / blue / white with the adaptive patch. Advance stayed at 18.203125 px. Enabling 180/25 in addition gave identical adaptive results. The three curves converged at 64 ppem. Full Firefox integration, including a browser rebuild, remains unverified. The component test and the installed-browser window test cover different layers.
 
 ## Reproduce
 
@@ -75,7 +94,12 @@ bash compare.sh
 bash bench.sh
 bash qt.sh
 # BASE_LIBS points at the previous Clearstem libraries for stock/coretext
-BASE_LIBS=/path/to/previous/lib bash firefox.sh
+export BASE_LIBS=/path/to/previous/lib
+bash firefox.sh
+# Installed browser as a Wayland client, requires sway and grim
+bash firefox-window.sh
+# Copies four crates into a temporary workspace and applies the patch there
+FIREFOX_SRC=/path/to/unmodified/firefox-162.0.2 bash webrender.sh
 # Shows six short-lived light/dark windows on the active Wayland display
 bash frames.sh
 ```
