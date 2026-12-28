@@ -128,6 +128,7 @@ const state = {
   size: 14,
   wght: 400,
   dpr: 1,
+  dprManual: false,
   mode: 1,
   strength: 1.0,
   fg: '#111111',
@@ -482,13 +483,40 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+function getDeviceDpr() {
+  const raw = Number(window.devicePixelRatio);
+  if (!Number.isFinite(raw) || raw <= 0) return 1;
+  return Math.max(0.5, Math.min(4, Math.round(raw * 1000) / 1000));
+}
+
+function formatDpr(val) {
+  const rounded = Math.round(val * 100) / 100;
+  return `${Number.isInteger(rounded) ? rounded : Number(rounded.toFixed(2))}×`;
+}
+
+function syncDprUI() {
+  const deviceDpr = getDeviceDpr();
+  const matchesDevice = Math.abs(state.dpr - deviceDpr) < 0.015;
+  const valEl = $('val-dpr');
+  if (valEl) {
+    valEl.textContent = matchesDevice ? `${formatDpr(state.dpr)} (device)` : formatDpr(state.dpr);
+  }
+  const resetBtn = $('btn-reset-dpr');
+  if (resetBtn) {
+    resetBtn.textContent = matchesDevice ? 'Auto' : `Device ${formatDpr(deviceDpr)}`;
+    resetBtn.style.opacity = matchesDevice ? '0.55' : '1';
+  }
+  document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
+    b.classList.toggle('active', Math.abs(Number(b.dataset.dpr) - state.dpr) < 0.015)
+  );
+}
+
 function applyPreset(key) {
   const p = SCENARIO_PRESETS[key];
   if (!p) return;
   state.slot = p.slot;
   state.size = p.size;
   state.wght = p.wght;
-  state.dpr = p.dpr;
   state.mode = p.mode;
   state.strength = p.strength;
   state.fg = p.fg;
@@ -508,9 +536,7 @@ function applyPreset(key) {
   document.querySelectorAll('#mode-buttons .mode-item').forEach((b) =>
     b.classList.toggle('active', Number(b.dataset.mode) === state.mode)
   );
-  document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
-    b.classList.toggle('active', Number(b.dataset.dpr) === state.dpr)
-  );
+  syncDprUI();
   document.querySelectorAll('#scenario-presets .preset-tab').forEach((b) =>
     b.classList.toggle('active', b.dataset.preset === key)
   );
@@ -603,23 +629,26 @@ async function renderBlindTrial() {
 
   const ca = $('blind-canvas-a');
   const cb = $('blind-canvas-b');
+  const dpr = state.dpr || getDeviceDpr();
   const cw = Math.max(320, Math.round(ca.clientWidth || 560));
   const ch = 220;
-  if (ca.width !== cw || ca.height !== ch) { ca.width = cw; ca.height = ch; }
-  if (cb.width !== cw || cb.height !== ch) { cb.width = cw; cb.height = ch; }
+  const backingW = Math.round(cw * dpr);
+  const backingH = Math.round(ch * dpr);
+  if (ca.width !== backingW || ca.height !== backingH) { ca.width = backingW; ca.height = backingH; }
+  if (cb.width !== backingW || cb.height !== backingH) { cb.width = backingW; cb.height = backingH; }
 
   const base = {
     slot: t.slot,
     text: t.text,
     ppemCss: t.size,
-    dprScale: 1,
+    dprScale: dpr,
     wght: t.wght,
     mode: t.mode,
     strength: 1.0,
     fgHex: t.fg,
     bgHex: t.bg,
     splitRatio: 0.5,
-    maxWidthPx: cw,
+    maxWidthPx: backingW,
     rtlHint: t.rtl,
     scrollY: 0,
   };
@@ -851,10 +880,19 @@ function bindUI() {
   document.querySelectorAll('#dpr-buttons .seg').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.dpr = Number(btn.dataset.dpr);
-      document.querySelectorAll('#dpr-buttons .seg').forEach((b) => b.classList.toggle('active', b === btn));
+      state.dprManual = true;
+      syncDprUI();
       renderMain();
       track('playground_param', { param: 'dpr', value: state.dpr });
     });
+  });
+
+  $('btn-reset-dpr')?.addEventListener('click', () => {
+    state.dpr = getDeviceDpr();
+    state.dprManual = false;
+    syncDprUI();
+    renderMain();
+    track('playground_param', { param: 'dpr_auto', value: state.dpr });
   });
 
   $('slider-strength').addEventListener('input', (e) => {
@@ -1076,17 +1114,23 @@ function bindUI() {
     }
   });
 
-  window.addEventListener('resize', () => { renderMain(); });
+  window.addEventListener('resize', () => {
+    if (!state.dprManual) {
+      const nextDpr = getDeviceDpr();
+      if (Math.abs(nextDpr - state.dpr) >= 0.01) {
+        state.dpr = nextDpr;
+        syncDprUI();
+      }
+    }
+    renderMain();
+  });
 }
 
 async function boot() {
   initShellTheme();
-  if ((window.devicePixelRatio || 1) >= 1.75) {
-    state.dpr = 2;
-    document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
-      b.classList.toggle('active', Number(b.dataset.dpr) === state.dpr)
-    );
-  }
+  state.dpr = getDeviceDpr();
+  state.dprManual = false;
+  syncDprUI();
   bindUI();
   $('input-text').value = state.text;
   syncColorInputs();
