@@ -204,7 +204,7 @@ def main() -> None:
     font-family: inherit;
     font-size: 13.5px;
     cursor: pointer;
-    border-radius: 12px;
+    border-radius: var(--radius-btn);
     transition: background 150ms ease, border-color 150ms ease, color 150ms ease, opacity 150ms ease, transform 120ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
   }}
   .icon-btn {{
@@ -837,10 +837,6 @@ def main() -> None:
     .kbd, .desktop-only {{ display: none !important; }}
   }}
   @media (max-width: 680px) {{
-    :root {{
-      --radius-card: 20px;
-      --radius-btn: 16px;
-    }}
     .page {{
       padding: max(12px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
     }}
