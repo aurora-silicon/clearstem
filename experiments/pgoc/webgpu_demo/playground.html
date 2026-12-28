@@ -234,6 +234,7 @@
                 <label>Scale / DPR</label>
                 <span class="slider-val">
                   <span id="val-dpr">1×</span>
+                  <button class="text-action" id="btn-raw-pixels" title="Render 1 canvas pixel per 1 physical screen pixel with zero scaling" hidden>1:1 Raw</button>
                   <button class="text-action" id="btn-reset-dpr" title="Match this display’s native devicePixelRatio">Auto</button>
                 </span>
               </div>
@@ -245,6 +246,7 @@
                 <button class="seg" data-dpr="2">2×</button>
                 <button class="seg" data-dpr="3">3×</button>
               </div>
+              <div class="dpr-status is-exact" id="dpr-pixel-status">1:1 native display pixels</div>
             </div>
 
             <div class="slider-field">

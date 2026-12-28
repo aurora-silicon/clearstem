@@ -129,6 +129,9 @@ const state = {
   wght: 400,
   dpr: 1,
   dprManual: false,
+  rawPixels: false,
+  viewportDevBox: null,
+  pixelMapping: null,
   mode: 1,
   strength: 1.0,
   fg: '#111111',
@@ -254,6 +257,12 @@ function updateWipeUI() {
   const overlay = $('wipe-overlay');
   const frame = $('canvas-dropzone');
   const handle = $('wipe-handle');
+  const canvas = $('gpu-canvas');
+  if (canvas && overlay) {
+    overlay.style.width = canvas.style.width || '100%';
+    overlay.style.height = canvas.style.height || '100%';
+    overlay.style.transform = canvas.style.transform || '';
+  }
   if (state.viewMode === 0) {
     overlay.classList.remove('hidden');
     frame.classList.remove('no-split');
@@ -266,16 +275,133 @@ function updateWipeUI() {
   }
 }
 
+function getDprCssQuantum(dpr) {
+  // Smallest integer CSS pixel step `q` such that `q * dpr` is an integer device pixel.
+  // Eliminates Blink/WebKit 1/64-px LayoutUnit quantization that otherwise triggers resampling!
+  for (let q = 1; q <= 8; q++) {
+    if (Math.abs(q * dpr - Math.round(q * dpr)) < 0.005) return q;
+  }
+  return 1;
+}
+
+function findIntegerDeviceShift(coordCss, deviceDpr) {
+  // Prefer an exact integer CSS pixel shift `k` (0..q-1) or half-pixel (exact in 1/64 LayoutUnit)
+  // that lands `(coordCss + k) * deviceDpr` on an exact integer device pixel.
+  const frac0 = Math.abs(coordCss * deviceDpr - Math.round(coordCss * deviceDpr));
+  if (frac0 < 0.005) return 0;
+  const q = getDprCssQuantum(deviceDpr);
+  // First try exact integer CSS shifts k = 1..q (0 LayoutUnit error)
+  for (let k = 1; k <= q; k++) {
+    const val = (coordCss + k) * deviceDpr;
+    if (Math.abs(val - Math.round(val)) < 0.005) return k;
+  }
+  // Fallback: snap to nearest 1/64-px LayoutUnit toward integer device pixel
+  const rawShift = (Math.round(coordCss * deviceDpr) - coordCss * deviceDpr) / deviceDpr;
+  return Math.round(rawShift * 64) / 64;
+}
+
+function snapCanvasToDevicePixels(canvas, deviceDpr) {
+  if (!canvas || !Number.isFinite(deviceDpr) || deviceDpr <= 0) return { dxCss: 0, dyCss: 0 };
+  canvas.style.transform = '';
+  const r = canvas.getBoundingClientRect();
+  const dxCss = findIntegerDeviceShift(r.left, deviceDpr);
+  const dyCss = findIntegerDeviceShift(r.top, deviceDpr);
+  if (Math.abs(dxCss) > 1e-4 || Math.abs(dyCss) > 1e-4) {
+    canvas.style.transform = `translate(${dxCss}px, ${dyCss}px)`;
+  }
+  return { dxCss, dyCss };
+}
+
+function measureViewportCssBox(container) {
+  const rect = container.getBoundingClientRect();
+  const cssW = Math.max(280, Math.floor(rect.width || container.clientWidth || 960));
+  const cssH = Math.max(220, Math.floor(rect.height || container.clientHeight || 430));
+  return { cssW, cssH };
+}
+
 function syncCanvasResolution() {
   const canvas = $('gpu-canvas');
-  const cssW = Math.max(280, Math.round(canvas.clientWidth || 960));
-  const cssH = Math.max(220, Math.round(canvas.clientHeight || 430));
-  const backingW = Math.round(cssW * state.dpr);
-  const backingH = Math.round(cssH * state.dpr);
+  const vp = $('canvas-dropzone');
+  const deviceDpr = getDeviceDpr();
+  const { cssW: availW, cssH: availH } = measureViewportCssBox(vp);
+
+  if (vp) vp.style.background = state.bg;
+
+  const isNative = Math.abs(state.dpr - deviceDpr) < 0.015;
+  if (isNative && state.rawPixels) state.rawPixels = false;
+
+  const scaleRatio = deviceDpr / state.dpr;
+  const nearestIntScale = Math.round(scaleRatio);
+  const isIntegerZoom = !isNative && nearestIntScale >= 2 && Math.abs(scaleRatio - nearestIntScale) < 0.015;
+
+  // Compute any integer CSS origin shift first so width/height never overflow the viewport
+  const { dxCss, dyCss } = snapCanvasToDevicePixels(canvas, deviceDpr);
+  const usableW = Math.max(240, availW - Math.ceil(Math.max(0, dxCss)));
+  const usableH = Math.max(180, availH - Math.ceil(Math.max(0, dyCss)));
+
+  const qDev = getDprCssQuantum(deviceDpr);
+  let backingW;
+  let backingH;
+  let cssDisplayW;
+  let cssDisplayH;
+  let imageRendering = 'auto';
+  let mode;
+
+  if (isNative) {
+    // True 1:1 physical display pixels at exact CSS reading size (zero LayoutUnit or compositor resampling)
+    cssDisplayW = Math.max(qDev, Math.floor(usableW / qDev) * qDev);
+    cssDisplayH = Math.max(qDev, Math.floor(usableH / qDev) * qDev);
+    backingW = Math.round(cssDisplayW * deviceDpr);
+    backingH = Math.round(cssDisplayH * deviceDpr);
+    mode = 'native_1to1';
+  } else if (state.rawPixels) {
+    // 1 canvas pixel = 1 physical display pixel with zero scaling (unscaled raster view)
+    cssDisplayW = Math.max(qDev, Math.floor(usableW / qDev) * qDev);
+    cssDisplayH = Math.max(qDev, Math.floor(usableH / qDev) * qDev);
+    backingW = Math.round(cssDisplayW * deviceDpr);
+    backingH = Math.round(cssDisplayH * deviceDpr);
+    mode = 'raw_1to1';
+  } else if (isIntegerZoom) {
+    // Exact integer pixel-block magnification at true CSS reading size (no bilinear blur)
+    const qSim = Math.max(qDev, getDprCssQuantum(state.dpr));
+    cssDisplayW = Math.max(qSim, Math.floor(usableW / qSim) * qSim);
+    cssDisplayH = Math.max(qSim, Math.floor(usableH / qSim) * qSim);
+    backingW = Math.max(140, Math.round(cssDisplayW * state.dpr));
+    backingH = Math.max(110, Math.round(cssDisplayH * state.dpr));
+    imageRendering = 'pixelated';
+    mode = 'integer_pixelated';
+  } else {
+    // Non-integer simulated DPR at true CSS size (browser must resample)
+    cssDisplayW = usableW;
+    cssDisplayH = usableH;
+    backingW = Math.max(200, Math.round(cssDisplayW * state.dpr));
+    backingH = Math.max(160, Math.round(cssDisplayH * state.dpr));
+    mode = 'resampled';
+  }
+
   if (canvas.width !== backingW || canvas.height !== backingH) {
     canvas.width = backingW;
     canvas.height = backingH;
   }
+  canvas.style.width = `${cssDisplayW}px`;
+  canvas.style.height = `${cssDisplayH}px`;
+  canvas.style.imageRendering = imageRendering;
+  // Re-verify origin snap after size update
+  snapCanvasToDevicePixels(canvas, deviceDpr);
+
+  state.pixelMapping = {
+    mode,
+    deviceDpr,
+    simDpr: state.dpr,
+    scaleRatio: Math.round(scaleRatio * 1000) / 1000,
+    intScale: isIntegerZoom ? nearestIntScale : null,
+    backingW,
+    backingH,
+    cssDisplayW,
+    cssDisplayH,
+    imageRendering,
+  };
+  syncDprUI();
   return { backingW, backingH };
 }
 
@@ -501,6 +627,12 @@ function syncDprUI() {
   if (valEl) {
     valEl.textContent = matchesDevice ? `${formatDpr(state.dpr)} (device)` : formatDpr(state.dpr);
   }
+  const rawBtn = $('btn-raw-pixels');
+  if (rawBtn) {
+    rawBtn.hidden = matchesDevice;
+    rawBtn.classList.toggle('is-active', !matchesDevice && state.rawPixels);
+    rawBtn.setAttribute('aria-pressed', String(!matchesDevice && state.rawPixels));
+  }
   const resetBtn = $('btn-reset-dpr');
   if (resetBtn) {
     resetBtn.textContent = matchesDevice ? 'Auto' : `Device ${formatDpr(deviceDpr)}`;
@@ -509,6 +641,25 @@ function syncDprUI() {
   document.querySelectorAll('#dpr-buttons .seg').forEach((b) =>
     b.classList.toggle('active', Math.abs(Number(b.dataset.dpr) - state.dpr) < 0.015)
   );
+  const statusEl = $('dpr-pixel-status');
+  if (statusEl) {
+    const pm = state.pixelMapping;
+    const dimStr = pm ? ` · ${pm.backingW}×${pm.backingH} px` : '';
+    if (matchesDevice || pm?.mode === 'native_1to1') {
+      statusEl.className = 'dpr-status is-exact';
+      statusEl.textContent = `1:1 native display pixels${dimStr}`;
+    } else if (state.rawPixels || pm?.mode === 'raw_1to1') {
+      statusEl.className = 'dpr-status is-exact';
+      statusEl.textContent = `1:1 raw unscaled pixels on ${formatDpr(deviceDpr)} screen${dimStr}`;
+    } else if (pm?.mode === 'integer_pixelated') {
+      statusEl.className = 'dpr-status is-exact';
+      statusEl.textContent = `Pixel-exact ${pm.intScale}× integer zoom (${formatDpr(state.dpr)} sim on ${formatDpr(deviceDpr)} screen)`;
+    } else {
+      const ratioStr = pm ? pm.scaleRatio.toFixed(2) : (deviceDpr / state.dpr).toFixed(2);
+      statusEl.className = 'dpr-status is-warn';
+      statusEl.textContent = `Browser-resampled ×${ratioStr} on ${formatDpr(deviceDpr)} screen — use 1:1 Raw or Device ${formatDpr(deviceDpr)} for exact pixels`;
+    }
+  }
 }
 
 function applyPreset(key) {
@@ -629,13 +780,42 @@ async function renderBlindTrial() {
 
   const ca = $('blind-canvas-a');
   const cb = $('blind-canvas-b');
-  const dpr = state.dpr || getDeviceDpr();
-  const cw = Math.max(320, Math.round(ca.clientWidth || 560));
-  const ch = 220;
-  const backingW = Math.round(cw * dpr);
-  const backingH = Math.round(ch * dpr);
-  if (ca.width !== backingW || ca.height !== backingH) { ca.width = backingW; ca.height = backingH; }
-  if (cb.width !== backingW || cb.height !== backingH) { cb.width = backingW; cb.height = backingH; }
+  const deviceDpr = getDeviceDpr();
+  const dpr = state.dpr || deviceDpr;
+  const isNative = Math.abs(dpr - deviceDpr) < 0.015;
+  const scaleRatio = deviceDpr / dpr;
+  const intScale = Math.round(scaleRatio);
+  const isIntZoom = !isNative && intScale >= 2 && Math.abs(scaleRatio - intScale) < 0.015;
+  const boxA = ca.parentElement?.getBoundingClientRect();
+  const qDev = getDprCssQuantum(deviceDpr);
+  const availCssW = Math.max(240, Math.floor((boxA ? boxA.width - 32 : ca.clientWidth) || 460));
+
+  let backingW, backingH, cssW, cssH, imgRend = 'auto';
+  if (isNative || state.rawPixels) {
+    cssW = Math.max(qDev, Math.floor(availCssW / qDev) * qDev);
+    cssH = Math.max(qDev, Math.floor(220 / qDev) * qDev);
+    backingW = Math.round(cssW * deviceDpr);
+    backingH = Math.round(cssH * deviceDpr);
+  } else if (isIntZoom) {
+    const qSim = Math.max(qDev, getDprCssQuantum(dpr));
+    cssW = Math.max(qSim, Math.floor(availCssW / qSim) * qSim);
+    cssH = Math.max(qSim, Math.floor(220 / qSim) * qSim);
+    backingW = Math.max(140, Math.round(cssW * dpr));
+    backingH = Math.max(100, Math.round(cssH * dpr));
+    imgRend = 'pixelated';
+  } else {
+    cssW = availCssW;
+    cssH = 220;
+    backingW = Math.max(200, Math.round(cssW * dpr));
+    backingH = Math.max(140, Math.round(cssH * dpr));
+  }
+  for (const c of [ca, cb]) {
+    if (c.width !== backingW || c.height !== backingH) { c.width = backingW; c.height = backingH; }
+    c.style.width = `${cssW}px`;
+    c.style.height = `${cssH}px`;
+    c.style.imageRendering = imgRend;
+    snapCanvasToDevicePixels(c, deviceDpr);
+  }
 
   const base = {
     slot: t.slot,
@@ -881,15 +1061,24 @@ function bindUI() {
     btn.addEventListener('click', () => {
       state.dpr = Number(btn.dataset.dpr);
       state.dprManual = true;
+      if (Math.abs(state.dpr - getDeviceDpr()) < 0.015) state.rawPixels = false;
       syncDprUI();
       renderMain();
       track('playground_param', { param: 'dpr', value: state.dpr });
     });
   });
 
+  $('btn-raw-pixels')?.addEventListener('click', () => {
+    state.rawPixels = !state.rawPixels;
+    syncDprUI();
+    renderMain();
+    track('playground_param', { param: 'raw_pixels', value: state.rawPixels ? 1 : 0 });
+  });
+
   $('btn-reset-dpr')?.addEventListener('click', () => {
     state.dpr = getDeviceDpr();
     state.dprManual = false;
+    state.rawPixels = false;
     syncDprUI();
     renderMain();
     track('playground_param', { param: 'dpr_auto', value: state.dpr });
@@ -1114,16 +1303,56 @@ function bindUI() {
     }
   });
 
-  window.addEventListener('resize', () => {
+  const handleViewportChange = () => {
     if (!state.dprManual) {
       const nextDpr = getDeviceDpr();
       if (Math.abs(nextDpr - state.dpr) >= 0.01) {
         state.dpr = nextDpr;
+        state.rawPixels = false;
         syncDprUI();
       }
     }
     renderMain();
+  };
+
+  window.addEventListener('resize', () => {
+    state.viewportDevBox = null;
+    handleViewportChange();
   });
+
+  // Live DPR watcher (catches dragging window across 1x/2x monitors or browser zoom)
+  let dprMql = null;
+  const watchDeviceDpr = () => {
+    if (!window.matchMedia) return;
+    if (dprMql) dprMql.removeEventListener?.('change', onDprChange);
+    dprMql = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+    dprMql.addEventListener?.('change', onDprChange, { once: true });
+  };
+  const onDprChange = () => {
+    state.viewportDevBox = null;
+    handleViewportChange();
+    watchDeviceDpr();
+  };
+  watchDeviceDpr();
+
+  // ResizeObserver on the stable .canvas-viewport container
+  const vp = $('canvas-dropzone');
+  if (vp && typeof ResizeObserver !== 'undefined') {
+    let lastCssW = 0;
+    let lastCssH = 0;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.floor(entry.contentRect.width);
+      const h = Math.floor(entry.contentRect.height);
+      if (w > 0 && h > 0 && (w !== lastCssW || h !== lastCssH)) {
+        lastCssW = w;
+        lastCssH = h;
+        renderMain();
+      }
+    });
+    ro.observe(vp);
+  }
 }
 
 async function boot() {
