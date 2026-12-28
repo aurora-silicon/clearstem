@@ -116,8 +116,8 @@ def main() -> None:
     --ok-fg: #065f46;
     --warn-bg: #fffbeb;
     --warn-fg: #92400e;
-    --radius-card: 20px;
-    --radius-btn: 16px;
+    --radius-card: 10px;
+    --radius-btn: 8px;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.03);
     --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans CJK SC", sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -317,7 +317,7 @@ def main() -> None:
     min-height: 52px;
     min-width: 220px;
     font-size: 15.5px;
-    border-radius: 16px;
+    border-radius: var(--radius-btn);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -355,7 +355,7 @@ def main() -> None:
   .notice {{
     font-size: 13px;
     padding: 10px 14px;
-    border-radius: 14px;
+    border-radius: var(--radius-btn);
     background: var(--pill-bg);
     color: var(--fg-muted);
     margin-bottom: 18px;
@@ -593,7 +593,7 @@ def main() -> None:
     font-size: clamp(14px, 3.6vw, 15px);
     font-weight: 560;
     letter-spacing: -0.01em;
-    border-radius: 16px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--border-strong);
     background: var(--bg-elev);
     color: var(--fg);
@@ -672,7 +672,7 @@ def main() -> None:
     width: 100%;
     min-height: 68px;
     padding: 11px 14px;
-    border-radius: 14px;
+    border-radius: var(--radius-btn);
     border: 1px solid var(--border);
     background: var(--bg-subtle);
     color: var(--fg);
@@ -794,7 +794,7 @@ def main() -> None:
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     border: 1px solid var(--border);
-    border-radius: 16px;
+    border-radius: var(--radius-card);
   }}
   .table-scroll table {{ margin-top: 0; }}
   .table-scroll tr:last-child td {{ border-bottom: none; }}
@@ -893,10 +893,10 @@ def main() -> None:
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }}
-    .pick-btn {{ min-height: 52px; border-radius: 16px; padding: 12px 6px; }}
+    .pick-btn {{ min-height: 52px; border-radius: var(--radius-btn); padding: 12px 6px; }}
     .fu-textarea {{ font-size: 16px; }}
     .actions-row {{ flex-direction: column; margin-top: 22px; }}
-    .actions-row button {{ width: 100%; min-height: 48px; border-radius: 16px; }}
+    .actions-row button {{ width: 100%; min-height: 48px; border-radius: var(--radius-btn); }}
   }}
 </style>
 </head>
