@@ -48,6 +48,9 @@ export class ClearstemEngine {
     this.device = null;
     this.context = null;
     this.swapFormat = 'bgra8unorm';
+    this.wgslCode = null;
+    this._deviceLost = false;
+    this._recovering = false;
     this.rasterPipeline = null;
     this.polishPipeline = null;
     this.quadPipeline = null;
@@ -129,9 +132,7 @@ export class ClearstemEngine {
         engine.hasTimestampQuery = true;
       }
       const device = await adapter.requestDevice({ requiredFeatures });
-      device.lost.then((info) => {
-        console.warn('[Clearstem WebGPU] Device lost:', info.message);
-      });
+      engine._attachDeviceLostHandler(device);
       engine.device = device;
 
       try {
@@ -152,91 +153,13 @@ export class ClearstemEngine {
       }
       engine.context = context;
       engine.swapFormat = navigator.gpu.getPreferredCanvasFormat();
-      context.configure({
-        device,
-        format: engine.swapFormat,
-        alphaMode: 'opaque',
-      });
 
       const wgslResp = await fetch(wgslUrl);
       if (!wgslResp.ok) {
         throw new Error(`Failed to fetch ${wgslUrl}: HTTP ${wgslResp.status}`);
       }
-      const wgslCode = await wgslResp.text();
-      const module = device.createShaderModule({ label: 'clearstem-shaders', code: wgslCode });
-      const compInfo = await module.getCompilationInfo();
-      const errs = compInfo.messages.filter((m) => m.type === 'error');
-      if (errs.length > 0) {
-        throw new Error('WGSL compile error: ' + errs.map((e) => `L${e.lineNum}: ${e.message}`).join('; '));
-      }
-
-      engine.rasterPipeline = device.createComputePipeline({
-        label: 'rasterize_glyph_a8',
-        layout: 'auto',
-        compute: { module, entryPoint: 'rasterize_glyph_a8' },
-      });
-      engine.polishPipeline = device.createComputePipeline({
-        label: 'polish_atlas_a8',
-        layout: 'auto',
-        compute: { module, entryPoint: 'polish_atlas_a8' },
-      });
-      engine.quadPipeline = device.createRenderPipeline({
-        label: 'composite_quads',
-        layout: 'auto',
-        vertex: { module, entryPoint: 'vs_quad' },
-        fragment: {
-          module,
-          entryPoint: 'fs_quad',
-          targets: [{
-            format: 'rgba16float',
-            blend: {
-              color: {
-                srcFactor: 'src-alpha',
-                dstFactor: 'one-minus-src-alpha',
-                operation: 'add',
-              },
-              alpha: {
-                srcFactor: 'one',
-                dstFactor: 'one-minus-src-alpha',
-                operation: 'add',
-              },
-            },
-          }],
-        },
-        primitive: { topology: 'triangle-list' },
-      });
-      engine.presentPipeline = device.createRenderPipeline({
-        label: 'present_swapchain',
-        layout: 'auto',
-        vertex: { module, entryPoint: 'vs_present' },
-        fragment: {
-          module,
-          entryPoint: 'fs_present',
-          targets: [{ format: engine.swapFormat }],
-        },
-        primitive: { topology: 'triangle-list' },
-      });
-
-      engine.compUniformBuf = device.createBuffer({
-        size: 32,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      });
-      engine.renUniformBuf = device.createBuffer({
-        size: 80,
-        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-      });
-
-      if (engine.hasTimestampQuery) {
-        engine.querySet = device.createQuerySet({ type: 'timestamp', count: 4 });
-        engine.queryResolveBuf = device.createBuffer({
-          size: 32,
-          usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
-        });
-        engine.queryReadBuf = device.createBuffer({
-          size: 32,
-          usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
-        });
-      }
+      engine.wgslCode = await wgslResp.text();
+      await engine._initWebGpuResources();
 
       engine.backend = 'webgpu';
     } catch (err) {
@@ -247,6 +170,132 @@ export class ClearstemEngine {
     }
 
     return engine;
+  }
+
+  _attachDeviceLostHandler(device) {
+    device.lost.then((info) => {
+      if (this.device !== device) return;
+      console.warn('[Clearstem WebGPU] Device lost:', info.reason, info.message);
+      this._deviceLost = true;
+    });
+  }
+
+  async _initWebGpuResources() {
+    const device = this.device;
+    this.context.configure({
+      device,
+      format: this.swapFormat,
+      alphaMode: 'opaque',
+    });
+
+    const module = device.createShaderModule({ label: 'clearstem-shaders', code: this.wgslCode });
+    const compInfo = await module.getCompilationInfo();
+    const errs = compInfo.messages.filter((m) => m.type === 'error');
+    if (errs.length > 0) {
+      throw new Error('WGSL compile error: ' + errs.map((e) => `L${e.lineNum}: ${e.message}`).join('; '));
+    }
+
+    this.rasterPipeline = device.createComputePipeline({
+      label: 'rasterize_glyph_a8',
+      layout: 'auto',
+      compute: { module, entryPoint: 'rasterize_glyph_a8' },
+    });
+    this.polishPipeline = device.createComputePipeline({
+      label: 'polish_atlas_a8',
+      layout: 'auto',
+      compute: { module, entryPoint: 'polish_atlas_a8' },
+    });
+    this.quadPipeline = device.createRenderPipeline({
+      label: 'composite_quads',
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vs_quad' },
+      fragment: {
+        module,
+        entryPoint: 'fs_quad',
+        targets: [{
+          format: 'rgba16float',
+          blend: {
+            color: {
+              srcFactor: 'src-alpha',
+              dstFactor: 'one-minus-src-alpha',
+              operation: 'add',
+            },
+            alpha: {
+              srcFactor: 'one',
+              dstFactor: 'one-minus-src-alpha',
+              operation: 'add',
+            },
+          },
+        }],
+      },
+      primitive: { topology: 'triangle-list' },
+    });
+    this.presentPipeline = device.createRenderPipeline({
+      label: 'present_swapchain',
+      layout: 'auto',
+      vertex: { module, entryPoint: 'vs_present' },
+      fragment: {
+        module,
+        entryPoint: 'fs_present',
+        targets: [{ format: this.swapFormat }],
+      },
+      primitive: { topology: 'triangle-list' },
+    });
+
+    this.compUniformBuf = device.createBuffer({
+      size: 32,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.renUniformBuf = device.createBuffer({
+      size: 80,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+
+    // Clear dynamic buffers so they are cleanly reallocated on the new device
+    this.tilesBuf = null; this.tilesBufCap = 0;
+    this.blocksBuf = null; this.blocksBufCap = 0;
+    this.segmentsBuf = null; this.segmentsBufCap = 0;
+    this.quadsBuf = null; this.quadsBufCap = 0;
+    this.atlasRawBuf = null; this.atlasPolishedBuf = null; this.atlasBufCap = 0;
+    this.offscreenTex = null; this.offscreenW = 0; this.offscreenH = 0;
+    this.queryBusy = false;
+
+    if (this.hasTimestampQuery) {
+      this.querySet = device.createQuerySet({ type: 'timestamp', count: 4 });
+      this.queryResolveBuf = device.createBuffer({
+        size: 32,
+        usage: GPUBufferUsage.QUERY_RESOLVE | GPUBufferUsage.COPY_SRC,
+      });
+      this.queryReadBuf = device.createBuffer({
+        size: 32,
+        usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
+      });
+    }
+    this._deviceLost = false;
+  }
+
+  async _recoverWebGpu() {
+    if (this._recovering) return false;
+    this._recovering = true;
+    try {
+      let adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!adapter) adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) return false;
+      const requiredFeatures = [];
+      this.hasTimestampQuery = adapter.features.has('timestamp-query');
+      if (this.hasTimestampQuery) requiredFeatures.push('timestamp-query');
+      const device = await adapter.requestDevice({ requiredFeatures });
+      this._attachDeviceLostHandler(device);
+      this.device = device;
+      await this._initWebGpuResources();
+      console.info('[Clearstem WebGPU] Recovered WebGPU device after loss.');
+      return true;
+    } catch (err) {
+      console.warn('[Clearstem WebGPU] Recovery failed:', err);
+      return false;
+    } finally {
+      this._recovering = false;
+    }
   }
 
   loadFont(slot, arrayBuffer) {
@@ -272,22 +321,37 @@ export class ClearstemEngine {
     };
   }
 
+  _deferDestroy(resource) {
+    if (!resource) return;
+    const dev = this.device;
+    if (dev && dev.queue && !this._deviceLost) {
+      dev.queue.onSubmittedWorkDone()
+        .catch(() => {})
+        .finally(() => {
+          try { resource.destroy(); } catch (_) {}
+        });
+    } else {
+      try { resource.destroy(); } catch (_) {}
+    }
+  }
+
   _ensureStorageBuffer(propName, capName, byteLen, extraUsage = 0) {
     const minSize = Math.max(64, Math.ceil(byteLen / 64) * 64);
     if (!this[propName] || this[capName] < minSize) {
-      if (this[propName]) this[propName].destroy();
+      const oldBuf = this[propName];
       const newCap = Math.max(minSize, Math.ceil(this[capName] * 1.5));
       this[propName] = this.device.createBuffer({
         size: newCap,
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | extraUsage,
       });
       this[capName] = newCap;
+      this._deferDestroy(oldBuf);
     }
   }
 
   _ensureOffscreenTexture(w, h) {
     if (!this.offscreenTex || this.offscreenW !== w || this.offscreenH !== h) {
-      if (this.offscreenTex) this.offscreenTex.destroy();
+      const oldTex = this.offscreenTex;
       this.offscreenTex = this.device.createTexture({
         size: [w, h],
         format: 'rgba16float',
@@ -295,6 +359,7 @@ export class ClearstemEngine {
       });
       this.offscreenW = w;
       this.offscreenH = h;
+      this._deferDestroy(oldTex);
     }
   }
 
@@ -438,7 +503,18 @@ export class ClearstemEngine {
     this.lastTiming.wasmMs = wasmMs;
 
     if (this.backend === 'webgpu') {
-      await this._runWebGpuComputeAndComposite(this.lastViewOpts);
+      try {
+        if (this._deviceLost) {
+          await this._recoverWebGpu();
+        }
+        await this._runWebGpuComputeAndComposite(this.lastViewOpts);
+      } catch (err) {
+        console.warn('[Clearstem WebGPU] Frame error, attempting recovery:', err);
+        this._deviceLost = true;
+        if (await this._recoverWebGpu()) {
+          await this._runWebGpuComputeAndComposite(this.lastViewOpts);
+        }
+      }
     } else {
       const c0 = performance.now();
       this.wasm.cpu_rasterize_and_polish(fgYLin, opts.strength ?? 1.0);
@@ -480,8 +556,8 @@ export class ClearstemEngine {
     this._ensureStorageBuffer('segmentsBuf', 'segmentsBufCap', this.wasm.segments_byte_len());
     this._ensureStorageBuffer('quadsBuf', 'quadsBufCap', this.wasm.quads_byte_len());
     if (!this.atlasRawBuf || this.atlasBufCap < atlasBytes) {
-      if (this.atlasRawBuf) this.atlasRawBuf.destroy();
-      if (this.atlasPolishedBuf) this.atlasPolishedBuf.destroy();
+      const oldRaw = this.atlasRawBuf;
+      const oldPol = this.atlasPolishedBuf;
       const cap = Math.max(atlasBytes, 1024 * 256 * 4);
       this.atlasRawBuf = dev.createBuffer({
         size: cap,
@@ -492,6 +568,8 @@ export class ClearstemEngine {
         usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST,
       });
       this.atlasBufCap = cap;
+      this._deferDestroy(oldRaw);
+      this._deferDestroy(oldPol);
     }
 
     // Zero-copy upload directly from WASM linear memory
@@ -570,7 +648,11 @@ export class ClearstemEngine {
 
     const g0 = performance.now();
     dev.queue.submit([enc.finish()]);
-    await dev.queue.onSubmittedWorkDone();
+    // Bound GPU synchronization wait so a stalled or lost mobile GPU never permanently wedges UI renders
+    await Promise.race([
+      dev.queue.onSubmittedWorkDone().catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 2500)),
+    ]);
     this.lastTiming.gpuSubmitMs = performance.now() - g0;
 
     if (useTs) {
@@ -779,6 +861,7 @@ export class ClearstemEngine {
     const diag = this.lastDiags[diagIdx];
     const sTile = this.lastTiles[diag.stockTileIdx];
     const cTile = this.lastTiles[diag.csTileIdx];
+    if (!sTile || !cTile || sTile.w <= 0 || sTile.h <= 0) return null;
     const w = sTile.w;
     const h = sTile.h;
     const aw = this.lastSummary.atlasW;
@@ -787,27 +870,39 @@ export class ClearstemEngine {
     const csU8 = new Uint8Array(w * h);
 
     if (this.backend === 'webgpu') {
-      const totalU32 = aw * this.lastSummary.atlasH;
-      const byteSize = totalU32 * 4;
+      if (this._deviceLost || !this.device || !this.atlasPolishedBuf) return null;
+      const minY = Math.min(sTile.atlasY, cTile.atlasY);
+      const maxY = Math.min(this.lastSummary.atlasH, Math.max(sTile.atlasY + sTile.h, cTile.atlasY + cTile.h));
+      const rowCount = Math.max(1, maxY - minY);
+      const srcOffset = minY * aw * 4;
+      const byteSize = rowCount * aw * 4;
+      if (srcOffset + byteSize > this.atlasBufCap) return null;
+
       const readBuf = this.device.createBuffer({
         size: byteSize,
         usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ,
       });
-      const enc = this.device.createCommandEncoder();
-      enc.copyBufferToBuffer(this.atlasPolishedBuf, 0, readBuf, 0, byteSize);
-      this.device.queue.submit([enc.finish()]);
-      await readBuf.mapAsync(GPUMapMode.READ);
-      const u32 = new Uint32Array(readBuf.getMappedRange());
-      for (let y = 0; y < h; y++) {
-        const sRow = (sTile.atlasY + y) * aw + sTile.atlasX;
-        const cRow = (cTile.atlasY + y) * aw + cTile.atlasX;
-        for (let x = 0; x < w; x++) {
-          stockU8[y * w + x] = u32[sRow + x] & 0xff;
-          csU8[y * w + x] = u32[cRow + x] & 0xff;
+      try {
+        const enc = this.device.createCommandEncoder();
+        enc.copyBufferToBuffer(this.atlasPolishedBuf, srcOffset, readBuf, 0, byteSize);
+        this.device.queue.submit([enc.finish()]);
+        await readBuf.mapAsync(GPUMapMode.READ);
+        const u32 = new Uint32Array(readBuf.getMappedRange());
+        for (let y = 0; y < h; y++) {
+          const sRow = (sTile.atlasY - minY + y) * aw + sTile.atlasX;
+          const cRow = (cTile.atlasY - minY + y) * aw + cTile.atlasX;
+          for (let x = 0; x < w; x++) {
+            stockU8[y * w + x] = u32[sRow + x] & 0xff;
+            csU8[y * w + x] = u32[cRow + x] & 0xff;
+          }
         }
+        readBuf.unmap();
+      } catch (err) {
+        console.warn('[Clearstem WebGPU] readGlyphPixels failed:', err);
+        return null;
+      } finally {
+        readBuf.destroy();
       }
-      readBuf.unmap();
-      readBuf.destroy();
     } else {
       const atlas = new Uint8Array(
         this.memory.buffer,

@@ -1300,6 +1300,488 @@ fn generate_public_stimuli_v2(out_dir: &Path, fonts: &HashMap<&str, &FontRef<'_>
     );
 }
 
+fn generate_public_stimuli_v3(out_dir: &Path, fonts: &HashMap<&str, &FontRef<'_>>) {
+    println!("=== PART A3: GENERATING V3 HIGH-CRAFT SCREEN-FONT STIMULI (37 CELLS = 111 PNGs, FROZEN MODES) ===");
+    let stim_dir = out_dir.join("stimuli_v3");
+    fs::create_dir_all(&stim_dir).expect("create stimuli_v3 dir");
+
+    let light_bg = [255u8, 255, 255];
+    let light_fg = [17u8, 17, 17];
+    let dark_bg = [10u8, 10, 10];
+    let dark_fg = [237u8, 237, 237];
+
+    // 100% neutral natural-reading prose & realistic code using well-respected screen typefaces:
+    // IBM Plex Sans, Geist Sans, IBM Plex Sans Light (300), Literata (opsz 12), IBM Plex Serif,
+    // Source Serif 4 SmText, JetBrains Mono, BIZ UDPGothic, BIZ UDPMincho, Shippori Mincho,
+    // and Noto Sans/Serif CJK SC/TC.
+    let cells: Vec<CellSpec<'_>> = vec![
+        // ==================== 1x STANDARD (12 cells: 6 Light / 6 Dark) ====================
+        CellSpec {
+            id: "lat_sans_1x_light", label: "IBM Plex Sans · 1× (14px) · Light",
+            language: "Latin", typeface: "Sans", font_name: "IBM Plex Sans", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "plex_sans", wght: None, width: 520,
+            lines: &[
+                "The evening ferry crossed the harbor just before dusk, its wake",
+                "catching the last pale reflection from the lighthouse on the point.",
+                "Passengers gathered along the upper rail as the wind settled down",
+                "and the distant piers came slowly into view across the water.",
+                "Service #4829 · Gate B12 · Scheduled arrival 18:45 local time.",
+            ],
+        },
+        CellSpec {
+            id: "lat_sans_1x_dark", label: "Geist Sans · 1× (14px) · Dark",
+            language: "Latin", typeface: "Sans", font_name: "Geist Sans", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "geist", wght: None, width: 520,
+            lines: &[
+                "After midnight the observatory settled into a steady quiet, broken",
+                "only by the soft hum of the tracking motors rotating the dome.",
+                "Field notebooks from three seasons lay open beside the logbook,",
+                "filled with careful sketches, dates, and weather measurements.",
+                "Archive 1984–2026 · Volumes 12, 18, and 45 catalogued.",
+            ],
+        },
+        CellSpec {
+            id: "lat_thin_1x_dark", label: "IBM Plex Sans Light · 1× (14px) · Dark",
+            language: "Latin", typeface: "Light", font_name: "IBM Plex Sans Light 300", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "plex_sans", wght: Some(300.0), width: 520,
+            lines: &[
+                "Quiet morning light moved slowly across the timber gallery floor,",
+                "tracing the edges of linen canvases arranged along the north wall.",
+                "Curators paused to check the spacing of each printed wall label",
+                "before unlocking the courtyard doors for the Friday opening.",
+            ],
+        },
+        CellSpec {
+            id: "lat_serif_1x_light", label: "Literata Serif · 1× (14px) · Light",
+            language: "Latin", typeface: "Serif", font_name: "Literata", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "literata", wght: None, width: 520,
+            lines: &[
+                "Early charts of the archipelago were engraved by hand on",
+                "copper plates and printed in small editions for navigators.",
+                "In the margins, surveyors recorded seasonal currents, clear",
+                "anchorages, and headlands visible ten miles from the coast.",
+                "Chapter IV — Notes on coastal tides and trade winds, 1892.",
+            ],
+        },
+        CellSpec {
+            id: "lat_serif_1x_dark", label: "IBM Plex Serif · 1× (14px) · Dark",
+            language: "Latin", typeface: "Serif", font_name: "IBM Plex Serif", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "plex_serif", wght: None, width: 520,
+            lines: &[
+                "Autumn leaves gathered in dry drifts along the stone wall",
+                "while carpenters repaired cedar shutters before first frost.",
+                "Inside the study, brass lamps cast a warm circle over pressed",
+                "botanical folios, field pencils, and letters from abroad.",
+                "Botanical Specimens · Plate 19 & Regional Index.",
+            ],
+        },
+        CellSpec {
+            id: "lat_mono_1x_dark", label: "JetBrains Mono · 1× (14px) · Dark",
+            language: "Latin", typeface: "Mono", font_name: "JetBrains Mono", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "jetbrains_mono", wght: None, width: 520,
+            lines: &[
+                "fn parse_host_port(raw: &str) -> Option<(&str, u16)> {",
+                "    let (host, port_str) = raw.rsplit_once(':')?;",
+                "    let port: u16 = port_str.trim().parse().ok()?;",
+                "    if host.is_empty() || port == 0 { return None; }",
+                "    Some((host, port))",
+            ],
+        },
+        CellSpec {
+            id: "jp_sans_1x_light", label: "BIZ UDPゴシック · 1× (14px) · Light",
+            language: "Japanese", typeface: "Sans", font_name: "BIZ UDPGothic", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "biz_gothic", wght: None, width: 520,
+            lines: &[
+                "朝の光が静かな図書館の机に差し込み、古い地図の細かな線が",
+                "やわらかく浮かび上がりました。窓の外では並木道の葉が揺れ、",
+                "開館を待つ利用者の足音が石畳に響いています。係員は書架の",
+                "目録を整え、展示室に並ぶ資料の順番を丁寧に確認しました。",
+            ],
+        },
+        CellSpec {
+            id: "jp_sans_1x_dark", label: "BIZ UDPゴシック · 1× (14px) · Dark",
+            language: "Japanese", typeface: "Sans", font_name: "BIZ UDPGothic", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "biz_gothic", wght: None, width: 520,
+            lines: &[
+                "夜更けの港に霧が降り始め、遠くの灯台の光が波間に淡く",
+                "反射しています。最終便の船が桟橋に着くと、乗客たちは",
+                "コートの襟を立てながら静かな通りへと歩いていきました。",
+                "海沿いの倉庫街には、潮の香りと穏やかな波音が残ります。",
+            ],
+        },
+        CellSpec {
+            id: "jp_serif_1x_light", label: "BIZ UDP明朝 · 1× (14px) · Light",
+            language: "Japanese", typeface: "Serif", font_name: "BIZ UDPMincho", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "biz_mincho", wght: None, width: 520,
+            lines: &[
+                "古都の石畳に降る雨音が、遠くの寺から響く鐘の音と静かに",
+                "重なりました。軒先で雨宿りをしながら見上げると、濡れた",
+                "瓦の連なりが夕暮れの空に溶けていきます。季節の移ろいを",
+                "記した古い随筆の一節が、ふと心に浮かぶ穏やかな午後でした。",
+            ],
+        },
+        CellSpec {
+            id: "zh_sans_1x_light", label: "简体黑体 · 1× (14px) · Light",
+            language: "Chinese", typeface: "Sans", font_name: "Noto Sans CJK SC", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "cjk_sans_sc", wght: None, width: 520,
+            lines: &[
+                "清晨的海风吹过港口，远处的灯塔渐渐隐入薄雾之中。码头上",
+                "已有早起的渔船整理缆绳，空气里带着微凉的咸湿气息。街角",
+                "的面包店刚刚亮起暖黄的灯光，路过的行人放慢了脚步，听着",
+                "潮水轻拍石岸的声音，开启安静而从容的一天。",
+            ],
+        },
+        CellSpec {
+            id: "zh_sans_1x_dark", label: "简体黑体 · 1× (14px) · Dark",
+            language: "Chinese", typeface: "Sans", font_name: "Noto Sans CJK SC", scale_bucket: "1x", ppem: 14.0, theme: "dark",
+            font_key: "cjk_sans_sc", wght: None, width: 520,
+            lines: &[
+                "傍晚的雨势渐渐停歇，老城区青石板路上的积水映出路灯的",
+                "柔和光晕。书店橱窗里陈列着新近整理的地方志与建筑图录，",
+                "翻开泛黄的纸页，仍能读到百年前工匠记下的修缮笔记与",
+                "四季气候变化，字里行间透着克制而细致的观察。",
+            ],
+        },
+        CellSpec {
+            id: "zh_serif_1x_light", label: "简体宋体 · 1× (14px) · Light",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK SC", scale_bucket: "1x", ppem: 14.0, theme: "light",
+            font_key: "cjk_serif_sc", wght: None, width: 520,
+            lines: &[
+                "书架上的旧地图记录着百年前的航线与港湾，纸边虽已微卷，",
+                "墨色却依然清晰可辨。研究员将测量手稿逐页比对，补充了",
+                "沿途山脉、渡口与古桥的方位注记，让尘封多年的旅行日志",
+                "重新连接成一幅完整而生动的地理画卷。",
+            ],
+        },
+
+        // ==================== 2x RETINA (12 cells: 6 Light / 6 Dark) ====================
+        CellSpec {
+            id: "lat_sans_2x_light", label: "IBM Plex Sans · 2× (24px) · Light",
+            language: "Latin", typeface: "Sans", font_name: "IBM Plex Sans", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "plex_sans", wght: None, width: 780,
+            lines: &[
+                "The evening ferry crossed the harbor just before dusk,",
+                "leaving a pale wake toward the point lighthouse. Along",
+                "the upper deck, passengers watched the piers appear as",
+                "the harbor wind dropped into an easy twilight calm.",
+                "Service #4829 · Gate B12 · Arriving 18:45 local time.",
+            ],
+        },
+        CellSpec {
+            id: "lat_sans_2x_dark", label: "Geist Sans · 2× (24px) · Dark",
+            language: "Latin", typeface: "Sans", font_name: "Geist Sans", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "geist", wght: None, width: 780,
+            lines: &[
+                "Rain tapped steadily against the observatory windows",
+                "while the tracking motors rotated the dome overhead.",
+                "Notebooks from three seasons lay open by the logbook,",
+                "filled with careful sketches, dates, and sky readings.",
+                "Archive 1984–2026 · Volumes 12, 18, and 45 listed.",
+            ],
+        },
+        CellSpec {
+            id: "lat_thin_2x_dark", label: "IBM Plex Sans Light · 2× (24px) · Dark",
+            language: "Latin", typeface: "Light", font_name: "IBM Plex Sans Light 300", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "plex_sans", wght: Some(300.0), width: 780,
+            lines: &[
+                "Quiet morning light moved across the timber studio floor,",
+                "tracing the edges of linen frames along the north wall.",
+                "Curators checked the alignment of each printed caption",
+                "before opening the courtyard doors for Friday visitors.",
+            ],
+        },
+        CellSpec {
+            id: "lat_serif_2x_light", label: "Literata Serif · 2× (24px) · Light",
+            language: "Latin", typeface: "Serif", font_name: "Literata", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "literata", wght: None, width: 780,
+            lines: &[
+                "Early maps of the archipelago were engraved by hand",
+                "on copper plates and printed in modest coastal runs.",
+                "In the margins, surveyors noted tides, calm depths,",
+                "and headlands visible ten miles offshore in clear air.",
+                "Chapter IV — Notes on coastal tides and trade winds.",
+            ],
+        },
+        CellSpec {
+            id: "lat_serif_2x_dark", label: "IBM Plex Serif · 2× (24px) · Dark",
+            language: "Latin", typeface: "Serif", font_name: "IBM Plex Serif", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "plex_serif", wght: None, width: 780,
+            lines: &[
+                "Autumn leaves gathered in dry drifts by the stone wall",
+                "as carpenters mended cedar shutters before first frost.",
+                "Inside the study, brass lamps warmed pressed botanical",
+                "folios, cedar pencils, and letters sent from abroad.",
+                "Botanical Specimens · Plate 19 & Regional Index.",
+            ],
+        },
+        CellSpec {
+            id: "lat_mono_2x_dark", label: "JetBrains Mono · 2× (24px) · Dark",
+            language: "Latin", typeface: "Mono", font_name: "JetBrains Mono", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "jetbrains_mono", wght: None, width: 780,
+            lines: &[
+                "fn parse_port(raw: &str) -> Option<u16> {",
+                "    let (host, p) = raw.rsplit_once(':')?;",
+                "    let port: u16 = p.trim().parse().ok()?;",
+                "    if host.is_empty() || port == 0 { None }",
+                "    else { Some(port) }",
+            ],
+        },
+        CellSpec {
+            id: "jp_sans_2x_light", label: "BIZ UDPゴシック · 2× (24px) · Light",
+            language: "Japanese", typeface: "Sans", font_name: "BIZ UDPGothic", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "biz_gothic", wght: None, width: 780,
+            lines: &[
+                "朝の光が静かな図書館の机に差し込み、古い地図の線が",
+                "やわらかく浮かび上がりました。窓の外では並木が揺れ、",
+                "開館を待つ足音が石畳に響きます。係員は書架の目録を",
+                "整え、展示資料の順番を一つひとつ確認していました。",
+            ],
+        },
+        CellSpec {
+            id: "jp_serif_2x_light", label: "BIZ UDP明朝 · 2× (24px) · Light",
+            language: "Japanese", typeface: "Serif", font_name: "BIZ UDPMincho", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "biz_mincho", wght: None, width: 780,
+            lines: &[
+                "古都の石畳に降る雨音が、遠くの鐘と静かに重なります。",
+                "軒先で雨宿りをしながら見上げると、濡れた瓦の連なりが",
+                "夕暮れの空に溶けていきました。季節の移ろいを記した",
+                "古い随筆の一節が心に浮かぶ、穏やかな午後でした。",
+            ],
+        },
+        CellSpec {
+            id: "jp_serif_2x_dark", label: "しっぽり明朝 · 2× (24px) · Dark",
+            language: "Japanese", typeface: "Serif", font_name: "Shippori Mincho", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "shippori_mincho", wght: None, width: 780,
+            lines: &[
+                "夜更けの港に霧が降り始め、遠くの灯台の光が波間に",
+                "淡く反射しています。最終便が桟橋に着くと、乗客は",
+                "襟を立てて静かな通りへと歩きました。海沿いの倉庫に",
+                "潮の香りと穏やかな波音だけが残る夜でした。",
+            ],
+        },
+        CellSpec {
+            id: "zh_sans_sc_2x_light", label: "简体黑体 · 2× (24px) · Light",
+            language: "Chinese", typeface: "Sans", font_name: "Noto Sans CJK SC", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "cjk_sans_sc", wght: None, width: 780,
+            lines: &[
+                "清晨的海风吹过港口，远处的灯塔渐渐隐入薄雾之中。",
+                "码头上早起的渔船正在整理缆绳，空气里带着微凉的",
+                "咸湿气息。街角的面包店刚刚亮起暖黄灯光，行人",
+                "听着潮水轻拍石岸的声音，开启安静而从容的一天。",
+            ],
+        },
+        CellSpec {
+            id: "zh_serif_2x_light", label: "简体宋体 · 2× (24px) · Light",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK SC", scale_bucket: "2x", ppem: 24.0, theme: "light",
+            font_key: "cjk_serif_sc", wght: None, width: 780,
+            lines: &[
+                "书架上的旧地图记录着百年前的航线与港湾，纸边虽已",
+                "微卷，墨色依然清晰可辨。研究员将测量手稿逐页比对，",
+                "补充了沿途山脉、渡口与古桥的方位注记，让旅行日志",
+                "重新连接成一幅完整而生动的历史地理画卷。",
+            ],
+        },
+        CellSpec {
+            id: "zh_serif_tc_2x_dark", label: "繁體明體 · 2× (24px) · Dark",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK TC", scale_bucket: "2x", ppem: 24.0, theme: "dark",
+            font_key: "cjk_serif_tc", wght: None, width: 780,
+            lines: &[
+                "書架上的舊地圖記錄著百年前的航線與港灣，紙邊雖已",
+                "微捲，墨色依然清晰可辨。研究員將測量手稿逐頁比對，",
+                "補充了沿途山脈、渡口與古橋的方位註記，讓旅行日誌",
+                "重新連接成一幅完整而生動的歷史地理畫卷。",
+            ],
+        },
+
+        // ==================== 3x DESKTOP (1 reference cell) ====================
+        CellSpec {
+            id: "lat_serif_3x_light", label: "Source Serif 4 SmText · 3× (36px) · Light",
+            language: "Latin", typeface: "Serif", font_name: "Source Serif 4 SmText", scale_bucket: "3x", ppem: 36.0, theme: "light",
+            font_key: "source_serif_sm", wght: None, width: 960,
+            lines: &[
+                "Autumn leaves gathered along the garden stone wall",
+                "while carpenters mended cedar shutters for winter.",
+                "Inside the study, brass lamps cast a warm circle on",
+                "pressed botanical folios and notes from the coast.",
+            ],
+        },
+
+        // ==================== 3x MOBILE NATIVE (12 cells: 6 Light / 6 Dark) ====================
+        CellSpec {
+            id: "mob3x_lat_sans_36_light", label: "IBM Plex Sans · 3× Mobile (36px / 12pt) · Light",
+            language: "Latin", typeface: "Sans", font_name: "IBM Plex Sans", scale_bucket: "3x_mobile", ppem: 36.0, theme: "light",
+            font_key: "plex_sans", wght: None, width: 1020,
+            lines: &[
+                "The evening ferry crossed the harbor before dusk,",
+                "leaving a pale wake toward the point lighthouse.",
+                "Passengers gathered along the upper rail as the",
+                "wind dropped and the piers came slowly into view.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_sans_42_dark", label: "Geist Sans · 3× Mobile (42px / 14pt) · Dark",
+            language: "Latin", typeface: "Sans", font_name: "Geist Sans", scale_bucket: "3x_mobile", ppem: 42.0, theme: "dark",
+            font_key: "geist", wght: None, width: 1020,
+            lines: &[
+                "Rain tapped softly against the tall windows",
+                "while the observatory settled into quiet.",
+                "Notebooks from three seasons lay open by",
+                "the desk, filled with sketches and dates.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_thin_45_dark", label: "IBM Plex Sans Light · 3× Mobile (45px / 15pt) · Dark",
+            language: "Latin", typeface: "Light", font_name: "IBM Plex Sans Light 300", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "plex_sans", wght: Some(300.0), width: 1020,
+            lines: &[
+                "Quiet morning light moved across the hall,",
+                "tracing linen frames along the north wall.",
+                "Curators checked each printed wall label",
+                "before opening the courtyard on Friday.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_serif_48_light", label: "Literata Serif · 3× Mobile (48px / 16pt) · Light",
+            language: "Latin", typeface: "Serif", font_name: "Literata", scale_bucket: "3x_mobile", ppem: 48.0, theme: "light",
+            font_key: "literata", wght: None, width: 1020,
+            lines: &[
+                "Early coastal maps were engraved by",
+                "hand on copper plates and printed in",
+                "small editions, with tides and clear",
+                "anchorages noted along each margin.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_serif_45_dark", label: "IBM Plex Serif · 3× Mobile (45px / 15pt) · Dark",
+            language: "Latin", typeface: "Serif", font_name: "IBM Plex Serif", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "plex_serif", wght: None, width: 1020,
+            lines: &[
+                "Autumn leaves gathered along the stone",
+                "wall while carpenters mended the wood",
+                "shutters. Inside, warm brass lamps lit",
+                "pressed botanical folios and sketches.",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_lat_mono_39_dark", label: "JetBrains Mono · 3× Mobile (39px / 13pt) · Dark",
+            language: "Latin", typeface: "Mono", font_name: "JetBrains Mono", scale_bucket: "3x_mobile", ppem: 39.0, theme: "dark",
+            font_key: "jetbrains_mono", wght: None, width: 1020,
+            lines: &[
+                "fn parse_port(raw: &str) -> Option<u16> {",
+                "  let (_, p) = raw.rsplit_once(':')?;",
+                "  let n: u16 = p.trim().parse().ok()?;",
+                "  if n > 0 { Some(n) } else { None }",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_jp_sans_42_light", label: "BIZ UDPゴシック · 3× Mobile (42px / 14pt) · Light",
+            language: "Japanese", typeface: "Sans", font_name: "BIZ UDPGothic", scale_bucket: "3x_mobile", ppem: 42.0, theme: "light",
+            font_key: "biz_gothic", wght: None, width: 1020,
+            lines: &[
+                "朝の光が静かな図書館の机に差し込み、",
+                "古い地図の細かな線が浮かび上がります。",
+                "窓の外では並木が揺れ、係員は展示室の",
+                "蔵書目録を丁寧に確認していました。",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_jp_serif_45_light", label: "BIZ UDP明朝 · 3× Mobile (45px / 15pt) · Light",
+            language: "Japanese", typeface: "Serif", font_name: "BIZ UDPMincho", scale_bucket: "3x_mobile", ppem: 45.0, theme: "light",
+            font_key: "biz_mincho", wght: None, width: 1020,
+            lines: &[
+                "石畳に降る雨音が遠くの鐘と重なり、",
+                "濡れた瓦が夕暮れの空に溶けます。",
+                "季節の移ろいを記した古い随筆の",
+                "一節が心に浮かぶ穏やかな午後です。",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_jp_serif_45_dark", label: "しっぽり明朝 · 3× Mobile (45px / 15pt) · Dark",
+            language: "Japanese", typeface: "Serif", font_name: "Shippori Mincho", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "shippori_mincho", wght: None, width: 1020,
+            lines: &[
+                "夜更けの港に霧が降り始め、遠くの",
+                "灯台の光が波間に淡く反射します。",
+                "最終便が桟橋に着くと、海沿いの",
+                "通りに潮の香りと波音が残りました。",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_zh_sans_sc_42_light", label: "简体黑体 · 3× Mobile (42px / 14pt) · Light",
+            language: "Chinese", typeface: "Sans", font_name: "Noto Sans CJK SC", scale_bucket: "3x_mobile", ppem: 42.0, theme: "light",
+            font_key: "cjk_sans_sc", wght: None, width: 1020,
+            lines: &[
+                "清晨的海风吹过港口，远处的灯塔渐渐",
+                "隐入薄雾之中。早起的渔船整理缆绳，",
+                "街角面包店亮起暖黄灯光，行人听着",
+                "潮水轻拍石岸，开启安静从容的一天。",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_zh_serif_sc_45_light", label: "简体宋体 · 3× Mobile (45px / 15pt) · Light",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK SC", scale_bucket: "3x_mobile", ppem: 45.0, theme: "light",
+            font_key: "cjk_serif_sc", wght: None, width: 1020,
+            lines: &[
+                "书架上的旧地图记录着百年前的航线，",
+                "纸边虽已微卷，墨色依然清晰可辨。",
+                "研究员逐页比对测量手稿，补全了",
+                "沿途山脉、渡口与古桥的方位注记。",
+            ],
+        },
+        CellSpec {
+            id: "mob3x_zh_serif_tc_45_dark", label: "繁體明體 · 3× Mobile (45px / 15pt) · Dark",
+            language: "Chinese", typeface: "Serif", font_name: "Noto Serif CJK TC", scale_bucket: "3x_mobile", ppem: 45.0, theme: "dark",
+            font_key: "cjk_serif_tc", wght: None, width: 1020,
+            lines: &[
+                "書架上的舊地圖記錄著百年前的航線，",
+                "紙邊雖已微捲，墨色依然清晰可辨。",
+                "研究員逐頁比對測量手稿，補全了",
+                "沿途山脈、渡口與古橋的方位註記。",
+            ],
+        },
+    ];
+
+    let mut manifest = String::from("[\n");
+    for (ci, c) in cells.iter().enumerate() {
+        let font = fonts[c.font_key];
+        let coords = c.wght.map(|w| wght_coords(font, w)).unwrap_or_default();
+        let (bg, fg) = if c.theme == "light" { (light_bg, light_fg) } else { (dark_bg, dark_fg) };
+        let is_mob3x = c.scale_bucket == "3x_mobile";
+        let pad_x = if is_mob3x { 22 } else if c.ppem <= 16.0 { 18 } else { 24 };
+        let pad_y = if is_mob3x { 18 } else if c.ppem <= 16.0 { 14 } else { 20 };
+        let line_h = if is_mob3x {
+            (c.ppem * 1.40).round() as i32
+        } else {
+            (c.ppem * 1.48).round() as i32
+        };
+
+        let (w, h, img_stock) = render_text_canvas(font, c.ppem, &coords, c.lines, PgocMode::Off, bg, fg, c.width, pad_x, pad_y, line_h);
+        let (_, _, img_auto) = render_text_canvas(font, c.ppem, &coords, c.lines, PgocMode::Auto, bg, fg, c.width, pad_x, pad_y, line_h);
+        let (_, _, img_v2) = render_text_canvas(font, c.ppem, &coords, c.lines, PgocMode::AutoNeedV2, bg, fg, c.width, pad_x, pad_y, line_h);
+
+        let f_stock = format!("{}_stock.png", c.id);
+        let f_auto = format!("{}_auto.png", c.id);
+        let f_v2 = format!("{}_v2.png", c.id);
+        save_rgb_png(&stim_dir.join(&f_stock), w, h, &img_stock);
+        save_rgb_png(&stim_dir.join(&f_auto), w, h, &img_auto);
+        save_rgb_png(&stim_dir.join(&f_v2), w, h, &img_v2);
+
+        let comma = if ci + 1 < cells.len() { "," } else { "" };
+        manifest.push_str(&format!(
+            "  {{\"id\":\"{}\",\"label\":\"{}\",\"language\":\"{}\",\"typeface\":\"{}\",\"font_name\":\"{}\",\"scale\":\"{}\",\"ppem\":{:.0},\"theme\":\"{}\",\"lines\":{},\"stimuli_version\":\"v3\",\"w\":{},\"h\":{},\"stock\":\"stimuli_v3/{}\",\"auto\":\"stimuli_v3/{}\",\"v2\":\"stimuli_v3/{}\"}}{comma}\n",
+            c.id, c.label, c.language, c.typeface, c.font_name, c.scale_bucket, c.ppem, c.theme, c.lines.len(), w, h, f_stock, f_auto, f_v2
+        ));
+    }
+    manifest.push_str("]\n");
+    fs::write(out_dir.join("cells_manifest_v3.json"), manifest).expect("write cells_manifest_v3.json");
+    println!(
+        "  Wrote {} v3 high-craft screen-font cells ({} PNGs = {} balanced 3-way Stock/Auto/AutoNeedV2 pairs).",
+        cells.len(),
+        cells.len() * 3,
+        cells.len() * 3
+    );
+}
+
 // ===============================================================================================
 // PART B: PHASE-DEPENDENT 8x8 AUTHORITY-GRID MAPPING AUDIT (INK-BBOX VS CONTINUOUS OUTLINE-BBOX)
 // ===============================================================================================
@@ -1688,7 +2170,55 @@ fn main() {
     fonts.insert("cjk_serif_tc", &cjk_serif_tc);
 
     let v2_only = std::env::args().any(|a| a == "--v2-only");
-    if v2_only {
+    let v3_only = std::env::args().any(|a| a == "--v3-only");
+    if v3_only {
+        let plex_sans_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/IBMPlexSans-Variable.ttf",
+        ]);
+        let geist_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/Geist-Variable.ttf",
+        ]);
+        let literata_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/Literata-Variable.ttf",
+        ]);
+        let plex_serif_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/IBMPlexSerif-Regular.ttf",
+        ]);
+        let source_serif_sm_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/SourceSerif4SmText-Regular.otf",
+        ]);
+        let jetbrains_mono_bytes = load_font_bytes(&[
+            "/tmp/clearstem-release-prep/experiments/pgoc/webgpu_demo/fonts/JetBrainsMono-Variable.ttf",
+        ]);
+        let biz_gothic_bytes = load_font_bytes(&[
+            "/tmp/clearstem-cjk-ofl/BIZUDPGothic-Regular.ttf",
+        ]);
+        let biz_mincho_bytes = load_font_bytes(&[
+            "/tmp/clearstem-cjk-ofl/BIZUDPMincho-Regular.ttf",
+        ]);
+        let shippori_mincho_bytes = load_font_bytes(&[
+            "/tmp/clearstem-cjk-ofl/ShipporiMincho-Regular.ttf",
+        ]);
+        let plex_sans = FontRef::new(&plex_sans_bytes).expect("plex_sans");
+        let geist = FontRef::new(&geist_bytes).expect("geist");
+        let literata = FontRef::new(&literata_bytes).expect("literata");
+        let plex_serif = FontRef::new(&plex_serif_bytes).expect("plex_serif");
+        let source_serif_sm = FontRef::new(&source_serif_sm_bytes).expect("source_serif_sm");
+        let jetbrains_mono = FontRef::new(&jetbrains_mono_bytes).expect("jetbrains_mono");
+        let biz_gothic = FontRef::new(&biz_gothic_bytes).expect("biz_gothic");
+        let biz_mincho = FontRef::new(&biz_mincho_bytes).expect("biz_mincho");
+        let shippori_mincho = FontRef::new(&shippori_mincho_bytes).expect("shippori_mincho");
+        fonts.insert("plex_sans", &plex_sans);
+        fonts.insert("geist", &geist);
+        fonts.insert("literata", &literata);
+        fonts.insert("plex_serif", &plex_serif);
+        fonts.insert("source_serif_sm", &source_serif_sm);
+        fonts.insert("jetbrains_mono", &jetbrains_mono);
+        fonts.insert("biz_gothic", &biz_gothic);
+        fonts.insert("biz_mincho", &biz_mincho);
+        fonts.insert("shippori_mincho", &shippori_mincho);
+        generate_public_stimuli_v3(out_dir, &fonts);
+    } else if v2_only {
         generate_public_stimuli_v2(out_dir, &fonts);
     } else {
         generate_public_stimuli(out_dir, &fonts);

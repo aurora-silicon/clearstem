@@ -3,7 +3,7 @@ import {
   hexToSrgb,
   srgbToLinear3,
   srgbFromLinear1,
-} from './webgpu_engine.js';
+} from './webgpu_engine.js?v=20261228-3';
 
 const VIEW_NAMES = ['split', 'clearstem', 'stock', 'diff'];
 const MODE_SLUGS = ['off', 'auto', 'pgoc', 'hydraulic', 'linear_hdr'];
@@ -528,8 +528,10 @@ async function renderMain() {
         state.selectedDiag = preferred >= 0 ? preferred : 0;
       }
       populateInspectorList();
-      await refreshSelectedGlyphInspector();
+      scheduleInspectorRefresh(100);
     }
+  } catch (err) {
+    console.error('[Clearstem renderMain error]', err);
   } finally {
     state.rendering = false;
     if (state.pendingRender) {
@@ -539,10 +541,24 @@ async function renderMain() {
   }
 }
 
-function drawLoupeCanvas(canvas, w, h, dataU8, mode, zoom, fgHex, bgHex, isLinearHdr) {
+let inspectorRefreshTimer = null;
+function scheduleInspectorRefresh(delayMs = 100) {
+  if (inspectorRefreshTimer) clearTimeout(inspectorRefreshTimer);
+  inspectorRefreshTimer = setTimeout(() => {
+    inspectorRefreshTimer = null;
+    refreshSelectedGlyphInspector().catch((err) => {
+      console.warn('[Clearstem inspector refresh]', err);
+    });
+  }, delayMs);
+}
+
+function drawLoupeCanvas(canvas, w, h, dataU8, mode, zoom, fgHex, bgHex, isLinearHdr, maxDim = 640) {
+  if (!canvas || w <= 0 || h <= 0) return;
   const ctx = canvas.getContext('2d');
-  const cw = Math.max(1, w * zoom);
-  const ch = Math.max(1, h * zoom);
+  if (!ctx) return;
+  const effZoom = Math.max(1, Math.min(zoom, Math.floor(maxDim / Math.max(w, h, 1))));
+  const cw = Math.max(1, w * effZoom);
+  const ch = Math.max(1, h * effZoom);
   if (canvas.width !== cw || canvas.height !== ch) {
     canvas.width = cw;
     canvas.height = ch;
@@ -553,7 +569,8 @@ function drawLoupeCanvas(canvas, w, h, dataU8, mode, zoom, fgHex, bgHex, isLinea
   const fgC = isLinearHdr ? srgbToLinear3(fgSrgb) : fgSrgb;
   const bgC = isLinearHdr ? srgbToLinear3(bgSrgb) : bgSrgb;
 
-  ctx.clearRect(0, 0, cw, ch);
+  const imgData = ctx.createImageData(cw, ch);
+  const out = imgData.data;
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
       let r, g, b;
@@ -581,26 +598,38 @@ function drawLoupeCanvas(canvas, w, h, dataU8, mode, zoom, fgHex, bgHex, isLinea
           cg = srgbFromLinear1(cg);
           cb = srgbFromLinear1(cb);
         }
-        r = Math.round(cr * 255);
-        g = Math.round(cg * 255);
-        b = Math.round(cb * 255);
+        r = cr * 255;
+        g = cg * 255;
+        b = cb * 255;
       }
-      ctx.fillStyle = `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
-      ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+      const r8 = Math.round(r), g8 = Math.round(g), b8 = Math.round(b);
+      const y0 = y * effZoom;
+      const x0 = x * effZoom;
+      for (let dy = 0; dy < effZoom; dy++) {
+        let rowOff = ((y0 + dy) * cw + x0) * 4;
+        for (let dx = 0; dx < effZoom; dx++) {
+          out[rowOff] = r8;
+          out[rowOff + 1] = g8;
+          out[rowOff + 2] = b8;
+          out[rowOff + 3] = 255;
+          rowOff += 4;
+        }
+      }
     }
   }
+  ctx.putImageData(imgData, 0, 0);
 
-  if (zoom >= 6) {
+  if (effZoom >= 6) {
     ctx.strokeStyle = mode === 'diff' ? 'rgba(255,255,255,0.08)' : 'rgba(128,128,128,0.20)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     for (let x = 0; x <= w; x++) {
-      ctx.moveTo(x * zoom + 0.5, 0);
-      ctx.lineTo(x * zoom + 0.5, ch);
+      ctx.moveTo(x * effZoom + 0.5, 0);
+      ctx.lineTo(x * effZoom + 0.5, ch);
     }
     for (let y = 0; y <= h; y++) {
-      ctx.moveTo(0, y * zoom + 0.5);
-      ctx.lineTo(cw, y * zoom + 0.5);
+      ctx.moveTo(0, y * effZoom + 0.5);
+      ctx.lineTo(cw, y * effZoom + 0.5);
     }
     ctx.stroke();
   }
@@ -638,19 +667,22 @@ async function refreshSelectedGlyphInspector() {
   const ch = diag.codepoint >= 32 ? String.fromCodePoint(diag.codepoint) : `gid:${diag.glyphId}`;
   const cpHex = diag.codepoint ? `U+${diag.codepoint.toString(16).toUpperCase().padStart(4, '0')}` : '';
 
-  const miniZoom = Math.max(2, Math.min(8, Math.floor(96 / Math.max(w, h, 1))));
+  const miniZoom = Math.max(1, Math.min(8, Math.floor(96 / Math.max(w, h, 1))));
   $('mini-glyph-char').textContent = `${ch} ${w}×${h}`;
-  drawLoupeCanvas($('mini-stock'), w, h, stockU8, 'cov', miniZoom, state.fg, state.bg, isLin);
-  drawLoupeCanvas($('mini-cs'), w, h, csU8, 'cov', miniZoom, state.fg, state.bg, isLin);
-  drawLoupeCanvas($('mini-diff'), w, h, diffArr, 'diff', miniZoom, state.fg, state.bg, isLin);
+  drawLoupeCanvas($('mini-stock'), w, h, stockU8, 'cov', miniZoom, state.fg, state.bg, isLin, 160);
+  drawLoupeCanvas($('mini-cs'), w, h, csU8, 'cov', miniZoom, state.fg, state.bg, isLin, 160);
+  drawLoupeCanvas($('mini-diff'), w, h, diffArr, 'diff', miniZoom, state.fg, state.bg, isLin, 160);
   $('mini-stats').textContent =
     `dx=${diag.dxPx.toFixed(3)} dy=${diag.dyPx.toFixed(3)} · auth=${diag.coverageAuth}/255\n` +
     `w_x=${diag.wX.toFixed(2)} w_y=${diag.wY.toFixed(2)} c_eff=${diag.cEff.toFixed(2)} · Δ=${px.coverageDeltaPct >= 0 ? '+' : ''}${px.coverageDeltaPct.toFixed(1)}%`;
 
-  $('insp-title').textContent = `“${ch}” ${cpHex} (gid ${diag.glyphId}) · ${w}×${h} px`;
-  drawLoupeCanvas($('insp-canvas-stock'), w, h, stockU8, 'cov', state.inspZoom, state.fg, state.bg, isLin);
-  drawLoupeCanvas($('insp-canvas-cs'), w, h, csU8, 'cov', state.inspZoom, state.fg, state.bg, isLin);
-  drawLoupeCanvas($('insp-canvas-diff'), w, h, diffArr, 'diff', state.inspZoom, state.fg, state.bg, isLin);
+  // Only allocate and draw the 3 full-size Inspector canvases when the Inspector tab is visible
+  if ($('tab-inspector')?.classList.contains('active')) {
+    $('insp-title').textContent = `“${ch}” ${cpHex} (gid ${diag.glyphId}) · ${w}×${h} px`;
+    drawLoupeCanvas($('insp-canvas-stock'), w, h, stockU8, 'cov', state.inspZoom, state.fg, state.bg, isLin, 640);
+    drawLoupeCanvas($('insp-canvas-cs'), w, h, csU8, 'cov', state.inspZoom, state.fg, state.bg, isLin, 640);
+    drawLoupeCanvas($('insp-canvas-diff'), w, h, diffArr, 'diff', state.inspZoom, state.fg, state.bg, isLin, 640);
+  }
 
   const badge = $('insp-status-badge');
   if (diag.bypassed) {

@@ -34,18 +34,18 @@ import pathlib
 import shutil
 
 ROOT = pathlib.Path(__file__).resolve().parent
-MANIFEST_PATH = ROOT / "cells_manifest_v2.json"
-STIM_SRC_DIR = ROOT / "stimuli_v2"
+MANIFEST_PATH = ROOT / "cells_manifest_v3.json"
+STIM_SRC_DIR = ROOT / "stimuli_v3"
 DEMO_DIR = ROOT.parent / "webgpu_demo"
-STIM_DEMO_DIR = DEMO_DIR / "stimuli_v2"
+STIM_DEMO_DIR = DEMO_DIR / "stimuli_v3"
 TELEMETRY_JS_PATH = DEMO_DIR / "telemetry.js"
 OUT_MAIN = ROOT / "public_blind_study.html"
 OUT_DEMO = DEMO_DIR / "public_blind_study.html"
 
 
-def sync_stimuli_v2() -> int:
+def sync_stimuli_v3() -> int:
     if not STIM_SRC_DIR.exists():
-        raise FileNotFoundError(f"Missing {STIM_SRC_DIR}; run public_eval_prep --v2-only first.")
+        raise FileNotFoundError(f"Missing {STIM_SRC_DIR}; run public_eval_prep --v3-only first.")
     STIM_DEMO_DIR.mkdir(parents=True, exist_ok=True)
     src_files = sorted(STIM_SRC_DIR.glob("*.png"))
     expected = {p.name for p in src_files}
@@ -60,7 +60,7 @@ def sync_stimuli_v2() -> int:
 
 
 def main() -> None:
-    copied = sync_stimuli_v2()
+    copied = sync_stimuli_v3()
     cells = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
     embedded = []
     for c in cells:
@@ -75,7 +75,7 @@ def main() -> None:
                 "ppem": c["ppem"],
                 "theme": c["theme"],
                 "lines": c.get("lines", 4),
-                "stimuli_version": c.get("stimuli_version", "v2"),
+                "stimuli_version": c.get("stimuli_version", "v3"),
                 "w": c["w"],
                 "h": c["h"],
                 "imgs": {
@@ -1215,8 +1215,8 @@ def main() -> None:
 <script>
 const CELLS = {data_json};
 const SCHEMA_VERSION = 'clearstem-public-eval-v2';
-const STUDY_DESIGN_VERSION = 'v2.2';
-const STIMULI_VERSION = 'v2';
+const STUDY_DESIGN_VERSION = 'v3.0';
+const STIMULI_VERSION = 'v3';
 const DEFAULT_TRIALS = 24;
 const CONTINUE_TRIALS = 12;
 const REPEAT_CHECKS = 3;

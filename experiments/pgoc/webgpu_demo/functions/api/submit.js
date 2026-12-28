@@ -9,8 +9,8 @@
 
 const MAX_BODY_BYTES = 128 * 1024;
 const ALLOWED_SCHEMAS = new Set(['clearstem-public-eval-v1', 'clearstem-public-eval-v2']);
-const ALLOWED_DESIGN_VERSIONS = new Set(['v1', 'v2.0', 'v2.1', 'v2.2']);
-const ALLOWED_STIMULI_VERSIONS = new Set(['v1', 'v2']);
+const ALLOWED_DESIGN_VERSIONS = new Set(['v1', 'v2.0', 'v2.1', 'v2.2', 'v3.0']);
+const ALLOWED_STIMULI_VERSIONS = new Set(['v1', 'v2', 'v3']);
 const ALLOWED_PHASES = new Set(['primary', 'followup', 'extended']);
 const ALLOWED_LAYOUTS = new Set(['vertical_stack', 'side_by_side', 'unknown']);
 const ALLOWED_FOLLOWUP_STATUS = new Set(['not_offered', 'skipped_intro', 'abandoned_mid', 'completed']);

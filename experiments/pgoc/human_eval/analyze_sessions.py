@@ -88,17 +88,17 @@ REJECTED_REASON_LABELS = {
 
 def session_stimuli_version(session: dict[str, Any]) -> str:
     sv = session.get("stimuli_version")
-    if sv in ("v1", "v2"):
+    if sv in ("v1", "v2", "v3"):
         return str(sv)
     trials = session.get("trials") or []
-    if trials and trials[0].get("stimuli_version") in ("v1", "v2"):
+    if trials and trials[0].get("stimuli_version") in ("v1", "v2", "v3"):
         return str(trials[0]["stimuli_version"])
     return "v2" if session.get("schema_version") == "clearstem-public-eval-v2" else "v1"
 
 
 def trial_stimuli_version(session: dict[str, Any], trial: dict[str, Any]) -> str:
     sv = trial.get("stimuli_version")
-    if sv in ("v1", "v2"):
+    if sv in ("v1", "v2", "v3"):
         return str(sv)
     return session_stimuli_version(session)
 
@@ -109,7 +109,7 @@ FOLLOWUP_STATUS_RANK = {"not_offered": 0, "skipped_intro": 1, "abandoned_mid": 2
 
 def session_design_version(session: dict[str, Any]) -> str:
     dv = session.get("study_design_version")
-    if dv in ("v1", "v2.0", "v2.1", "v2.2"):
+    if dv in ("v1", "v2.0", "v2.1", "v2.2", "v3.0"):
         return str(dv)
     if session.get("schema_version") == "clearstem-public-eval-v2":
         trials = session.get("trials") or []
@@ -637,7 +637,7 @@ def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
         sub = [(s, t) for s, t in all_pairs if t.get("theme") == pol]
         if sub:
             rows.append((f"Polarity: {pol}", sub))
-    for dv in ("v1", "v2.0", "v2.1", "v2.2"):
+    for dv in ("v1", "v2.0", "v2.1", "v2.2", "v3.0"):
         sub = [(s, t) for s, t in all_pairs if session_design_version(s) == dv]
         if sub:
             rows.append((f"Design: `{dv}`", sub))
@@ -1374,7 +1374,7 @@ def print_report(
         stimuli_version=stimuli_version,
     )
     strata_defs = [
-        ("Stimuli Version", ["v1", "v2"], lambda v: (lambda s, t, v=v: trial_stimuli_version(s, t) == v)),
+        ("Stimuli Version", ["v1", "v2", "v3"], lambda v: (lambda s, t, v=v: trial_stimuli_version(s, t) == v)),
         ("Scale", ["1x", "2x", "3x", "3x_mobile"], lambda v: (lambda s, t, v=v: t.get("scale") == v)),
         (
             "Inspection Class",
@@ -1382,7 +1382,7 @@ def print_report(
             lambda v: (lambda s, t, v=v: t.get("inspection_class") == v),
         ),
         ("Language", ["Latin", "Japanese", "Chinese"], lambda v: (lambda s, t, v=v: t.get("language") == v)),
-        ("Typeface", ["Sans", "Serif", "Thin", "Mono"], lambda v: (lambda s, t, v=v: t.get("typeface") == v)),
+        ("Typeface", ["Sans", "Serif", "Light", "Thin", "Mono"], lambda v: (lambda s, t, v=v: t.get("typeface") == v)),
         ("Polarity", ["light", "dark"], lambda v: (lambda s, t, v=v: t.get("theme") == v)),
         (
             "Reader Group",
@@ -1738,7 +1738,7 @@ def main() -> None:
     ap.add_argument("--boot", type=int, default=10000, help="Bootstrap resamples (default: 10000)")
     ap.add_argument(
         "--stimuli-version",
-        choices=("all", "v1", "v2"),
+        choices=("all", "v1", "v2", "v3"),
         default="all",
         help="Filter trials by stimuli version (default: all)",
     )
