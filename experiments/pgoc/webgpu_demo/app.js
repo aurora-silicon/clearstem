@@ -20,55 +20,65 @@ function viewportClass() {
 }
 
 const BUNDLED_FONTS = [
-  { slot: 0, name: 'Inter Variable — Sans (VF 100–900)', url: './fonts/InterVariable.ttf' },
-  { slot: 1, name: 'Source Serif 4 — Editorial CFF', url: './fonts/SourceSerif4-Regular.otf' },
-  { slot: 2, name: 'Noto Sans Mono — Code TTF', url: './fonts/NotoSansMono-Regular.ttf' },
-  { slot: 3, name: 'Noto Sans Arabic — RTL GSUB/GPOS', url: './fonts/NotoSansArabic-Regular.ttf' },
+  { id: 'ibm-plex-sans', group: 'Sans · UI & Reading', name: 'IBM Plex Sans — UI Neo-Grotesque (VF)', url: './fonts/IBMPlexSans-Variable.ttf' },
+  { id: 'geist', group: 'Sans · UI & Reading', name: 'Geist Sans — Modern UI (VF)', url: './fonts/Geist-Variable.ttf' },
+  { id: 'atkinson', group: 'Sans · UI & Reading', name: 'Atkinson Hyperlegible Next — Legibility (VF)', url: './fonts/AtkinsonHyperlegibleNext-Variable.ttf' },
+  { id: 'inter', group: 'Sans · UI & Reading', name: 'Inter Variable — Baseline Sans (VF)', url: './fonts/InterVariable.ttf' },
+  { id: 'literata', group: 'Serif · Editorial & Screen', name: 'Literata — Screen Book Serif (VF)', url: './fonts/Literata-Variable.ttf' },
+  { id: 'ibm-plex-serif', group: 'Serif · Editorial & Screen', name: 'IBM Plex Serif — Sturdy Editorial', url: './fonts/IBMPlexSerif-Regular.ttf' },
+  { id: 'source-serif-smtext', group: 'Serif · Editorial & Screen', name: 'Source Serif 4 SmText — Optical Small Text', url: './fonts/SourceSerif4SmText-Regular.otf' },
+  { id: 'source-serif', group: 'Serif · Editorial & Screen', name: 'Source Serif 4 Regular — Baseline CFF', url: './fonts/SourceSerif4-Regular.otf' },
+  { id: 'jetbrains-mono', group: 'Monospace · Code', name: 'JetBrains Mono — Code (VF)', url: './fonts/JetBrainsMono-Variable.ttf' },
+  { id: 'ibm-plex-mono', group: 'Monospace · Code', name: 'IBM Plex Mono — Technical Code', url: './fonts/IBMPlexMono-Regular.ttf' },
+  { id: 'noto-mono', group: 'Monospace · Code', name: 'Noto Sans Mono — Baseline Code', url: './fonts/NotoSansMono-Regular.ttf' },
+  { id: 'noto-arabic', group: 'RTL · Arabic', name: 'Noto Sans Arabic — RTL GSUB/GPOS', url: './fonts/NotoSansArabic-Regular.ttf' },
 ];
+const BUNDLED_FONT_MAP = new Map(BUNDLED_FONTS.map((f) => [f.id, f]));
+const MAX_WASM_SLOTS = 8;
 
 const SCENARIO_PRESETS = {
   ui_light: {
-    slot: 0, size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'ibm-plex-sans', size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#111111', bg: '#ffffff', rtl: 0,
     text: 'Clearstem optical compensation preserves counter geometry, fine hairlines, and crisp vertical stem weight across every glyph.\n\nThe quick brown fox jumps over 0123456789 lazy dogs. Hamburgefonstiv — Aa Bb Cc Ee Gg Mm Rr Ww. Designed for effortless long-form reading on desktop displays without sacrificing open apertures in e, a, s, g, and 8.\n\nStatus: 200 OK · Latency: 1.42 ms · 99.98% uptime · Drag the divider left and right to compare unmodified outlines against Unified Auto.',
   },
   ui_dark: {
-    slot: 0, size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'geist', size: 14, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#ededed', bg: '#0a0a0a', rtl: 0,
-    text: 'Dark-mode interface typography stays crisp without white-on-dark halo bloom or plugged 1-px counters.\n\nFile  Edit  Selection  View  Go  Run  Terminal  Help · 14 px Inter Regular · Unified Auto sRGB.\n\nCompare vertical stems, diagonal strokes (v, w, x, z), and tight interior counters (e, a, s, 8) across the vertical split curtain.',
+    text: 'Dark-mode interface typography stays crisp without white-on-dark halo bloom or plugged 1-px counters.\n\nFile  Edit  Selection  View  Go  Run  Terminal  Help · 14 px Geist Sans Regular · Unified Auto sRGB.\n\nCompare vertical stems, diagonal strokes (v, w, x, z), and tight interior counters (e, a, s, 8) across the vertical split curtain.',
   },
   serif: {
-    slot: 1, size: 18, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'literata', size: 18, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#1c1917', bg: '#f8f6f1', rtl: 0,
     text: 'Typography exists to honor content. Notice how thin serifs and fine crossbars keep their delicate modulation while main vertical stems gain balanced visual authority.\n\n“Good design is as little design as possible.” — Dieter Rams',
   },
   code: {
-    slot: 2, size: 13, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'jetbrains-mono', size: 13, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#e4e4e7', bg: '#0a0a0a', rtl: 0,
     text: 'fn clearstem_polish_auto_srgb_u8(c: u32, l: u32, r: u32, t: u32, b: u32, eff: u32) -> u32 {\n    let m4 = max(max(l, r), max(t, b));\n    if (m4 <= 140) { return c; } // hairline & dot guard\n    let conc = (c * (255 - c) + 127) / 255;\n    return min(c + ((eff * conc) >> 16), 255);\n}',
   },
   thin: {
-    slot: 0, size: 16, wght: 200, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'geist', size: 16, wght: 200, dpr: 1, mode: 1, strength: 1.0,
     fg: '#ededed', bg: '#0a0a0a', rtl: 0,
     text: 'Ultra-light variable weight (wght = 200) tests Clearstem’s proportional thin-stem ramp and core-support ridge guard.\n\nSubpixel hairlines avoid bloated fringes while strokes remain legible and even.',
   },
   arabic: {
-    slot: 3, size: 22, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'noto-arabic', size: 22, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#111111', bg: '#ffffff', rtl: 1,
     text: 'الطباعة الرقمية الحديثة تجمع بين جمال الخط العربي ودقة العرض الهندسي على الشاشات.\nكليرستيم يحافظ على النقاط والتشكيل والوصلات الدقيقة دون طمس.',
   },
   diacritics: {
-    slot: 0, size: 15, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'ibm-plex-sans', size: 15, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#111111', bg: '#ffffff', rtl: 0,
     text: 'Detached dots & diacritics: ï î í ì ë ê é è ö ô ó ò ü û ú ù ñ ç å ø æ ß ł ż ź ć ń ś.\n\nVietnamese & Czech stress test: Tiếng Việt có nhiều dấu thanh điệu — Příliš žluťoučký kůň úpěl ďábelské ódy.',
   },
   linear_hdr: {
-    slot: 0, size: 15, wght: 400, dpr: 1, mode: 4, strength: 1.0,
+    fontId: 'ibm-plex-sans', size: 15, wght: 400, dpr: 1, mode: 4, strength: 1.0,
     fg: '#111111', bg: '#ffffff', rtl: 0,
     text: 'Linear HDR Unified mode composites in true physical linear light (rgba16float -> IEC sRGB).\n\nDrag the split curtain to compare unmodified linear-light text (left, washed-out dark ink) against Clearstem Linear HDR (right, foreground-luminance-conditioned).',
   },
   bypass58: {
-    slot: 0, size: 58, wght: 400, dpr: 1, mode: 1, strength: 1.0,
+    fontId: 'ibm-plex-sans', size: 58, wght: 400, dpr: 1, mode: 1, strength: 1.0,
     fg: '#111111', bg: '#ffffff', rtl: 0,
     text: '58 px Display Bypass\nExact 0 px diff',
   },
@@ -110,21 +120,25 @@ const MODE_LABELS = {
 };
 
 const BLIND_TRIALS_SPEC = [
-  { id: 'ui_light_14', label: 'UI Sans · Light · 14 px', slot: 0, size: 14, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'The quick brown fox jumps over 1234567890 lazy dogs.\nInterface readability across body copy and dense tables.' },
-  { id: 'ui_dark_14', label: 'UI Sans · Dark · 14 px', slot: 0, size: 14, wght: 400, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Dark-mode interface copy with crisp edges and open counters.\nFile  Edit  View  Selection  Terminal  Window  Help' },
-  { id: 'serif_17', label: 'Editorial Serif · Paper · 17 px', slot: 1, size: 17, wght: 400, mode: 1, fg: '#1c1917', bg: '#f8f6f1', rtl: 0, text: 'Typography exists to honor content. Good proportions keep long-form reading effortless and serene.' },
-  { id: 'code_13', label: 'Code Mono · Dark · 13 px', slot: 2, size: 13, wght: 400, mode: 1, fg: '#e4e4e7', bg: '#0a0a0a', rtl: 0, text: 'let boost = (eff_q8 * ((gv * gc) >> 8) * conc) >> 16;\nassert_eq!(cpu_mask[i], gpu_mask[i]);' },
-  { id: 'thin_16', label: 'Thin 200 · Dark · 16 px', slot: 0, size: 16, wght: 200, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Delicate thin weight strokes remain crisp and balanced across lowercase curves and diagonals.' },
-  { id: 'micro_11', label: 'Small UI · Light · 11 px', slot: 0, size: 11, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'Small 11 px caption text, timestamps 14:28:09, badges, and compact status indicators.' },
-  { id: 'linear_15', label: 'Linear-Light Blend · Light · 15 px', slot: 0, size: 15, wght: 400, mode: 4, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'True linear-light compositing: compare unmodified linear alpha against Clearstem Linear HDR.' },
-  { id: 'arabic_21', label: 'Arabic RTL · Light · 21 px', slot: 3, size: 21, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 1, text: 'الطباعة الرقمية الحديثة تجمع بين جمال الخط العربي ودقة العرض الهندسي.' },
+  { id: 'ui_light_14', label: 'IBM Plex Sans · Light · 14 px', fontId: 'ibm-plex-sans', size: 14, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'The quick brown fox jumps over 1234567890 lazy dogs.\nInterface readability across body copy and dense tables.' },
+  { id: 'ui_dark_14', label: 'Geist Sans · Dark · 14 px', fontId: 'geist', size: 14, wght: 400, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Dark-mode interface copy with crisp edges and open counters.\nFile  Edit  View  Selection  Terminal  Window  Help' },
+  { id: 'serif_17', label: 'Literata Serif · Paper · 17 px', fontId: 'literata', size: 17, wght: 400, mode: 1, fg: '#1c1917', bg: '#f8f6f1', rtl: 0, text: 'Typography exists to honor content. Good proportions keep long-form reading effortless and serene.' },
+  { id: 'code_13', label: 'JetBrains Mono · Dark · 13 px', fontId: 'jetbrains-mono', size: 13, wght: 400, mode: 1, fg: '#e4e4e7', bg: '#0a0a0a', rtl: 0, text: 'let boost = (eff_q8 * ((gv * gc) >> 8) * conc) >> 16;\nassert_eq!(cpu_mask[i], gpu_mask[i]);' },
+  { id: 'thin_16', label: 'Geist Thin 200 · Dark · 16 px', fontId: 'geist', size: 16, wght: 200, mode: 1, fg: '#ededed', bg: '#0a0a0a', rtl: 0, text: 'Delicate thin weight strokes remain crisp and balanced across lowercase curves and diagonals.' },
+  { id: 'micro_11', label: 'Atkinson Hyperlegible · Light · 11 px', fontId: 'atkinson', size: 11, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'Small 11 px caption text, timestamps 14:28:09, badges, and compact status indicators.' },
+  { id: 'linear_15', label: 'Linear-Light Blend · Light · 15 px', fontId: 'ibm-plex-sans', size: 15, wght: 400, mode: 4, fg: '#111111', bg: '#ffffff', rtl: 0, text: 'True linear-light compositing: compare unmodified linear alpha against Clearstem Linear HDR.' },
+  { id: 'arabic_21', label: 'Arabic RTL · Light · 21 px', fontId: 'noto-arabic', size: 21, wght: 400, mode: 1, fg: '#111111', bg: '#ffffff', rtl: 1, text: 'الطباعة الرقمية الحديثة تجمع بين جمال الخط العربي ودقة العرض الهندسي.' },
 ];
+
+const engineSlotState = new WeakMap();
 
 const state = {
   engine: null,
   fontMetas: new Map(),
-  nextCustomSlot: 4,
-  slot: 0,
+  fontBytes: new Map(),
+  fontFetches: new Map(),
+  nextUploadId: 1,
+  fontId: 'ibm-plex-sans',
   size: 14,
   wght: 400,
   dpr: 1,
@@ -230,11 +244,67 @@ function updateSizeRegimeBadge() {
   }
 }
 
+function getEngineSlots(engine) {
+  let entry = engineSlotState.get(engine);
+  if (!entry) {
+    entry = { byFontId: new Map(), bySlot: new Array(MAX_WASM_SLOTS).fill(null), lru: [] };
+    engineSlotState.set(engine, entry);
+  }
+  return entry;
+}
+
+async function fetchFontBytes(fontId) {
+  if (state.fontBytes.has(fontId)) return state.fontBytes.get(fontId);
+  if (state.fontFetches.has(fontId)) return state.fontFetches.get(fontId);
+  const info = BUNDLED_FONT_MAP.get(fontId);
+  if (!info) throw new Error(`Unknown font: ${fontId}`);
+  const p = (async () => {
+    const resp = await fetch(info.url);
+    if (!resp.ok) throw new Error(`Failed to fetch ${info.url} (${resp.status})`);
+    const buf = await resp.arrayBuffer();
+    state.fontBytes.set(fontId, buf);
+    return buf;
+  })();
+  state.fontFetches.set(fontId, p);
+  try {
+    return await p;
+  } finally {
+    state.fontFetches.delete(fontId);
+  }
+}
+
+async function ensureFontInEngine(engine, fontId) {
+  const slots = getEngineSlots(engine);
+  if (slots.byFontId.has(fontId)) {
+    const existing = slots.byFontId.get(fontId);
+    slots.lru = slots.lru.filter((id) => id !== fontId);
+    slots.lru.push(fontId);
+    return existing;
+  }
+  const buf = await fetchFontBytes(fontId);
+  let targetSlot = slots.bySlot.findIndex((id) => id === null);
+  if (targetSlot < 0) {
+    const evictId = slots.lru.shift();
+    targetSlot = slots.byFontId.get(evictId) ?? 0;
+    slots.byFontId.delete(evictId);
+  }
+  const meta = engine.loadFont(targetSlot, buf);
+  slots.byFontId.set(fontId, targetSlot);
+  slots.bySlot[targetSlot] = fontId;
+  slots.lru.push(fontId);
+  state.fontMetas.set(fontId, meta);
+  return targetSlot;
+}
+
 function updateFontControls() {
-  const meta = state.fontMetas.get(state.slot);
+  const meta = state.fontMetas.get(state.fontId);
   const wghtGroup = $('wght-group');
   const wghtSlider = $('slider-wght');
-  if (!meta) return;
+  if (!meta) {
+    const info = BUNDLED_FONT_MAP.get(state.fontId);
+    $('font-meta-line').textContent = info ? `Loading ${info.name.split(' — ')[0]}…` : 'Loading font…';
+    return;
+  }
   const fmt = meta.isCff ? 'CFF OTF' : 'TrueType';
   const vfStr = meta.hasWght ? `VF wght ${meta.wghtMin}–${meta.wghtMax}` : 'Static';
   $('font-meta-line').textContent = `${fmt} · ${meta.numGlyphs.toLocaleString()} glyphs · ${meta.unitsPerEm} UPEM · ${vfStr}`;
@@ -278,24 +348,22 @@ function updateWipeUI() {
 function getDprCssQuantum(dpr) {
   // Smallest integer CSS pixel step `q` such that `q * dpr` is an integer device pixel.
   // Eliminates Blink/WebKit 1/64-px LayoutUnit quantization that otherwise triggers resampling!
-  for (let q = 1; q <= 8; q++) {
+  for (let q = 1; q <= 12; q++) {
     if (Math.abs(q * dpr - Math.round(q * dpr)) < 0.005) return q;
   }
   return 1;
 }
 
 function findIntegerDeviceShift(coordCss, deviceDpr) {
-  // Prefer an exact integer CSS pixel shift `k` (0..q-1) or half-pixel (exact in 1/64 LayoutUnit)
-  // that lands `(coordCss + k) * deviceDpr` on an exact integer device pixel.
   const frac0 = Math.abs(coordCss * deviceDpr - Math.round(coordCss * deviceDpr));
   if (frac0 < 0.005) return 0;
   const q = getDprCssQuantum(deviceDpr);
-  // First try exact integer CSS shifts k = 1..q (0 LayoutUnit error)
-  for (let k = 1; k <= q; k++) {
-    const val = (coordCss + k) * deviceDpr;
-    if (Math.abs(val - Math.round(val)) < 0.005) return k;
+  if (Math.abs(q * deviceDpr - Math.round(q * deviceDpr)) < 0.005) {
+    // Ceil to the next exact integer multiple of `q` CSS pixels so the shift is >= 0,
+    // exact in 1/64-px LayoutUnits, and lands on an exact integer physical pixel.
+    const targetCss = Math.ceil(coordCss / q) * q;
+    return targetCss - coordCss;
   }
-  // Fallback: snap to nearest 1/64-px LayoutUnit toward integer device pixel
   const rawShift = (Math.round(coordCss * deviceDpr) - coordCss * deviceDpr) / deviceDpr;
   return Math.round(rawShift * 64) / 64;
 }
@@ -413,13 +481,20 @@ async function renderMain() {
   }
   state.rendering = true;
   try {
+    const activeFontId = state.fontId;
+    const slot = await ensureFontInEngine(state.engine, activeFontId);
+    if (state.fontId !== activeFontId) {
+      state.pendingRender = true;
+      return;
+    }
+    updateFontControls();
     const { backingW } = syncCanvasResolution();
     updateSizeRegimeBadge();
     updateWipeUI();
     syncColorInputs();
 
     const tel = await state.engine.layoutAndRender({
-      slot: state.slot,
+      slot,
       text: state.text,
       ppemCss: state.size,
       dprScale: state.dpr,
@@ -665,7 +740,7 @@ function syncDprUI() {
 function applyPreset(key) {
   const p = SCENARIO_PRESETS[key];
   if (!p) return;
-  state.slot = p.slot;
+  state.fontId = p.fontId;
   state.size = p.size;
   state.wght = p.wght;
   state.mode = p.mode;
@@ -676,7 +751,7 @@ function applyPreset(key) {
   state.text = p.text;
   state.selectedDiag = -1;
 
-  $('select-font').value = String(state.slot);
+  $('select-font').value = state.fontId;
   $('slider-size').value = String(state.size);
   $('slider-wght').value = String(state.wght);
   $('slider-strength').value = String(state.strength);
@@ -700,24 +775,30 @@ function applyPreset(key) {
 async function handleFontUpload(file) {
   if (!file || !state.engine) return;
   const buf = await file.arrayBuffer();
-  const slot = Math.min(7, state.nextCustomSlot);
-  if (state.nextCustomSlot < 7) state.nextCustomSlot++;
-  const meta = state.engine.loadFont(slot, buf);
-  state.fontMetas.set(slot, meta);
-
-  if (state.blindEngineA) state.blindEngineA.loadFont(slot, buf);
-  if (state.blindEngineB) state.blindEngineB.loadFont(slot, buf);
+  const fontId = `upload-${state.nextUploadId++}`;
+  state.fontBytes.set(fontId, buf);
+  try {
+    await ensureFontInEngine(state.engine, fontId);
+  } catch (err) {
+    state.fontBytes.delete(fontId);
+    $('font-meta-line').textContent = `Upload failed: ${err.message}`;
+    return;
+  }
 
   const sel = $('select-font');
-  let opt = sel.querySelector(`option[value="${slot}"]`);
-  if (!opt) {
-    opt = document.createElement('option');
-    opt.value = String(slot);
-    sel.appendChild(opt);
+  let grp = sel.querySelector('optgroup[data-uploads="1"]');
+  if (!grp) {
+    grp = document.createElement('optgroup');
+    grp.label = 'Uploaded Fonts';
+    grp.dataset.uploads = '1';
+    sel.appendChild(grp);
   }
+  const opt = document.createElement('option');
+  opt.value = fontId;
   opt.textContent = `Uploaded — ${file.name}`;
-  sel.value = String(slot);
-  state.slot = slot;
+  grp.appendChild(opt);
+  sel.value = fontId;
+  state.fontId = fontId;
   state.selectedDiag = -1;
   updateFontControls();
   await renderMain();
@@ -750,12 +831,6 @@ async function ensureBlindEngines() {
   if (state.blindReady) return;
   state.blindEngineA = await ClearstemEngine.create($('blind-canvas-a'));
   state.blindEngineB = await ClearstemEngine.create($('blind-canvas-b'));
-  for (const f of BUNDLED_FONTS) {
-    const resp = await fetch(f.url);
-    const buf = await resp.arrayBuffer();
-    state.blindEngineA.loadFont(f.slot, buf);
-    state.blindEngineB.loadFont(f.slot, buf);
-  }
   state.blindReady = true;
 }
 
@@ -817,8 +892,12 @@ async function renderBlindTrial() {
     snapCanvasToDevicePixels(c, deviceDpr);
   }
 
+  const [slotA, slotB] = await Promise.all([
+    ensureFontInEngine(state.blindEngineA, t.fontId),
+    ensureFontInEngine(state.blindEngineB, t.fontId),
+  ]);
+
   const base = {
-    slot: t.slot,
     text: t.text,
     ppemCss: t.size,
     dprScale: dpr,
@@ -835,8 +914,8 @@ async function renderBlindTrial() {
   const viewA = t.clearstemOnLeft ? 1 : 2;
   const viewB = t.clearstemOnLeft ? 2 : 1;
   await Promise.all([
-    state.blindEngineA.layoutAndRender({ ...base, viewMode: viewA }),
-    state.blindEngineB.layoutAndRender({ ...base, viewMode: viewB }),
+    state.blindEngineA.layoutAndRender({ ...base, slot: slotA, viewMode: viewA }),
+    state.blindEngineB.layoutAndRender({ ...base, slot: slotB, viewMode: viewB }),
   ]);
 }
 
@@ -1033,14 +1112,14 @@ function bindUI() {
 
   // Font & Typography Sliders
   $('select-font').addEventListener('change', (e) => {
-    state.slot = Number(e.target.value);
+    state.fontId = e.target.value;
     state.selectedDiag = -1;
     updateFontControls();
     renderMain();
-    const bundled = BUNDLED_FONTS.find((f) => f.slot === state.slot);
+    const bundled = BUNDLED_FONT_MAP.get(state.fontId);
     track('playground_font', {
       kind: bundled ? 'bundled' : 'custom_slot',
-      slot: state.slot,
+      font: bundled ? state.fontId : 'custom',
     });
   });
 
@@ -1374,14 +1453,8 @@ async function boot() {
     shell_theme: state.shellTheme,
   });
 
-  await Promise.all(BUNDLED_FONTS.map(async (f) => {
-    const resp = await fetch(f.url);
-    if (!resp.ok) throw new Error(`Failed to fetch ${f.url}`);
-    const buf = await resp.arrayBuffer();
-    const meta = engine.loadFont(f.slot, buf);
-    state.fontMetas.set(f.slot, meta);
-  }));
-
+  await ensureFontInEngine(engine, state.fontId);
+  $('select-font').value = state.fontId;
   updateFontControls();
   await renderMain();
 

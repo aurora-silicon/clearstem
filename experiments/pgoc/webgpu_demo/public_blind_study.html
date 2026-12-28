@@ -1530,7 +1530,7 @@ function classifyTrialInspection(cell, info) {
     if (cell.scale === '3x' || cell.scale === '3x_mobile') return 'native_3x_desktop';
     return 'cross_scale_inspection';
   }
-  if (info.dpr >= 1.65) {
+  if (info.dpr >= 1.45) {
     if (cell.scale === '2x') return 'native_2x_desktop';
     return 'cross_scale_inspection';
   }
@@ -1541,7 +1541,7 @@ function classifyTrialInspection(cell, info) {
 function resolveAutoScale(info) {
   if (info.is_mobile_3x) return '3x_mobile';
   if (info.dpr >= 2.6) return '3x_mobile';
-  if (info.dpr >= 1.65) return '2x';
+  if (info.dpr >= 1.45) return '2x';
   return '1x';
 }
 
@@ -1822,66 +1822,78 @@ function updateSessionPreview() {
   $('session-preview').textContent = `${planned} questions · ${scaleDesc} · ${timeTxt}`;
 }
 
+function getDprCssQuantum(dpr) {
+  // Smallest integer CSS pixel step `q` such that `q * dpr` is an exact integer
+  // device pixel. Eliminates Blink/WebKit 1/64-px LayoutUnit quantization that
+  // would otherwise trigger compositor bilinear resampling on fractional DPRs
+  // (e.g., 1.25x -> q=4, 1.5x -> q=2, 1.75x -> q=4, 1.8x -> q=5, 2.5x -> q=2).
+  for (let q = 1; q <= 12; q++) {
+    if (Math.abs(q * dpr - Math.round(q * dpr)) < 0.005) return q;
+  }
+  return null;
+}
+
+function findIntegerDeviceShift(coordCss, dpr) {
+  const frac0 = Math.abs(coordCss * dpr - Math.round(coordCss * dpr));
+  if (frac0 < 0.005) return 0;
+  const q = getDprCssQuantum(dpr);
+  if (q !== null) {
+    // Snap to the nearest exact integer multiple of `q` CSS pixels so the shift
+    // is exact in 1/64-px LayoutUnits and lands on an exact integer device pixel.
+    const targetCss = Math.round(coordCss / q) * q;
+    return targetCss - coordCss;
+  }
+  const rawShift = (Math.round(coordCss * dpr) - coordCss * dpr) / dpr;
+  return Math.round(rawShift * 64) / 64;
+}
+
 function computeDisplaySize(cell, useLoupe) {
   const info = getDisplayInfo();
   const dpr = info.dpr;
   const isInt = info.is_integer_dpr;
   const d = isInt ? Math.max(1, Math.round(dpr)) : dpr;
   const mult = useLoupe ? 2 : 1;
+  const q = getDprCssQuantum(dpr);
 
-  let scaledW = cell.w * mult;
-  let scaledH = cell.h * mult;
+  // Choose an exact integer physical-pixel magnification `devMult` so the
+  // specimen PNG is never fractionally resampled by the browser compositor.
+  let devMult = mult;
+  let note = '';
+
+  if (cell.scale === '1x' && isInt && d === 3) {
+    devMult = 2 * mult;
+    note = mult === 2 ? '2× Loupe' : 'Low-res inspection';
+  } else if (cell.scale === '1x' && isInt && d >= 2) {
+    devMult = d * mult;
+    note = mult === 2 ? '2× Loupe' : '';
+  } else {
+    devMult = mult;
+    const cls = classifyTrialInspection(cell, info);
+    if (mult === 2) note = '2× Loupe';
+    else if (cls === 'mobile_lowres_inspection') note = 'Low-res inspection';
+  }
+
+  const scaledW = cell.w * devMult;
+  const scaledH = cell.h * devMult;
   let padW = scaledW;
   let padH = scaledH;
   let cssW = scaledW;
   let cssH = scaledH;
-  let note = '';
 
-  if ((cell.scale === '3x_mobile' || cell.scale === '3x' || cell.scale === '2x') && dpr >= 1.5) {
-    scaledW = cell.w * mult;
-    scaledH = cell.h * mult;
-    if (isInt) {
-      // Pad backing canvas by 0..(d-1) background pixels so CSS dimensions are EXACT integers
-      // and backing pixels match physical device pixels 1:1 with zero fractional resampling.
-      padW = Math.ceil(scaledW / d) * d;
-      padH = Math.ceil(scaledH / d) * d;
-      cssW = padW / d;
-      cssH = padH / d;
-    } else {
-      padW = scaledW;
-      padH = scaledH;
-      cssW = Math.round((scaledW / dpr) * 100) / 100;
-      cssH = Math.round((scaledH / dpr) * 100) / 100;
-    }
-    const cls = classifyTrialInspection(cell, info);
-    if (mult === 2) note = '2× Loupe';
-    else if (cls === 'mobile_lowres_inspection') note = 'Low-res inspection';
-  } else if (cell.scale === '1x' && isInt && d === 3) {
-    const devScale = 2 * mult;
-    scaledW = cell.w * devScale;
-    scaledH = cell.h * devScale;
-    padW = Math.ceil(scaledW / 3) * 3;
-    padH = Math.ceil(scaledH / 3) * 3;
-    cssW = padW / 3;
-    cssH = padH / 3;
-    note = mult === 2 ? '2× Loupe' : 'Low-res inspection';
-  } else if (cell.scale === '1x' && isInt && d >= 2) {
-    const devScale = d * mult;
-    scaledW = cell.w * devScale;
-    scaledH = cell.h * devScale;
-    padW = scaledW;
-    padH = scaledH;
-    cssW = cell.w * mult;
-    cssH = cell.h * mult;
-    note = mult === 2 ? '2× Loupe' : '';
+  if (q !== null) {
+    // Pad backing canvas by 0..(devStep - 1) solid background pixels so CSS dimensions
+    // are EXACT integer multiples of `q` and backing pixels map 1:1 to physical pixels
+    // on both integer (1x/2x/3x) and fractional (1.25x/1.5x/1.75x/1.8x/2.5x) displays.
+    const devStep = Math.round(q * dpr);
+    padW = Math.ceil(scaledW / devStep) * devStep;
+    padH = Math.ceil(scaledH / devStep) * devStep;
+    cssW = Math.round(padW / dpr);
+    cssH = Math.round(padH / dpr);
   } else {
-    scaledW = cell.w * mult;
-    scaledH = cell.h * mult;
     padW = scaledW;
     padH = scaledH;
-    cssW = scaledW;
-    cssH = scaledH;
-    note = mult === 2 ? '2× Loupe' : '';
+    cssW = Math.round((scaledW / dpr) * 64) / 64;
+    cssH = Math.round((scaledH / dpr) * 64) / 64;
   }
 
   return {
@@ -1899,15 +1911,14 @@ function snapCanvasToDevicePixels(canvasEl) {
   if (!canvasEl) return;
   canvasEl.style.transform = '';
   const info = getDisplayInfo();
-  if (!info.is_integer_dpr) return;
   const rect = canvasEl.getBoundingClientRect();
   if (rect.width <= 0 || rect.height <= 0) return;
-  // Snap to exact integer CSS coordinates (which are exact integer device pixels on 1x/2x/3x
-  // displays and avoid half-CSS-pixel layer rounding in both WebKit and Blink).
-  const dx = Math.round(rect.left) - rect.left;
-  const dy = Math.round(rect.top) - rect.top;
+  // Snap canvas origin to exact integer physical device pixels via 2D translate
+  // (avoids 3D layer promotion and works across integer & fractional DPRs).
+  const dx = findIntegerDeviceShift(rect.left, info.dpr);
+  const dy = findIntegerDeviceShift(rect.top, info.dpr);
   if (Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005) {
-    canvasEl.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+    canvasEl.style.transform = `translate(${dx}px, ${dy}px)`;
   }
 }
 
@@ -1993,8 +2004,10 @@ function updateDisplayBanner() {
 
   const banner = $('fractional-banner');
   if (!info.is_integer_dpr) {
-    banner.textContent =
-      `Display scaling ${info.dpr}× detected. Specimens are sized for crisp bitmap presentation; your display DPR is recorded anonymously for accurate analysis.`;
+    const exactQuantum = getDprCssQuantum(info.dpr) !== null;
+    banner.textContent = exactQuantum
+      ? `Display scaling ${info.dpr}× detected — specimens are aligned 1:1 to physical display pixels with zero resampling.`
+      : `Display scaling ${info.dpr}× detected. Specimens are sized for crisp bitmap presentation; your display DPR is recorded anonymously for accurate analysis.`;
     banner.classList.remove('hidden');
   } else {
     banner.classList.add('hidden');
