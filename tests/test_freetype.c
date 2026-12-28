@@ -13,6 +13,9 @@
  *   7. Multilingual & complex outlines (Latin, Arabic, Indic, CJK) +
  *      contour-complexity attenuation
  *   8. Overflow-safe env parser fuzzing (subprocess tests)
+ *   9. Precedence of driver and face properties over `CLEARSTEM_DARKEN`
+ *  10. Darkening for the size after `FT_Set_Transform` (Qt display scaling),
+ *      for TrueType and CFF
  */
 
 #include <ft2build.h>
@@ -150,6 +153,60 @@ static void test_fuzz_child(const char *env_k, const char *env_v,
   waitpid(pid, &status, 0);
   CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0,
         "fuzz child failed for %s=%.24s... (status=%d)", env_k, env_v, status);
+}
+
+static FT_Pos outline_width(FT_Face face, FT_UInt gid, FT_UInt ppem,
+                            FT_Matrix *matrix, FT_Int32 flags) {
+  FT_BBox cbox;
+  FT_Set_Pixel_Sizes(face, 0, ppem);
+  FT_Set_Transform(face, matrix, NULL);
+  FT_Error err = FT_Load_Glyph(face, gid, FT_LOAD_NO_HINTING | flags);
+  FT_Set_Transform(face, NULL, NULL);
+  CHECK(err == 0, "load @%u failed: %d", ppem, err);
+  if (err != 0)
+    return 0;
+  FT_Outline_Get_CBox(&face->glyph->outline, &cbox);
+  return cbox.xMax - cbox.xMin;
+}
+
+/* A glyph at 14 ppem enlarged 2x by the transform must be as wide as one at
+ * 28 ppem, where darkening is much weaker. */
+static void test_transform(FT_Library lib, const char *path, const char *driver) {
+  FT_Face face = NULL;
+  FT_Bool on = FALSE, off = TRUE;
+  FT_Matrix twice = { 0x20000, 0, 0, 0x20000 };
+  FT_Matrix slant = { 0x10000, 0x3333, 0, 0x10000 };
+  const FT_Pos tolerance = 4; /* 1/16 px, from rounding before enlarging */
+
+  CHECK(FT_New_Face(lib, path, 0, &face) == 0, "FT_New_Face(%s) failed", path);
+  if (!face)
+    return;
+  FT_UInt gid = FT_Get_Char_Index(face, 'H');
+
+  FT_Property_Set(lib, driver, "no-stem-darkening", &off);
+  FT_Pos slant_off = outline_width(face, gid, 14, &slant, 0);
+  FT_Pos plain_off = outline_width(face, gid, 14, NULL, 0);
+
+  FT_Property_Set(lib, driver, "no-stem-darkening", &on);
+  FT_Pos scaled = outline_width(face, gid, 14, &twice, 0);
+  FT_Pos physical = outline_width(face, gid, 28, NULL, 0);
+  FT_Pos plain = outline_width(face, gid, 14, NULL, 0);
+  FT_Pos slanted = outline_width(face, gid, 14, &slant, 0);
+
+  printf("  [transform] %s: 14ppem x2 = %ld, 28ppem = %ld (26.6 px)\n",
+         driver, scaled, physical);
+  CHECK(labs(scaled - physical) <= tolerance,
+        "%s: 14 ppem scaled 2x should match 28 ppem (%ld vs %ld)",
+        driver, scaled, physical);
+  CHECK(plain > plain_off, "%s: 14 ppem should be darkened", driver);
+  CHECK(labs((slanted - slant_off) - (plain - plain_off)) <= tolerance,
+        "%s: slanting should not change darkening (%ld vs %ld)",
+        driver, slanted - slant_off, plain - plain_off);
+
+  FT_Pos ignored = outline_width(face, gid, 14, &twice, FT_LOAD_IGNORE_TRANSFORM);
+  CHECK(ignored == plain, "%s: FT_LOAD_IGNORE_TRANSFORM should ignore the scale (%ld vs %ld)",
+        driver, ignored, plain);
+  FT_Done_Face(face);
 }
 
 int main(void) {
@@ -435,6 +492,20 @@ int main(void) {
           "FT_Property_Set / FT_Face_Properties must override CLEARSTEM_DARKEN=0 (status=%d)",
           WIFEXITED(st) ? WEXITSTATUS(st) : -1);
   }
+
+  /* 10. Darkening for the size after FT_Set_Transform */
+  test_transform(lib, latin_path, "truetype");
+  const char *cff_fonts[] = {
+    "/usr/share/fonts/cantarell/Cantarell-VF.otf",
+    "/usr/share/fonts/OTF/FiraSans-Regular.otf",
+    "/usr/share/fonts/gsfonts/NimbusSans-Regular.otf",
+    NULL
+  };
+  const char *cff_path = find_font(cff_fonts);
+  if (cff_path)
+    test_transform(lib, cff_path, "cff");
+  else
+    printf("  [transform] cff: skipped, no CFF test font found\n");
 
   FT_Done_FreeType(lib);
 

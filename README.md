@@ -53,11 +53,14 @@ Every mode is verified numerically by [`tests/test_coverage_parity.c`](tests/tes
 
 All three library patches are **strictly opt-in**: when no Clearstem environment variables or FreeType properties are set, FreeType, Cairo, and GTK4 behave **100% identically to upstream**.
 
+The one exception is CFF text in apps that turn on FreeType's own CFF darkening and scale with `FT_Set_Transform`, as Qt does on scaled displays. It is darkened for its on-screen size, so it is lighter than upstream, also with the `stock` preset.
+
 ### 1. FreeType (`patches/freetype2/0004-clearstem-stem-darkening-and-gamma.patch`)
 - **Native `truetype` driver properties API**: Implements `no-stem-darkening` (default `TRUE`, matching upstream `cff`/`autofitter`) and `darkening-parameters` in `tt_property_set` / `tt_property_get`. Honors `FT_Face_Properties` (`FT_PARAM_TAG_STEM_DARKENING`) > `FT_Property_Set` / `FREETYPE_PROPERTIES` > legacy `CLEARSTEM_DARKEN` > OFF in strict precedence order.
 - **Standalone upstream RFC patch**: A branding-free, env-var-free patch targeting only `src/truetype/` is maintained at [`patches/upstream/freetype-truetype-stem-darkening-rfc.patch`](patches/upstream/freetype-truetype-stem-darkening-rfc.patch) (402 lines).
 - **Correct post-embolden glyph ink metrics**: Applies outline emboldening *before* `compute_glyph_metrics()` so `metrics.width`, `metrics.height`, `horiBearingX`, `horiBearingY`, and vertical bearings match the emboldened outline CBox (zero glyph clipping) while preserving `horiAdvance` and `linearHoriAdvance` (zero layout/reflow drift).
 - **Font-weight & outline-complexity heuristics**: Estimates relative weight from variable-font `wght` axes and `OS/2 usWeightClass` (darker on Light/Thin/Regular, tapering to `0` on Heavy/Bold weights and large `ppem`), and attenuates darkening on dense multi-contour outlines (complex CJK/Indic glyphs) to reduce counter fill-in.
+- **Darkens for the on-screen size**: Includes the scale set with `FT_Set_Transform` in the size used for the darkening curve, for TrueType and CFF. Qt passes display scaling that way, so its text would otherwise get the stronger darkening of the unscaled size. FreeType's auto-hinter does its own darkening, which still ignores the transform, and CFF darkening only follows the vertical scale when both differ.
 - **No global gamma by default**: `CLEARSTEM_FT_GAMMA` defaults to `1.0` (disabled) so Skia/Chromium/terminals never suffer double-gamma.
 
 ### 2. Cairo (`patches/cairo/0001-clearstem-polarity-linear-glyph-gamma.patch`)

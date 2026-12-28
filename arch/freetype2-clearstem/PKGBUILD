@@ -1,7 +1,7 @@
 # Maintainer: Aurora Silicon <https://github.com/aurora-silicon/clearstem>
 pkgname=freetype2-clearstem
 pkgver=2.15.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Font rasterization library with Clearstem native TrueType stem-darkening properties"
 url="https://github.com/aurora-silicon/clearstem"
 arch=(x86_64 aarch64)
