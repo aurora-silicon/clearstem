@@ -9,8 +9,13 @@
 
 const MAX_BODY_BYTES = 128 * 1024;
 const ALLOWED_SCHEMAS = new Set(['clearstem-public-eval-v1', 'clearstem-public-eval-v2']);
+const ALLOWED_DESIGN_VERSIONS = new Set(['v1', 'v2.0', 'v2.1']);
 const ALLOWED_STIMULI_VERSIONS = new Set(['v1', 'v2']);
 const ALLOWED_PHASES = new Set(['primary', 'followup', 'extended']);
+const ALLOWED_LAYOUTS = new Set(['vertical_stack', 'side_by_side', 'unknown']);
+const ALLOWED_FOLLOWUP_STATUS = new Set(['not_offered', 'skipped_intro', 'abandoned_mid', 'completed']);
+const PHASE_RANK = { primary: 1, extended: 2, followup: 3 };
+const FOLLOWUP_STATUS_RANK = { not_offered: 0, skipped_intro: 1, abandoned_mid: 2, completed: 3 };
 const ALLOWED_OS = new Set(['macos', 'windows', 'linux', 'ios', 'android', 'other']);
 const ALLOWED_BROWSER = new Set(['safari', 'chrome', 'firefox', 'edge', 'other']);
 const ALLOWED_ARMS = new Set(['stock', 'auto', 'v2', 'tie']);
@@ -149,7 +154,19 @@ export function validateAndSanitize(raw) {
     : isV2
     ? 'v2'
     : 'v1';
+  const studyDesignVersion = ALLOWED_DESIGN_VERSIONS.has(raw.study_design_version)
+    ? raw.study_design_version
+    : isV2
+    ? 'v2.0'
+    : 'v1';
   const submissionPhase = ALLOWED_PHASES.has(raw.submission_phase) ? raw.submission_phase : 'primary';
+  const layoutOrientation = ALLOWED_LAYOUTS.has(raw.layout_orientation)
+    ? raw.layout_orientation
+    : 'unknown';
+  const followupStatus = ALLOWED_FOLLOWUP_STATUS.has(raw.followup_status)
+    ? raw.followup_status
+    : 'not_offered';
+  const followupOfferedCount = Math.round(clampNum(raw.followup_offered_count, 0, MAX_FOLLOWUPS, 0));
 
   const clientIn = raw.client && typeof raw.client === 'object' ? raw.client : {};
   const osFamily = ALLOWED_OS.has(clientIn.os_family) ? clientIn.os_family : 'other';
@@ -229,7 +246,13 @@ export function validateAndSanitize(raw) {
       response_ms: Math.round(clampNum(t.response_ms, 0, 600000, 0)),
     };
 
-    if (isV2 || t.hidden_ms !== undefined || t.loupe_active_ms !== undefined || t.decision_changed !== undefined) {
+    if (
+      isV2 ||
+      t.hidden_ms !== undefined ||
+      t.loupe_active_ms !== undefined ||
+      t.decision_changed !== undefined ||
+      t.is_repeat_check !== undefined
+    ) {
       trialObj.hidden_ms = Math.round(clampNum(t.hidden_ms, 0, 3600000, 0));
       trialObj.loupe_toggles = Math.round(clampNum(t.loupe_toggles, 0, 200, 0));
       trialObj.loupe_active_ms = Math.round(clampNum(t.loupe_active_ms, 0, 600000, 0));
@@ -237,6 +260,9 @@ export function validateAndSanitize(raw) {
       trialObj.decision_changed = Boolean(t.decision_changed);
       trialObj.prior_pick_arm = priorPickArm;
       trialObj.input_method = inputMethod;
+      trialObj.is_repeat_check = Boolean(t.is_repeat_check);
+      trialObj.has_repeat_check = Boolean(t.has_repeat_check);
+      trialObj.repeat_group_id = sanitizeString(t.repeat_group_id || '', 96);
     }
 
     trials.push(trialObj);
@@ -284,14 +310,22 @@ export function validateAndSanitize(raw) {
     });
   }
 
+  const nowIso = new Date().toISOString();
   const record = {
     schema_version: schemaVersion,
+    study_design_version: studyDesignVersion,
     stimuli_version: stimuliVersion,
     submission_phase: submissionPhase,
+    phases_seen: [submissionPhase],
     session_id: sessionId,
-    submitted_at: new Date().toISOString(),
+    first_submitted_at: nowIso,
+    submitted_at: nowIso,
+    updated_at: nowIso,
     completed: Boolean(raw.completed),
     planned_trials: Math.round(clampNum(raw.planned_trials, 1, 150, trials.length)),
+    layout_orientation: layoutOrientation,
+    followup_offered_count: followupOfferedCount,
+    followup_status: followupStatus,
     client,
     preferences,
     profile: {
@@ -307,6 +341,91 @@ export function validateAndSanitize(raw) {
   }
 
   return { record };
+}
+
+export function mergeSessionRecords(existing, incoming) {
+  if (!existing || typeof existing !== 'object') return incoming;
+  const exPhases = Array.isArray(existing.phases_seen)
+    ? existing.phases_seen
+    : existing.submission_phase
+    ? [existing.submission_phase]
+    : [];
+  const inPhases = Array.isArray(incoming.phases_seen)
+    ? incoming.phases_seen
+    : incoming.submission_phase
+    ? [incoming.submission_phase]
+    : [];
+  const phasesSeen = Array.from(new Set([...exPhases, ...inPhases]));
+
+  const exPhase = existing.submission_phase || 'primary';
+  const inPhase = incoming.submission_phase || 'primary';
+  const mergedPhase = (PHASE_RANK[inPhase] || 0) >= (PHASE_RANK[exPhase] || 0) ? inPhase : exPhase;
+
+  const exTrials = Array.isArray(existing.trials) ? existing.trials : [];
+  const inTrials = Array.isArray(incoming.trials) ? incoming.trials : [];
+  const mergedTrials = inTrials.length >= exTrials.length ? inTrials : exTrials;
+
+  const exFu = Array.isArray(existing.qualitative_followups) ? existing.qualitative_followups : [];
+  const inFu = Array.isArray(incoming.qualitative_followups) ? incoming.qualitative_followups : [];
+  let mergedFu = inFu.length >= exFu.length ? inFu : exFu;
+  if (exFu.length > 0 && inFu.length > 0) {
+    const byIdx = new Map();
+    for (const item of exFu) byIdx.set(item.trial_idx, item);
+    for (const item of inFu) byIdx.set(item.trial_idx, item);
+    mergedFu = Array.from(byIdx.values()).slice(0, MAX_FOLLOWUPS);
+  }
+
+  const exStatus = ALLOWED_FOLLOWUP_STATUS.has(existing.followup_status)
+    ? existing.followup_status
+    : 'not_offered';
+  const inStatus = ALLOWED_FOLLOWUP_STATUS.has(incoming.followup_status)
+    ? incoming.followup_status
+    : 'not_offered';
+  const mergedFuStatus =
+    (FOLLOWUP_STATUS_RANK[inStatus] || 0) >= (FOLLOWUP_STATUS_RANK[exStatus] || 0)
+      ? inStatus
+      : exStatus;
+
+  const exTiming = existing.timing && typeof existing.timing === 'object' ? existing.timing : null;
+  const inTiming = incoming.timing && typeof incoming.timing === 'object' ? incoming.timing : null;
+  let mergedTiming;
+  if (exTiming || inTiming) {
+    const a = exTiming || {};
+    const b = inTiming || {};
+    mergedTiming = {
+      total_active_session_ms: Math.max(a.total_active_session_ms || 0, b.total_active_session_ms || 0),
+      trials_active_ms: Math.max(a.trials_active_ms || 0, b.trials_active_ms || 0),
+      followup_active_ms: Math.max(a.followup_active_ms || 0, b.followup_active_ms || 0),
+      excluded_hidden_ms: Math.max(a.excluded_hidden_ms || 0, b.excluded_hidden_ms || 0),
+      undo_count: Math.max(a.undo_count || 0, b.undo_count || 0),
+      changed_decision_count: Math.max(a.changed_decision_count || 0, b.changed_decision_count || 0),
+      loupe_trial_count: Math.max(a.loupe_trial_count || 0, b.loupe_trial_count || 0),
+      loupe_total_active_ms: Math.max(a.loupe_total_active_ms || 0, b.loupe_total_active_ms || 0),
+    };
+  }
+
+  const merged = {
+    ...existing,
+    ...incoming,
+    submission_phase: mergedPhase,
+    phases_seen: phasesSeen,
+    first_submitted_at: existing.first_submitted_at || existing.submitted_at || incoming.submitted_at,
+    submitted_at: incoming.submitted_at,
+    updated_at: incoming.submitted_at,
+    completed: Boolean(existing.completed || incoming.completed),
+    planned_trials: Math.max(existing.planned_trials || 0, incoming.planned_trials || 0),
+    followup_offered_count: Math.max(
+      existing.followup_offered_count || 0,
+      incoming.followup_offered_count || 0
+    ),
+    followup_status: mergedFuStatus,
+    trials: mergedTrials,
+  };
+  if (mergedTiming) merged.timing = mergedTiming;
+  if (merged.schema_version === 'clearstem-public-eval-v2' || mergedFu.length > 0) {
+    merged.qualitative_followups = mergedFu;
+  }
+  return merged;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -351,21 +470,40 @@ export async function onRequestPost({ request, env }) {
     );
   }
 
-  const ts = record.submitted_at.replace(/[:.]/g, '-');
-  const key = `session:${ts}:${record.session_id}`;
+  // Deterministic per-session key so primary, extended (+12), and qualitative follow-up
+  // submissions from the same session merge into a single record instead of being double-counted.
+  const key = `session:${record.session_id}`;
+  let existing = null;
+  if (typeof kv.get === 'function') {
+    try {
+      existing = await kv.get(key, 'json');
+    } catch {
+      existing = null;
+    }
+  }
+  const finalRecord = existing ? mergeSessionRecords(existing, record) : record;
+  const nRepeatChecks = finalRecord.trials.filter((t) => Boolean(t.is_repeat_check)).length;
+  const nPrimaryTrials = finalRecord.trials.length - nRepeatChecks;
+
   try {
-    await kv.put(key, JSON.stringify(record), {
+    await kv.put(key, JSON.stringify(finalRecord), {
       metadata: {
-        submitted_at: record.submitted_at,
-        schema_version: record.schema_version,
-        stimuli_version: record.stimuli_version,
-        phase: record.submission_phase,
-        os: record.client.os_family,
-        dpr: record.client.dpr,
-        role: record.profile.role,
-        n_trials: record.trials.length,
-        n_followups: (record.qualitative_followups || []).length,
-        completed: record.completed,
+        first_submitted_at: finalRecord.first_submitted_at,
+        submitted_at: finalRecord.submitted_at,
+        schema_version: finalRecord.schema_version,
+        study_design_version: finalRecord.study_design_version,
+        stimuli_version: finalRecord.stimuli_version,
+        phase: finalRecord.submission_phase,
+        phases_seen: (finalRecord.phases_seen || []).join(','),
+        followup_status: finalRecord.followup_status || 'not_offered',
+        os: finalRecord.client.os_family,
+        dpr: finalRecord.client.dpr,
+        role: finalRecord.profile.role,
+        n_trials: finalRecord.trials.length,
+        n_primary_trials: nPrimaryTrials,
+        n_repeat_checks: nRepeatChecks,
+        n_followups: (finalRecord.qualitative_followups || []).length,
+        completed: finalRecord.completed,
       },
     });
   } catch (err) {
@@ -383,15 +521,20 @@ export async function onRequestPost({ request, env }) {
     {
       ok: true,
       stored: true,
+      merged: Boolean(existing),
       storage: 'cloudflare_kv',
-      session_id: record.session_id,
-      schema_version: record.schema_version,
-      stimuli_version: record.stimuli_version,
-      phase: record.submission_phase,
+      session_id: finalRecord.session_id,
+      schema_version: finalRecord.schema_version,
+      study_design_version: finalRecord.study_design_version,
+      stimuli_version: finalRecord.stimuli_version,
+      phase: finalRecord.submission_phase,
+      phases_seen: finalRecord.phases_seen,
       key,
-      n_trials: record.trials.length,
-      n_followups: (record.qualitative_followups || []).length,
+      n_trials: finalRecord.trials.length,
+      n_primary_trials: nPrimaryTrials,
+      n_repeat_checks: nRepeatChecks,
+      n_followups: (finalRecord.qualitative_followups || []).length,
     },
-    201
+    existing ? 200 : 201
   );
 }

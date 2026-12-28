@@ -346,8 +346,8 @@
 
   /* Trial stage — calm, tactile interactive survey */
   @keyframes surveyCardIn {
-    from { opacity: 0; transform: translateY(6px); }
-    to { opacity: 1; transform: translateY(0); }
+    from { opacity: 0; }
+    to { opacity: 1; }
   }
   #view-trial,
   #view-followup {
@@ -420,13 +420,13 @@
   .pair-grid {
     display: flex;
     flex-direction: column;
-    gap: 11px;
+    gap: 12px;
   }
   .pair-grid.entering {
-    animation: surveyCardIn 190ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: surveyCardIn 160ms ease-out;
   }
   .specimen-card {
-    border: 1.5px solid var(--border);
+    border: 1px solid var(--border);
     border-radius: var(--radius-card);
     overflow: hidden;
     background: var(--bg-elev);
@@ -453,7 +453,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 14px;
+    height: 32px;
+    padding: 0 14px;
     background: var(--bg-subtle);
     font-size: 11.5px;
     font-weight: 600;
@@ -817,7 +818,7 @@
     .survey-prompt { font-size: 13.5px; margin-bottom: 6px; }
     .trial-stage { gap: 8px; padding: 0 0 4px; }
     .pair-grid { gap: 10px; }
-    .specimen-head { padding: 5px 13px; font-size: 11px; }
+    .specimen-head { height: 30px; padding: 0 13px; font-size: 11px; }
     .specimen-surface { padding: 8px 4px; }
     .decision-wrap {
       position: sticky;
@@ -978,7 +979,7 @@
             </span>
           </div>
           <div class="specimen-surface" id="surface-a">
-            <img id="img-a" class="specimen-img" alt="Sample A text rendering" decoding="async" />
+            <canvas id="img-a" class="specimen-img" role="img" aria-label="Sample A text rendering"></canvas>
           </div>
         </div>
 
@@ -993,7 +994,7 @@
             </span>
           </div>
           <div class="specimen-surface" id="surface-b">
-            <img id="img-b" class="specimen-img" alt="Sample B text rendering" decoding="async" />
+            <canvas id="img-b" class="specimen-img" role="img" aria-label="Sample B text rendering"></canvas>
           </div>
         </div>
       </div>
@@ -1009,7 +1010,23 @@
 
     <div class="trial-footer desktop-only">
       <span>Tap a sample or press <strong>A</strong> / <strong>B</strong> / <strong>T</strong> (Same) · <strong>Backspace</strong> to undo</span>
-      <span>Order and A/B sides are randomized.</span>
+      <span>Order and A/B placement are balanced and randomized.</span>
+    </div>
+  </section>
+
+  <!-- =================================================================== -->
+  <!-- VIEW 2A: BLINDED CHECKPOINT (OPTIONAL +12 BEFORE ANY UNBLINDING)    -->
+  <!-- =================================================================== -->
+  <section id="view-checkpoint" class="open-section hidden">
+    <div class="intro-hero">
+      <p class="intro-lead" id="cp-title">Session saved</p>
+      <p class="intro-sub" id="cp-desc">
+        Your anonymized responses are saved. Would you like to compare 12 more pairs while still blinded, or finish up and see your results?
+      </p>
+    </div>
+    <div class="actions-row">
+      <button class="btn-solid" id="btn-cp-more">Continue (+12 More)</button>
+      <button class="btn-outline" id="btn-cp-finish">Finish &amp; see results</button>
     </div>
   </section>
 
@@ -1050,7 +1067,7 @@
           <span class="picked-tag" id="fu-tag-a"></span>
         </div>
         <div class="specimen-surface" id="fu-surface-a">
-          <img id="fu-img-a" class="specimen-img" alt="Sample A revisited" decoding="async" />
+          <canvas id="fu-img-a" class="specimen-img" role="img" aria-label="Sample A revisited"></canvas>
         </div>
       </div>
 
@@ -1060,7 +1077,7 @@
           <span class="picked-tag" id="fu-tag-b"></span>
         </div>
         <div class="specimen-surface" id="fu-surface-b">
-          <img id="fu-img-b" class="specimen-img" alt="Sample B revisited" decoding="async" />
+          <canvas id="fu-img-b" class="specimen-img" role="img" aria-label="Sample B revisited"></canvas>
         </div>
       </div>
     </div>
@@ -1128,8 +1145,7 @@
     </details>
 
     <div class="actions-row">
-      <button class="btn-solid" id="btn-more-trials">Continue (+12 More)</button>
-      <button class="btn-outline" id="btn-restart">New Survey</button>
+      <button class="btn-solid" id="btn-restart">New Survey</button>
     </div>
     <div class="secondary-links">
       <button class="link-btn" id="btn-download-json">Download JSON</button>
@@ -1247,9 +1263,11 @@
 <script>
 const CELLS = [{"id":"lat_sans_1x_light","label":"Sans Regular · 1× (14px) · Light","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"1x","ppem":14,"theme":"light","lines":5,"stimuli_version":"v2","w":500,"h":128,"imgs":{"stock":"./stimuli_v2/lat_sans_1x_light_stock.png","auto":"./stimuli_v2/lat_sans_1x_light_auto.png","v2":"./stimuli_v2/lat_sans_1x_light_v2.png"}},{"id":"lat_sans_1x_dark","label":"Sans Regular · 1× (14px) · Dark","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"1x","ppem":14,"theme":"dark","lines":5,"stimuli_version":"v2","w":500,"h":128,"imgs":{"stock":"./stimuli_v2/lat_sans_1x_dark_stock.png","auto":"./stimuli_v2/lat_sans_1x_dark_auto.png","v2":"./stimuli_v2/lat_sans_1x_dark_v2.png"}},{"id":"lat_thin_1x_dark","label":"Sans Thin 200 · 1× (14px) · Dark","language":"Latin","typeface":"Thin","font_name":"Inter Thin 200","scale":"1x","ppem":14,"theme":"dark","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/lat_thin_1x_dark_stock.png","auto":"./stimuli_v2/lat_thin_1x_dark_auto.png","v2":"./stimuli_v2/lat_thin_1x_dark_v2.png"}},{"id":"lat_serif_1x_light","label":"Editorial Serif · 1× (14px) · Light","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"1x","ppem":14,"theme":"light","lines":5,"stimuli_version":"v2","w":500,"h":128,"imgs":{"stock":"./stimuli_v2/lat_serif_1x_light_stock.png","auto":"./stimuli_v2/lat_serif_1x_light_auto.png","v2":"./stimuli_v2/lat_serif_1x_light_v2.png"}},{"id":"lat_serif_1x_dark","label":"Editorial Serif · 1× (14px) · Dark","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"1x","ppem":14,"theme":"dark","lines":5,"stimuli_version":"v2","w":500,"h":128,"imgs":{"stock":"./stimuli_v2/lat_serif_1x_dark_stock.png","auto":"./stimuli_v2/lat_serif_1x_dark_auto.png","v2":"./stimuli_v2/lat_serif_1x_dark_v2.png"}},{"id":"lat_mono_1x_dark","label":"Monospace Code · 1× (14px) · Dark","language":"Latin","typeface":"Mono","font_name":"Noto Sans Mono","scale":"1x","ppem":14,"theme":"dark","lines":5,"stimuli_version":"v2","w":500,"h":128,"imgs":{"stock":"./stimuli_v2/lat_mono_1x_dark_stock.png","auto":"./stimuli_v2/lat_mono_1x_dark_auto.png","v2":"./stimuli_v2/lat_mono_1x_dark_v2.png"}},{"id":"jp_sans_1x_light","label":"日本語ゴシック · 1× (14px) · Light","language":"Japanese","typeface":"Sans","font_name":"Noto Sans CJK JP","scale":"1x","ppem":14,"theme":"light","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/jp_sans_1x_light_stock.png","auto":"./stimuli_v2/jp_sans_1x_light_auto.png","v2":"./stimuli_v2/jp_sans_1x_light_v2.png"}},{"id":"jp_sans_1x_dark","label":"日本語ゴシック · 1× (14px) · Dark","language":"Japanese","typeface":"Sans","font_name":"Noto Sans CJK JP","scale":"1x","ppem":14,"theme":"dark","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/jp_sans_1x_dark_stock.png","auto":"./stimuli_v2/jp_sans_1x_dark_auto.png","v2":"./stimuli_v2/jp_sans_1x_dark_v2.png"}},{"id":"jp_serif_1x_light","label":"日本語明朝体 · 1× (14px) · Light","language":"Japanese","typeface":"Serif","font_name":"Noto Serif CJK JP","scale":"1x","ppem":14,"theme":"light","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/jp_serif_1x_light_stock.png","auto":"./stimuli_v2/jp_serif_1x_light_auto.png","v2":"./stimuli_v2/jp_serif_1x_light_v2.png"}},{"id":"zh_sans_1x_light","label":"简体黑体 · 1× (14px) · Light","language":"Chinese","typeface":"Sans","font_name":"Noto Sans CJK SC","scale":"1x","ppem":14,"theme":"light","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/zh_sans_1x_light_stock.png","auto":"./stimuli_v2/zh_sans_1x_light_auto.png","v2":"./stimuli_v2/zh_sans_1x_light_v2.png"}},{"id":"zh_sans_1x_dark","label":"简体黑体 · 1× (14px) · Dark","language":"Chinese","typeface":"Sans","font_name":"Noto Sans CJK SC","scale":"1x","ppem":14,"theme":"dark","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/zh_sans_1x_dark_stock.png","auto":"./stimuli_v2/zh_sans_1x_dark_auto.png","v2":"./stimuli_v2/zh_sans_1x_dark_v2.png"}},{"id":"zh_serif_1x_light","label":"简体宋体 · 1× (14px) · Light","language":"Chinese","typeface":"Serif","font_name":"Noto Serif CJK SC","scale":"1x","ppem":14,"theme":"light","lines":4,"stimuli_version":"v2","w":500,"h":108,"imgs":{"stock":"./stimuli_v2/zh_serif_1x_light_stock.png","auto":"./stimuli_v2/zh_serif_1x_light_auto.png","v2":"./stimuli_v2/zh_serif_1x_light_v2.png"}},{"id":"lat_sans_2x_light","label":"Sans Regular · 2× (24px) · Light","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"2x","ppem":24,"theme":"light","lines":5,"stimuli_version":"v2","w":760,"h":215,"imgs":{"stock":"./stimuli_v2/lat_sans_2x_light_stock.png","auto":"./stimuli_v2/lat_sans_2x_light_auto.png","v2":"./stimuli_v2/lat_sans_2x_light_v2.png"}},{"id":"lat_sans_2x_dark","label":"Sans Regular · 2× (24px) · Dark","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"2x","ppem":24,"theme":"dark","lines":5,"stimuli_version":"v2","w":760,"h":215,"imgs":{"stock":"./stimuli_v2/lat_sans_2x_dark_stock.png","auto":"./stimuli_v2/lat_sans_2x_dark_auto.png","v2":"./stimuli_v2/lat_sans_2x_dark_v2.png"}},{"id":"lat_thin_2x_dark","label":"Sans Thin 200 · 2× (24px) · Dark","language":"Latin","typeface":"Thin","font_name":"Inter Thin 200","scale":"2x","ppem":24,"theme":"dark","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/lat_thin_2x_dark_stock.png","auto":"./stimuli_v2/lat_thin_2x_dark_auto.png","v2":"./stimuli_v2/lat_thin_2x_dark_v2.png"}},{"id":"lat_serif_2x_light","label":"Editorial Serif · 2× (24px) · Light","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"2x","ppem":24,"theme":"light","lines":5,"stimuli_version":"v2","w":760,"h":215,"imgs":{"stock":"./stimuli_v2/lat_serif_2x_light_stock.png","auto":"./stimuli_v2/lat_serif_2x_light_auto.png","v2":"./stimuli_v2/lat_serif_2x_light_v2.png"}},{"id":"lat_serif_2x_dark","label":"Editorial Serif · 2× (24px) · Dark","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"2x","ppem":24,"theme":"dark","lines":5,"stimuli_version":"v2","w":760,"h":215,"imgs":{"stock":"./stimuli_v2/lat_serif_2x_dark_stock.png","auto":"./stimuli_v2/lat_serif_2x_dark_auto.png","v2":"./stimuli_v2/lat_serif_2x_dark_v2.png"}},{"id":"lat_mono_2x_dark","label":"Monospace Code · 2× (24px) · Dark","language":"Latin","typeface":"Mono","font_name":"Noto Sans Mono","scale":"2x","ppem":24,"theme":"dark","lines":5,"stimuli_version":"v2","w":760,"h":215,"imgs":{"stock":"./stimuli_v2/lat_mono_2x_dark_stock.png","auto":"./stimuli_v2/lat_mono_2x_dark_auto.png","v2":"./stimuli_v2/lat_mono_2x_dark_v2.png"}},{"id":"jp_sans_2x_light","label":"日本語ゴシック · 2× (24px) · Light","language":"Japanese","typeface":"Sans","font_name":"Noto Sans CJK JP","scale":"2x","ppem":24,"theme":"light","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/jp_sans_2x_light_stock.png","auto":"./stimuli_v2/jp_sans_2x_light_auto.png","v2":"./stimuli_v2/jp_sans_2x_light_v2.png"}},{"id":"jp_serif_2x_light","label":"日本語明朝体 · 2× (24px) · Light","language":"Japanese","typeface":"Serif","font_name":"Noto Serif CJK JP","scale":"2x","ppem":24,"theme":"light","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/jp_serif_2x_light_stock.png","auto":"./stimuli_v2/jp_serif_2x_light_auto.png","v2":"./stimuli_v2/jp_serif_2x_light_v2.png"}},{"id":"jp_serif_2x_dark","label":"日本語明朝体 · 2× (24px) · Dark","language":"Japanese","typeface":"Serif","font_name":"Noto Serif CJK JP","scale":"2x","ppem":24,"theme":"dark","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/jp_serif_2x_dark_stock.png","auto":"./stimuli_v2/jp_serif_2x_dark_auto.png","v2":"./stimuli_v2/jp_serif_2x_dark_v2.png"}},{"id":"zh_sans_sc_2x_light","label":"简体黑体 · 2× (24px) · Light","language":"Chinese","typeface":"Sans","font_name":"Noto Sans CJK SC","scale":"2x","ppem":24,"theme":"light","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/zh_sans_sc_2x_light_stock.png","auto":"./stimuli_v2/zh_sans_sc_2x_light_auto.png","v2":"./stimuli_v2/zh_sans_sc_2x_light_v2.png"}},{"id":"zh_serif_2x_light","label":"简体宋体 · 2× (24px) · Light","language":"Chinese","typeface":"Serif","font_name":"Noto Serif CJK SC","scale":"2x","ppem":24,"theme":"light","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/zh_serif_2x_light_stock.png","auto":"./stimuli_v2/zh_serif_2x_light_auto.png","v2":"./stimuli_v2/zh_serif_2x_light_v2.png"}},{"id":"zh_serif_tc_2x_dark","label":"繁體明體 · 2× (24px) · Dark","language":"Chinese","typeface":"Serif","font_name":"Noto Serif CJK TC","scale":"2x","ppem":24,"theme":"dark","lines":4,"stimuli_version":"v2","w":760,"h":180,"imgs":{"stock":"./stimuli_v2/zh_serif_tc_2x_dark_stock.png","auto":"./stimuli_v2/zh_serif_tc_2x_dark_auto.png","v2":"./stimuli_v2/zh_serif_tc_2x_dark_v2.png"}},{"id":"lat_serif_3x_light","label":"Editorial Serif · 3× (36px) · Light","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"3x","ppem":36,"theme":"light","lines":4,"stimuli_version":"v2","w":960,"h":252,"imgs":{"stock":"./stimuli_v2/lat_serif_3x_light_stock.png","auto":"./stimuli_v2/lat_serif_3x_light_auto.png","v2":"./stimuli_v2/lat_serif_3x_light_v2.png"}},{"id":"mob3x_lat_sans_36_light","label":"Sans UI · 3× Mobile (36px / 12pt) · Light","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"3x_mobile","ppem":36,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":236,"imgs":{"stock":"./stimuli_v2/mob3x_lat_sans_36_light_stock.png","auto":"./stimuli_v2/mob3x_lat_sans_36_light_auto.png","v2":"./stimuli_v2/mob3x_lat_sans_36_light_v2.png"}},{"id":"mob3x_lat_sans_42_dark","label":"Sans Body · 3× Mobile (42px / 14pt) · Dark","language":"Latin","typeface":"Sans","font_name":"Inter Regular","scale":"3x_mobile","ppem":42,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":268,"imgs":{"stock":"./stimuli_v2/mob3x_lat_sans_42_dark_stock.png","auto":"./stimuli_v2/mob3x_lat_sans_42_dark_auto.png","v2":"./stimuli_v2/mob3x_lat_sans_42_dark_v2.png"}},{"id":"mob3x_lat_thin_45_dark","label":"Sans Thin 200 · 3× Mobile (45px / 15pt) · Dark","language":"Latin","typeface":"Thin","font_name":"Inter Thin 200","scale":"3x_mobile","ppem":45,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_lat_thin_45_dark_stock.png","auto":"./stimuli_v2/mob3x_lat_thin_45_dark_auto.png","v2":"./stimuli_v2/mob3x_lat_thin_45_dark_v2.png"}},{"id":"mob3x_lat_serif_48_light","label":"Editorial Serif · 3× Mobile (48px / 16pt) · Light","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"3x_mobile","ppem":48,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":300,"imgs":{"stock":"./stimuli_v2/mob3x_lat_serif_48_light_stock.png","auto":"./stimuli_v2/mob3x_lat_serif_48_light_auto.png","v2":"./stimuli_v2/mob3x_lat_serif_48_light_v2.png"}},{"id":"mob3x_lat_serif_45_dark","label":"Editorial Serif · 3× Mobile (45px / 15pt) · Dark","language":"Latin","typeface":"Serif","font_name":"Source Serif 4","scale":"3x_mobile","ppem":45,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_lat_serif_45_dark_stock.png","auto":"./stimuli_v2/mob3x_lat_serif_45_dark_auto.png","v2":"./stimuli_v2/mob3x_lat_serif_45_dark_v2.png"}},{"id":"mob3x_lat_mono_39_dark","label":"Monospace Code · 3× Mobile (39px / 13pt) · Dark","language":"Latin","typeface":"Mono","font_name":"Noto Sans Mono","scale":"3x_mobile","ppem":39,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":252,"imgs":{"stock":"./stimuli_v2/mob3x_lat_mono_39_dark_stock.png","auto":"./stimuli_v2/mob3x_lat_mono_39_dark_auto.png","v2":"./stimuli_v2/mob3x_lat_mono_39_dark_v2.png"}},{"id":"mob3x_jp_sans_42_light","label":"日本語ゴシック · 3× Mobile (42px / 14pt) · Light","language":"Japanese","typeface":"Sans","font_name":"Noto Sans CJK JP","scale":"3x_mobile","ppem":42,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":268,"imgs":{"stock":"./stimuli_v2/mob3x_jp_sans_42_light_stock.png","auto":"./stimuli_v2/mob3x_jp_sans_42_light_auto.png","v2":"./stimuli_v2/mob3x_jp_sans_42_light_v2.png"}},{"id":"mob3x_jp_serif_45_light","label":"日本語明朝体 · 3× Mobile (45px / 15pt) · Light","language":"Japanese","typeface":"Serif","font_name":"Noto Serif CJK JP","scale":"3x_mobile","ppem":45,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_jp_serif_45_light_stock.png","auto":"./stimuli_v2/mob3x_jp_serif_45_light_auto.png","v2":"./stimuli_v2/mob3x_jp_serif_45_light_v2.png"}},{"id":"mob3x_jp_serif_45_dark","label":"日本語明朝体 · 3× Mobile (45px / 15pt) · Dark","language":"Japanese","typeface":"Serif","font_name":"Noto Serif CJK JP","scale":"3x_mobile","ppem":45,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_jp_serif_45_dark_stock.png","auto":"./stimuli_v2/mob3x_jp_serif_45_dark_auto.png","v2":"./stimuli_v2/mob3x_jp_serif_45_dark_v2.png"}},{"id":"mob3x_zh_sans_sc_42_light","label":"简体黑体 · 3× Mobile (42px / 14pt) · Light","language":"Chinese","typeface":"Sans","font_name":"Noto Sans CJK SC","scale":"3x_mobile","ppem":42,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":268,"imgs":{"stock":"./stimuli_v2/mob3x_zh_sans_sc_42_light_stock.png","auto":"./stimuli_v2/mob3x_zh_sans_sc_42_light_auto.png","v2":"./stimuli_v2/mob3x_zh_sans_sc_42_light_v2.png"}},{"id":"mob3x_zh_serif_sc_45_light","label":"简体宋体 · 3× Mobile (45px / 15pt) · Light","language":"Chinese","typeface":"Serif","font_name":"Noto Serif CJK SC","scale":"3x_mobile","ppem":45,"theme":"light","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_zh_serif_sc_45_light_stock.png","auto":"./stimuli_v2/mob3x_zh_serif_sc_45_light_auto.png","v2":"./stimuli_v2/mob3x_zh_serif_sc_45_light_v2.png"}},{"id":"mob3x_zh_serif_tc_45_dark","label":"繁體明體 · 3× Mobile (45px / 15pt) · Dark","language":"Chinese","typeface":"Serif","font_name":"Noto Serif CJK TC","scale":"3x_mobile","ppem":45,"theme":"dark","lines":4,"stimuli_version":"v2","w":1020,"h":284,"imgs":{"stock":"./stimuli_v2/mob3x_zh_serif_tc_45_dark_stock.png","auto":"./stimuli_v2/mob3x_zh_serif_tc_45_dark_auto.png","v2":"./stimuli_v2/mob3x_zh_serif_tc_45_dark_v2.png"}}];
 const SCHEMA_VERSION = 'clearstem-public-eval-v2';
+const STUDY_DESIGN_VERSION = 'v2.1';
 const STIMULI_VERSION = 'v2';
 const DEFAULT_TRIALS = 24;
 const CONTINUE_TRIALS = 12;
+const REPEAT_CHECKS = 3;
 const MAX_REASONS_PER_Q = 3;
 const MAX_CUSTOM_CHARS = 240;
 
@@ -1389,11 +1407,13 @@ const state = {
   profile: { primary_languages: [], role: 'unspecified' },
   sessionId: '',
   completedPrimary: false,
+  revealed: false,
+  extendedRounds: 0,
   plannedTotal: DEFAULT_TRIALS,
   trials: [],
   idx: 0,
   answers: [],
-  undonePicksByPkey: new Map(),
+  undonePicksByKey: new Map(),
   loupe2x: false,
   loupeUsedThisTrial: false,
   loupeTogglesThisTrial: 0,
@@ -1403,8 +1423,11 @@ const state = {
   isAdvancing: false,
   renderToken: 0,
   seenPairKeys: new Set(),
+  currentImgs: { a: null, b: null, fuA: null, fuB: null },
   // Qualitative follow-up state (strictly blinded until finished/skipped)
   followupOffered: false,
+  followupOfferedCount: 0,
+  followupStatus: 'not_offered',
   followupQueue: [],
   followupIdx: 0,
   followupResults: [],
@@ -1416,14 +1439,45 @@ const state = {
 };
 
 const $ = (id) => document.getElementById(id);
-const preloadedUrls = new Set();
+const decodedImgCache = new Map();
+
+function loadDecodedImage(url) {
+  if (!url) return Promise.resolve(null);
+  const existing = decodedImgCache.get(url);
+  if (existing) return existing;
+  const p = new Promise((resolve) => {
+    const im = new Image();
+    im.decoding = 'async';
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      resolve(im);
+    };
+    const afterLoad = () => {
+      if (typeof im.decode === 'function') {
+        im.decode().then(done).catch(done);
+      } else {
+        done();
+      }
+    };
+    im.onload = afterLoad;
+    im.onerror = () => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    };
+    im.src = url;
+    if (im.complete && im.naturalWidth > 0) afterLoad();
+  });
+  decodedImgCache.set(url, p);
+  return p;
+}
 
 function preloadUrl(url) {
-  if (!url || preloadedUrls.has(url)) return;
-  preloadedUrls.add(url);
-  const im = new Image();
-  im.decoding = 'async';
-  im.src = url;
+  if (!url || decodedImgCache.has(url)) return;
+  loadDecodedImage(url);
 }
 
 function preloadUpcomingTrials(startIdx, count = 3) {
@@ -1555,7 +1609,7 @@ function getFilteredCells() {
   return list;
 }
 
-function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false) {
+function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, includeRepeats = false) {
   const cells = getFilteredCells();
   const pairDefs = [
     ['stock_vs_auto', 'stock', 'auto'],
@@ -1568,13 +1622,12 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false) {
     for (const [ptype, a1, a2] of pairDefs) {
       const pkey = `${c.id}::${ptype}`;
       if (excludeSeen && state.seenPairKeys.has(pkey)) continue;
-      const swap = randBit();
       buckets[ptype].push({
         cell: c,
         pair_type: ptype,
         pkey,
-        left_arm: swap ? a2 : a1,
-        right_arm: swap ? a1 : a2,
+        arm1: a1,
+        arm2: a2,
       });
     }
   }
@@ -1585,27 +1638,129 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false) {
     maxTrials,
     buckets.stock_vs_auto.length + buckets.stock_vs_v2.length + buckets.auto_vs_v2.length
   );
-  const picked = [];
+  const chosenByPair = { stock_vs_auto: [], stock_vs_v2: [], auto_vs_v2: [] };
   const keys = ['stock_vs_auto', 'stock_vs_v2', 'auto_vs_v2'];
+  let totalPicked = 0;
   let safety = 0;
-  while (picked.length < target && safety < 400) {
+  while (totalPicked < target && safety < 400) {
     let added = false;
     for (const k of keys) {
-      if (picked.length < target && buckets[k].length > 0) {
-        picked.push(buckets[k].pop());
+      if (totalPicked < target && buckets[k].length > 0) {
+        chosenByPair[k].push(buckets[k].pop());
+        totalPicked++;
         added = true;
       }
     }
     if (!added) break;
     safety++;
   }
-  return shuffle(picked);
+
+  // Counterbalance A/B placement EXACTLY within each renderer pairing:
+  // for 8 comparisons of a pairing, each renderer appears as Sample A 4 times and Sample B 4 times
+  // (and 2A/2B for 4 comparisons in a +12 continuation round).
+  const primary = [];
+  for (const k of keys) {
+    const arr = chosenByPair[k];
+    const n = arr.length;
+    const swaps = [];
+    const half = Math.floor(n / 2);
+    for (let i = 0; i < half; i++) {
+      swaps.push(false);
+      swaps.push(true);
+    }
+    if (n % 2 === 1) swaps.push(randBit());
+    const shuffledSwaps = shuffle(swaps);
+    for (let i = 0; i < n; i++) {
+      const item = arr[i];
+      const swap = shuffledSwaps[i];
+      primary.push({
+        cell: item.cell,
+        pair_type: item.pair_type,
+        pkey: item.pkey,
+        left_arm: swap ? item.arm2 : item.arm1,
+        right_arm: swap ? item.arm1 : item.arm2,
+        is_repeat_check: false,
+        has_repeat_check: false,
+        repeat_group_id: '',
+      });
+    }
+  }
+
+  const ordered = shuffle(primary);
+  if (!includeRepeats || ordered.length < 12) return ordered;
+
+  // Select 3 hidden consistency checks (1 per renderer pairing) with reversed A/B placement.
+  // Ensure originals appear in the first half so each reversed repeat is separated by >= 6 trials.
+  const earlyLimit = Math.max(6, Math.min(ordered.length - 6, Math.floor(ordered.length * 0.58)));
+  for (const k of keys) {
+    const hasInEarly = ordered.slice(0, earlyLimit).some((t) => t.pair_type === k);
+    if (!hasInEarly) {
+      const lateIdx = ordered.findIndex((t, idx) => idx >= earlyLimit && t.pair_type === k);
+      if (lateIdx >= 0) {
+        const swapIdx = randUint32() % earlyLimit;
+        [ordered[swapIdx], ordered[lateIdx]] = [ordered[lateIdx], ordered[swapIdx]];
+      }
+    }
+  }
+
+  const repeatClones = [];
+  const usedRepeatCells = new Set();
+  const usedRepeatThemes = new Set();
+  for (const k of shuffle(keys)) {
+    const earlyCandidates = ordered
+      .map((t, idx) => ({ t, idx }))
+      .filter((x) => x.idx < earlyLimit && x.t.pair_type === k && !x.t.has_repeat_check);
+    if (earlyCandidates.length === 0) continue;
+    const pool = shuffle(earlyCandidates);
+    const chosen =
+      pool.find((x) => !usedRepeatCells.has(x.t.cell.id) && !usedRepeatThemes.has(x.t.cell.theme)) ||
+      pool.find((x) => !usedRepeatCells.has(x.t.cell.id)) ||
+      pool[0];
+    chosen.t.has_repeat_check = true;
+    chosen.t.repeat_group_id = chosen.t.pkey;
+    usedRepeatCells.add(chosen.t.cell.id);
+    usedRepeatThemes.add(chosen.t.cell.theme);
+    repeatClones.push({
+      cell: chosen.t.cell,
+      pair_type: chosen.t.pair_type,
+      pkey: chosen.t.pkey,
+      left_arm: chosen.t.right_arm,
+      right_arm: chosen.t.left_arm,
+      is_repeat_check: true,
+      has_repeat_check: false,
+      repeat_group_id: chosen.t.pkey,
+    });
+  }
+
+  // Insert each reversed repeat into the second half separated from its original by >= 6 trials
+  // and non-adjacent to other repeats.
+  for (const clone of shuffle(repeatClones)) {
+    const origIdx = ordered.findIndex((t) => !t.is_repeat_check && t.repeat_group_id === clone.repeat_group_id);
+    const minPos = Math.min(ordered.length, Math.max(origIdx + 7, Math.floor(ordered.length * 0.55)));
+    const validSlots = [];
+    for (let pos = minPos; pos <= ordered.length; pos++) {
+      const prevIsRep = pos > 0 && ordered[pos - 1].is_repeat_check;
+      const nextIsRep = pos < ordered.length && ordered[pos].is_repeat_check;
+      if (!prevIsRep && !nextIsRep) validSlots.push(pos);
+    }
+    let insertAt = ordered.length;
+    if (validSlots.length > 0) {
+      insertAt = validSlots[randUint32() % validSlots.length];
+    } else {
+      const fallbackMin = Math.min(ordered.length, origIdx + 5);
+      insertAt = fallbackMin + (randUint32() % Math.max(1, ordered.length - fallbackMin + 1));
+    }
+    ordered.splice(insertAt, 0, clone);
+  }
+
+  return ordered;
 }
 
 function updateSessionPreview() {
   const cells = getFilteredCells();
   const totalAvail = cells.length * 3;
-  const planned = Math.min(DEFAULT_TRIALS, totalAvail);
+  const primaryPlanned = Math.min(DEFAULT_TRIALS, totalAvail);
+  const planned = primaryPlanned + (primaryPlanned >= 12 ? REPEAT_CHECKS : 0);
   const info = getDisplayInfo();
   const autoScale = resolveAutoScale(info);
   const isLowResMobile = info.is_mobile_3x && (state.prefs.scale === '1x' || state.prefs.scale === '2x');
@@ -1630,50 +1785,122 @@ function computeDisplaySize(cell, useLoupe) {
   const info = getDisplayInfo();
   const dpr = info.dpr;
   const isInt = info.is_integer_dpr;
+  const d = isInt ? Math.max(1, Math.round(dpr)) : dpr;
   const mult = useLoupe ? 2 : 1;
 
-  let cssW = cell.w;
-  let cssH = cell.h;
+  let scaledW = cell.w * mult;
+  let scaledH = cell.h * mult;
+  let padW = scaledW;
+  let padH = scaledH;
+  let cssW = scaledW;
+  let cssH = scaledH;
   let note = '';
 
   if ((cell.scale === '3x_mobile' || cell.scale === '3x' || cell.scale === '2x') && dpr >= 1.5) {
-    cssW = (cell.w / dpr) * mult;
-    cssH = (cell.h / dpr) * mult;
+    scaledW = cell.w * mult;
+    scaledH = cell.h * mult;
+    if (isInt) {
+      // Pad backing canvas by 0..(d-1) background pixels so CSS dimensions are EXACT integers
+      // and backing pixels match physical device pixels 1:1 with zero fractional resampling.
+      padW = Math.ceil(scaledW / d) * d;
+      padH = Math.ceil(scaledH / d) * d;
+      cssW = padW / d;
+      cssH = padH / d;
+    } else {
+      padW = scaledW;
+      padH = scaledH;
+      cssW = Math.round((scaledW / dpr) * 100) / 100;
+      cssH = Math.round((scaledH / dpr) * 100) / 100;
+    }
     const cls = classifyTrialInspection(cell, info);
     if (mult === 2) note = '2× Loupe';
     else if (cls === 'mobile_lowres_inspection') note = 'Low-res inspection';
-  } else if (cell.scale === '1x' && isInt && Math.round(dpr) === 3) {
+  } else if (cell.scale === '1x' && isInt && d === 3) {
     const devScale = 2 * mult;
-    cssW = (cell.w * devScale) / 3;
-    cssH = (cell.h * devScale) / 3;
+    scaledW = cell.w * devScale;
+    scaledH = cell.h * devScale;
+    padW = Math.ceil(scaledW / 3) * 3;
+    padH = Math.ceil(scaledH / 3) * 3;
+    cssW = padW / 3;
+    cssH = padH / 3;
     note = mult === 2 ? '2× Loupe' : 'Low-res inspection';
-  } else if (cell.scale === '1x' && isInt && dpr >= 2) {
+  } else if (cell.scale === '1x' && isInt && d >= 2) {
+    const devScale = d * mult;
+    scaledW = cell.w * devScale;
+    scaledH = cell.h * devScale;
+    padW = scaledW;
+    padH = scaledH;
     cssW = cell.w * mult;
     cssH = cell.h * mult;
     note = mult === 2 ? '2× Loupe' : '';
   } else {
-    cssW = cell.w * mult;
-    cssH = cell.h * mult;
+    scaledW = cell.w * mult;
+    scaledH = cell.h * mult;
+    padW = scaledW;
+    padH = scaledH;
+    cssW = scaledW;
+    cssH = scaledH;
     note = mult === 2 ? '2× Loupe' : '';
   }
 
   return {
-    cssW: Math.round(cssW * 100) / 100,
-    cssH: Math.round(cssH * 100) / 100,
+    scaledW,
+    scaledH,
+    padW,
+    padH,
+    cssW,
+    cssH,
     note,
   };
 }
 
-function sizeSpecimenPair(cell, imgAId, imgBId, surfAId, surfBId, useLoupe) {
+function snapCanvasToDevicePixels(canvasEl) {
+  if (!canvasEl) return;
+  canvasEl.style.transform = '';
+  const info = getDisplayInfo();
+  if (!info.is_integer_dpr) return;
+  const rect = canvasEl.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return;
+  // Snap to exact integer CSS coordinates (which are exact integer device pixels on 1x/2x/3x
+  // displays and avoid half-CSS-pixel layer rounding in both WebKit and Blink).
+  const dx = Math.round(rect.left) - rect.left;
+  const dy = Math.round(rect.top) - rect.top;
+  if (Math.abs(dx) > 0.0005 || Math.abs(dy) > 0.0005) {
+    canvasEl.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+  }
+}
+
+function renderSpecimenToCanvas(canvasEl, img, cell, sz) {
+  if (!canvasEl || !cell) return;
+  canvasEl.width = sz.padW;
+  canvasEl.height = sz.padH;
+  canvasEl.style.width = sz.cssW + 'px';
+  canvasEl.style.height = sz.cssH + 'px';
+  const ctx = canvasEl.getContext('2d', { alpha: false });
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = cell.theme === 'dark' ? '#0a0a0a' : '#ffffff';
+  ctx.fillRect(0, 0, sz.padW, sz.padH);
+  if (img && img.naturalWidth > 0) {
+    ctx.drawImage(img, 0, 0, sz.scaledW, sz.scaledH);
+  }
+}
+
+function sizeSpecimenPair(cell, imgAId, imgBId, surfAId, surfBId, useLoupe, imA, imB) {
   const sz = computeDisplaySize(cell, useLoupe);
   const availW = Math.max(240, ($(surfAId).clientWidth || window.innerWidth) - 8);
   const isWide = sz.cssW > availW + 12;
-  for (const [imgId, surfId] of [[imgAId, surfAId], [imgBId, surfBId]]) {
+  const pairs = [
+    [imgAId, surfAId, imA],
+    [imgBId, surfBId, imB],
+  ];
+  for (const [imgId, surfId, im] of pairs) {
     const el = $(imgId);
-    el.style.width = sz.cssW + 'px';
-    el.style.height = sz.cssH + 'px';
     $(surfId).classList.toggle('is-wide', isWide);
+    renderSpecimenToCanvas(el, im, cell, sz);
   }
+  snapCanvasToDevicePixels($(imgAId));
+  snapCanvasToDevicePixels($(imgBId));
   return { sz, isWide };
 }
 
@@ -1681,7 +1908,16 @@ function applyCurrentSpecimenSizing() {
   if (!$('view-trial').classList.contains('hidden')) {
     const t = state.trials[state.idx];
     if (t) {
-      const { sz, isWide } = sizeSpecimenPair(t.cell, 'img-a', 'img-b', 'surface-a', 'surface-b', state.loupe2x);
+      const { sz, isWide } = sizeSpecimenPair(
+        t.cell,
+        'img-a',
+        'img-b',
+        'surface-a',
+        'surface-b',
+        state.loupe2x,
+        state.currentImgs.a,
+        state.currentImgs.b
+      );
       const pill = sz.note + (isWide ? (sz.note ? ' · swipe ↔' : 'swipe ↔') : '');
       $('scale-note-a').textContent = pill;
       $('scale-note-b').textContent = pill;
@@ -1695,7 +1931,16 @@ function applyCurrentSpecimenSizing() {
   if (!$('view-followup').classList.contains('hidden')) {
     const ans = state.followupQueue[state.followupIdx];
     if (ans && ans._cell) {
-      sizeSpecimenPair(ans._cell, 'fu-img-a', 'fu-img-b', 'fu-surface-a', 'fu-surface-b', false);
+      sizeSpecimenPair(
+        ans._cell,
+        'fu-img-a',
+        'fu-img-b',
+        'fu-surface-a',
+        'fu-surface-b',
+        false,
+        state.currentImgs.fuA,
+        state.currentImgs.fuB
+      );
     }
   }
 }
@@ -1715,31 +1960,6 @@ function updateDisplayBanner() {
   }
   applyCurrentSpecimenSizing();
   updateSessionPreview();
-}
-
-// Wait until an image is decoded AND committed to the visible display frame (2x rAF)
-function loadAndDecodeImg(imgEl, src) {
-  return new Promise((resolve) => {
-    let settled = false;
-    const done = () => {
-      if (settled) return;
-      settled = true;
-      resolve();
-    };
-    const afterLoad = () => {
-      if (typeof imgEl.decode === 'function') {
-        imgEl.decode().then(done).catch(done);
-      } else {
-        done();
-      }
-    };
-    imgEl.onload = afterLoad;
-    imgEl.onerror = done;
-    imgEl.src = src;
-    if (imgEl.complete && imgEl.naturalWidth > 0) {
-      afterLoad();
-    }
-  });
 }
 
 function waitTwoFrames() {
@@ -1773,15 +1993,18 @@ async function renderTrial(animate = true) {
   const themeClass = t.cell.theme === 'dark' ? 'dark' : 'light';
   $('surface-a').className = 'specimen-surface ' + themeClass;
   $('surface-b').className = 'specimen-surface ' + themeClass;
-  applyCurrentSpecimenSizing();
 
   // Start decoding both images in parallel & preload next 3 trials
   preloadUpcomingTrials(state.idx + 1, 3);
-  await Promise.all([
-    loadAndDecodeImg($('img-a'), t.cell.imgs[t.left_arm]),
-    loadAndDecodeImg($('img-b'), t.cell.imgs[t.right_arm]),
+  const [imA, imB] = await Promise.all([
+    loadDecodedImage(t.cell.imgs[t.left_arm]),
+    loadDecodedImage(t.cell.imgs[t.right_arm]),
   ]);
   if (token !== state.renderToken) return;
+
+  state.currentImgs.a = imA;
+  state.currentImgs.b = imB;
+  applyCurrentSpecimenSizing();
 
   if (animate) {
     const pg = $('pair-grid');
@@ -1790,9 +2013,11 @@ async function renderTrial(animate = true) {
     pg.classList.add('entering');
   }
 
-  // Start precision visibility-gated decision timer ONLY after both specimens are decoded & visibly painted
+  // Snap to exact integer device pixels after layout settles, then start precision timer
   await waitTwoFrames();
   if (token !== state.renderToken) return;
+  snapCanvasToDevicePixels($('img-a'));
+  snapCanvasToDevicePixels($('img-b'));
   loupeClock.start();
   loupeClock.pause();
   trialClock.start();
@@ -1809,8 +2034,9 @@ function goBackOneTrial() {
   if (prev) {
     const tPrev = state.trials[state.idx - 1];
     if (tPrev) {
-      state.seenPairKeys.delete(tPrev.pkey);
-      state.undonePicksByPkey.set(tPrev.pkey, prev.pick_arm);
+      if (!tPrev.is_repeat_check) state.seenPairKeys.delete(tPrev.pkey);
+      const undoKey = `${tPrev.pkey}::${tPrev.is_repeat_check ? 'rep' : 'pri'}`;
+      state.undonePicksByKey.set(undoKey, prev.pick_arm);
     }
   }
   state.idx = Math.max(0, state.idx - 1);
@@ -1837,12 +2063,13 @@ function recordPick(side, inputMethod = 'button') {
   const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
   const inspClass = classifyTrialInspection(t.cell, info);
-  const priorArm = state.undonePicksByPkey.get(t.pkey) || '';
+  const undoKey = `${t.pkey}::${t.is_repeat_check ? 'rep' : 'pri'}`;
+  const priorArm = state.undonePicksByKey.get(undoKey) || '';
   const wasUndone = Boolean(priorArm);
   const changedDecision = Boolean(priorArm && priorArm !== pickArm);
   if (changedDecision) state.changedDecisionCount++;
 
-  state.seenPairKeys.add(t.pkey);
+  if (!t.is_repeat_check) state.seenPairKeys.add(t.pkey);
   state.answers.push({
     trial_idx: state.answers.length,
     cell_id: t.cell.id,
@@ -1854,6 +2081,9 @@ function recordPick(side, inputMethod = 'button') {
     logical_px: Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10,
     inspection_class: inspClass,
     stimuli_version: STIMULI_VERSION,
+    is_repeat_check: Boolean(t.is_repeat_check),
+    has_repeat_check: Boolean(t.has_repeat_check),
+    repeat_group_id: t.repeat_group_id || '',
     used_loupe: Boolean(state.loupeUsedThisTrial),
     loupe_toggles: state.loupeTogglesThisTrial,
     loupe_active_ms: loupeActiveMs,
@@ -2029,13 +2259,17 @@ async function renderFollowupItem() {
     state.followupIdx + 1 >= state.followupQueue.length ? 'Finish & See Results' : 'Next';
 
   if (ans._cell) {
-    sizeSpecimenPair(ans._cell, 'fu-img-a', 'fu-img-b', 'fu-surface-a', 'fu-surface-b', false);
-    await Promise.all([
-      loadAndDecodeImg($('fu-img-a'), ans._cell.imgs[ans.left_arm]),
-      loadAndDecodeImg($('fu-img-b'), ans._cell.imgs[ans.right_arm]),
+    const [fuImA, fuImB] = await Promise.all([
+      loadDecodedImage(ans._cell.imgs[ans.left_arm]),
+      loadDecodedImage(ans._cell.imgs[ans.right_arm]),
     ]);
+    state.currentImgs.fuA = fuImA;
+    state.currentImgs.fuB = fuImB;
+    sizeSpecimenPair(ans._cell, 'fu-img-a', 'fu-img-b', 'fu-surface-a', 'fu-surface-b', false, fuImA, fuImB);
   }
   await waitTwoFrames();
+  snapCanvasToDevicePixels($('fu-img-a'));
+  snapCanvasToDevicePixels($('fu-img-b'));
   followupItemClock.start();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -2078,7 +2312,7 @@ function saveCurrentFollowupAndAdvance() {
 
   state.followupIdx++;
   if (state.followupIdx >= state.followupQueue.length) {
-    finishFollowupAndReveal(true);
+    finishFollowupAndReveal('completed');
   } else {
     renderFollowupItem();
   }
@@ -2087,11 +2321,15 @@ function saveCurrentFollowupAndAdvance() {
 function buildSubmissionPayload(completed, phase = 'primary') {
   return {
     schema_version: SCHEMA_VERSION,
+    study_design_version: STUDY_DESIGN_VERSION,
     stimuli_version: STIMULI_VERSION,
     submission_phase: phase,
     session_id: state.sessionId,
     completed: Boolean(completed),
     planned_trials: state.plannedTotal,
+    layout_orientation: 'vertical_stack',
+    followup_offered_count: state.followupOfferedCount,
+    followup_status: state.followupStatus,
     client: getDisplayInfo(),
     preferences: {
       language_filter: state.prefs.language,
@@ -2122,6 +2360,9 @@ function buildSubmissionPayload(completed, phase = 'primary') {
       logical_px: a.logical_px,
       inspection_class: a.inspection_class,
       stimuli_version: a.stimuli_version,
+      is_repeat_check: Boolean(a.is_repeat_check),
+      has_repeat_check: Boolean(a.has_repeat_check),
+      repeat_group_id: a.repeat_group_id || '',
       used_loupe: a.used_loupe,
       loupe_toggles: a.loupe_toggles,
       loupe_active_ms: a.loupe_active_ms,
@@ -2262,25 +2503,52 @@ function onPrimaryTrialsFinished(completed) {
     return;
   }
 
-  // Submit primary preference results INDEPENDENTLY before follow-up or reveal
-  const phase = state.followupOffered ? 'extended' : 'primary';
+  // Submit preference results immediately (merged server-side under session_id)
+  const phase = state.extendedRounds > 0 ? 'extended' : 'primary';
   const primaryPayload = buildSubmissionPayload(state.completedPrimary, phase);
   state.lastPayload = primaryPayload;
   submitSessionAutomatically(primaryPayload, true);
 
-  // Offer optional strictly-blinded qualitative follow-up BEFORE revealing identities
-  // (only on first pass, when >= 3 responses exist and follow-up hasn't been offered yet)
-  if (!state.followupOffered && state.answers.length >= 3) {
-    const candidates = selectFollowupCandidates(state.answers);
+  // Strictly blinded checkpoint: offer optional +12 unseen pairs BEFORE any unblinding!
+  if (completed) {
+    const remainingPairs = buildBalancedTrials(CONTINUE_TRIALS, true, false);
+    if (remainingPairs.length > 0) {
+      $('cp-title').textContent = state.extendedRounds === 0 ? 'Session saved' : 'Additional round saved';
+      $('cp-desc').textContent =
+        `Your ${state.answers.length} anonymized responses are saved. Would you like to compare ${remainingPairs.length} more unseen pairs while still blinded, or continue to finish and see your results?`;
+      $('btn-cp-more').textContent = `Continue (+${remainingPairs.length} More)`;
+      document.body.classList.remove('in-focused');
+      $('view-trial').classList.add('hidden');
+      $('view-checkpoint').classList.remove('hidden');
+      track('study_checkpoint_shown', {
+        trials: state.answers.length,
+        remaining: remainingPairs.length,
+        extended_rounds: state.extendedRounds,
+      });
+      return;
+    }
+  }
+
+  proceedToFollowupOrReveal();
+}
+
+function proceedToFollowupOrReveal() {
+  $('view-trial').classList.add('hidden');
+  $('view-checkpoint').classList.add('hidden');
+  document.body.classList.remove('in-focused');
+
+  // Offer optional strictly-blinded qualitative follow-up BEFORE revealing renderer identities
+  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check);
+  if (!state.followupOffered && primaryAnswers.length >= 3) {
+    const candidates = selectFollowupCandidates(primaryAnswers);
     if (candidates.length >= 3) {
       state.followupOffered = true;
+      state.followupOfferedCount = candidates.length;
       state.followupQueue = candidates;
       state.followupIdx = 0;
       $('fu-intro-desc').textContent =
         `Your ${state.answers.length} preferences are already saved. Before revealing the results, would you share what stood out on ${candidates.length} of your choices? (Optional, ~45 sec.)`;
       $('btn-fu-start').textContent = `Answer ${candidates.length} quick questions`;
-      document.body.classList.remove('in-focused');
-      $('view-trial').classList.add('hidden');
       $('view-followup-intro').classList.remove('hidden');
       track('study_followup_offered', { count: candidates.length, trials: state.answers.length });
       return;
@@ -2290,19 +2558,23 @@ function onPrimaryTrialsFinished(completed) {
   showUnblindedResults(false);
 }
 
-function finishFollowupAndReveal(didAnswer) {
+function finishFollowupAndReveal(status) {
   followupItemClock.pause();
   followupClock.pause();
+  state.followupStatus = status;
   $('view-followup-intro').classList.add('hidden');
   $('view-followup').classList.add('hidden');
   document.body.classList.remove('in-focused');
-  showUnblindedResults(didAnswer && state.followupResults.length > 0);
+  // Submit merged update whenever follow-up was offered so status, duration & abandonment are captured
+  showUnblindedResults(state.followupOffered);
 }
 
 function showUnblindedResults(resubmitWithFollowup) {
   sessionClock.pause();
+  state.revealed = true;
   document.body.classList.remove('in-focused');
   $('view-trial').classList.add('hidden');
+  $('view-checkpoint').classList.add('hidden');
   $('view-followup-intro').classList.add('hidden');
   $('view-followup').classList.add('hidden');
   $('view-results').classList.remove('hidden');
@@ -2313,6 +2585,8 @@ function showUnblindedResults(resubmitWithFollowup) {
     submitSessionAutomatically(payload, true);
   }
 
+  // Exclude hidden reversed-position consistency checks from primary win-rate summary
+  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check);
   const wins = { stock: 0, auto: 0, v2: 0, tie: 0 };
   const h2h = {
     stock_vs_auto: { label: 'Unified Auto vs Stock', a: 'auto', b: 'stock', wa: 0, wb: 0, tie: 0 },
@@ -2320,7 +2594,7 @@ function showUnblindedResults(resubmitWithFollowup) {
     auto_vs_v2: { label: 'AutoNeedV2 vs Unified Auto', a: 'v2', b: 'auto', wa: 0, wb: 0, tie: 0 },
   };
 
-  for (const a of state.answers) {
+  for (const a of primaryAnswers) {
     wins[a.pick_arm] = (wins[a.pick_arm] || 0) + 1;
     const row = h2h[a.pair_type];
     if (row) {
@@ -2330,7 +2604,7 @@ function showUnblindedResults(resubmitWithFollowup) {
     }
   }
 
-  const total = state.answers.length;
+  const total = primaryAnswers.length;
   const barItems = [
     ['AutoNeedV2', wins.v2, false],
     ['Unified Auto', wins.auto, false],
@@ -2363,37 +2637,41 @@ function showUnblindedResults(resubmitWithFollowup) {
   $('trials-tbody').innerHTML = state.answers
     .map(
       (a, idx) =>
-        `<tr><td>${idx + 1}</td><td>${a.cell_label}</td><td>${ARM_LABELS[a.left_arm]}</td><td>${ARM_LABELS[a.right_arm]}</td><td><strong>${ARM_LABELS[a.pick_arm]}</strong> (${a.pick_side})</td><td>${a.response_ms}</td></tr>`
+        `<tr><td>${idx + 1}${a.is_repeat_check ? ' *' : ''}</td><td>${a.cell_label}</td><td>${ARM_LABELS[a.left_arm]}</td><td>${ARM_LABELS[a.right_arm]}</td><td><strong>${ARM_LABELS[a.pick_arm]}</strong> (${a.pick_side})</td><td>${a.response_ms}</td></tr>`
     )
     .join('');
-
-  const remainingPairs = buildBalancedTrials(CONTINUE_TRIALS, true);
-  const moreBtn = $('btn-more-trials');
-  moreBtn.classList.toggle('hidden', remainingPairs.length === 0);
-  if (remainingPairs.length > 0) {
-    moreBtn.textContent = `Continue (+${remainingPairs.length} More)`;
-  }
 }
 
 function startSession(continueMore = false) {
-  const trials = buildBalancedTrials(continueMore ? CONTINUE_TRIALS : DEFAULT_TRIALS, continueMore);
+  if (continueMore && state.revealed) return;
+  const trials = buildBalancedTrials(
+    continueMore ? CONTINUE_TRIALS : DEFAULT_TRIALS,
+    continueMore,
+    !continueMore
+  );
   if (trials.length === 0) return;
   if (!continueMore) {
     state.sessionId = makeSessionId();
     state.completedPrimary = false;
+    state.revealed = false;
+    state.extendedRounds = 0;
     state.plannedTotal = trials.length;
     state.answers = [];
     state.seenPairKeys.clear();
-    state.undonePicksByPkey.clear();
+    state.undonePicksByKey.clear();
     state.undoCount = 0;
     state.changedDecisionCount = 0;
     state.followupOffered = false;
+    state.followupOfferedCount = 0;
+    state.followupStatus = 'not_offered';
     state.followupQueue = [];
     state.followupResults = [];
+    state.currentImgs = { a: null, b: null, fuA: null, fuB: null };
     sessionClock.start();
     followupClock.start();
     followupClock.pause();
   } else {
+    state.extendedRounds++;
     state.plannedTotal += trials.length;
     sessionClock.resume();
   }
@@ -2402,6 +2680,7 @@ function startSession(continueMore = false) {
   const info = getDisplayInfo();
   track(continueMore ? 'study_continue_more' : 'study_start', {
     stimuli_version: STIMULI_VERSION,
+    study_design_version: STUDY_DESIGN_VERSION,
     planned_trials: trials.length,
     language: state.prefs.language,
     scale: state.prefs.scale,
@@ -2412,6 +2691,7 @@ function startSession(continueMore = false) {
   });
   document.body.classList.add('in-focused');
   $('view-intro').classList.add('hidden');
+  $('view-checkpoint').classList.add('hidden');
   $('view-results').classList.add('hidden');
   $('view-followup-intro').classList.add('hidden');
   $('view-followup').classList.add('hidden');
@@ -2477,7 +2757,11 @@ $('profile-role').querySelectorAll('.chip').forEach((btn) => {
 });
 
 $('btn-start').addEventListener('click', () => startSession(false));
-$('btn-more-trials').addEventListener('click', () => startSession(true));
+$('btn-cp-more').addEventListener('click', () => startSession(true));
+$('btn-cp-finish').addEventListener('click', () => {
+  track('study_checkpoint_finish', { trials: state.answers.length, extended_rounds: state.extendedRounds });
+  proceedToFollowupOrReveal();
+});
 $('btn-restart').addEventListener('click', () => {
   $('view-results').classList.add('hidden');
   $('view-intro').classList.remove('hidden');
@@ -2545,11 +2829,11 @@ $('btn-fu-start').addEventListener('click', () => {
 });
 $('btn-fu-skip').addEventListener('click', () => {
   track('study_followup_skip', { stage: 'intro' });
-  finishFollowupAndReveal(false);
+  finishFollowupAndReveal('skipped_intro');
 });
 $('btn-fu-skip-rest').addEventListener('click', () => {
   track('study_followup_skip', { stage: 'mid', answered: state.followupResults.length });
-  finishFollowupAndReveal(state.followupResults.length > 0);
+  finishFollowupAndReveal('abandoned_mid');
 });
 $('btn-fu-next').addEventListener('click', () => saveCurrentFollowupAndAdvance());
 $('fu-custom-text').addEventListener('input', () => {

@@ -15,10 +15,18 @@ never conflated:
      Inspection Class, Language, Typeface, Polarity, and Reader Group.
   4. Inclusion/exclusion sensitivity checks (ties split 0.5 vs excluded;
      completed-only vs partial; integer-DPR vs fractional-DPR; fast-click filter).
-  5. Observed Interaction Timing & Behavioral Telemetry (median, IQR, P10-P90,
-     and participant-level distributions — background-tab time excluded; decision
-     speed is NOT interpreted as confidence without independent evidence).
-  6. Subjective Qualitative Preference & Rejection Attribution (Stock vs Optical
+  5. Sample-Position Preference & Viewing-Position Bias Diagnostics (Sample A vs B
+     rates, per-renderer & per-pair position-conditioned and position-balanced rates,
+     participant-level B-skew distribution — participants are NEVER discarded for
+     position bias).
+  6. Hidden Swapped-Position Consistency Analysis (renderer-consistent vs
+     position-locked vs partial-tie rates; repeat checks are excluded from
+     primary win-rate calculations).
+  7. Observed Interaction Timing, Behavioral Telemetry & Follow-Up Abandonment
+     (median, IQR, P10-P90, participant-level distributions, follow-up duration &
+     abandonment funnel — background-tab time excluded; decision speed is NOT
+     interpreted as confidence without independent evidence).
+  8. Subjective Qualitative Preference & Rejection Attribution (Stock vs Optical
      Compensation spotlight, plus breakdowns by renderer, typeface, language,
      rasterization size, and light/dark polarity).
 
@@ -95,12 +103,94 @@ def trial_stimuli_version(session: dict[str, Any], trial: dict[str, Any]) -> str
     return session_stimuli_version(session)
 
 
-def _session_rank(obj: dict[str, Any]) -> tuple[int, int, str]:
-    return (
-        len(obj.get("trials") or []),
-        len(obj.get("qualitative_followups") or []),
-        str(obj.get("submitted_at") or ""),
+PHASE_RANK = {"primary": 1, "extended": 2, "followup": 3}
+FOLLOWUP_STATUS_RANK = {"not_offered": 0, "skipped_intro": 1, "abandoned_mid": 2, "completed": 3}
+
+
+def session_design_version(session: dict[str, Any]) -> str:
+    dv = session.get("study_design_version")
+    if dv in ("v1", "v2.0", "v2.1"):
+        return str(dv)
+    if session.get("schema_version") == "clearstem-public-eval-v2":
+        trials = session.get("trials") or []
+        if any(t.get("is_repeat_check") for t in trials):
+            return "v2.1"
+        return "v2.0"
+    return "v1"
+
+
+def merge_session_records(prev: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
+    """Merge multiple phase submissions (primary / extended / followup) for the same session_id."""
+    if not prev:
+        return dict(incoming)
+    if not incoming:
+        return dict(prev)
+
+    # Order older -> newer by (submitted_at, n_trials, n_followups)
+    def order_key(obj: dict[str, Any]) -> tuple[str, int, int]:
+        return (
+            str(obj.get("submitted_at") or ""),
+            len(obj.get("trials") or []),
+            len(obj.get("qualitative_followups") or []),
+        )
+
+    old, new = (prev, incoming) if order_key(incoming) >= order_key(prev) else (incoming, prev)
+
+    old_phases = old.get("phases_seen") or ([old["submission_phase"]] if old.get("submission_phase") else [])
+    new_phases = new.get("phases_seen") or ([new["submission_phase"]] if new.get("submission_phase") else [])
+    phases_seen = list(dict.fromkeys([*old_phases, *new_phases]))
+
+    old_p = str(old.get("submission_phase") or "primary")
+    new_p = str(new.get("submission_phase") or "primary")
+    merged_phase = new_p if PHASE_RANK.get(new_p, 0) >= PHASE_RANK.get(old_p, 0) else old_p
+
+    old_trials = list(old.get("trials") or [])
+    new_trials = list(new.get("trials") or [])
+    merged_trials = new_trials if len(new_trials) >= len(old_trials) else old_trials
+
+    old_fu = list(old.get("qualitative_followups") or [])
+    new_fu = list(new.get("qualitative_followups") or [])
+    if old_fu and new_fu:
+        by_idx: dict[int, dict[str, Any]] = {}
+        for item in old_fu:
+            by_idx[int(item.get("trial_idx", len(by_idx)))] = item
+        for item in new_fu:
+            by_idx[int(item.get("trial_idx", len(by_idx)))] = item
+        merged_fu = list(by_idx.values())
+    else:
+        merged_fu = new_fu if len(new_fu) >= len(old_fu) else old_fu
+
+    old_st = str(old.get("followup_status") or "not_offered")
+    new_st = str(new.get("followup_status") or "not_offered")
+    merged_status = new_st if FOLLOWUP_STATUS_RANK.get(new_st, 0) >= FOLLOWUP_STATUS_RANK.get(old_st, 0) else old_st
+
+    old_t = old.get("timing") if isinstance(old.get("timing"), dict) else None
+    new_t = new.get("timing") if isinstance(new.get("timing"), dict) else None
+    merged_timing = None
+    if old_t or new_t:
+        a = old_t or {}
+        b = new_t or {}
+        keys = set(a.keys()) | set(b.keys())
+        merged_timing = {k: max(int(a.get(k) or 0), int(b.get(k) or 0)) for k in keys}
+
+    merged = dict(old)
+    merged.update(new)
+    merged["submission_phase"] = merged_phase
+    merged["phases_seen"] = phases_seen
+    merged["first_submitted_at"] = old.get("first_submitted_at") or old.get("submitted_at") or new.get("submitted_at")
+    merged["completed"] = bool(old.get("completed") or new.get("completed"))
+    merged["planned_trials"] = max(int(old.get("planned_trials") or 0), int(new.get("planned_trials") or 0))
+    merged["followup_offered_count"] = max(
+        int(old.get("followup_offered_count") or 0),
+        int(new.get("followup_offered_count") or 0),
     )
+    merged["followup_status"] = merged_status
+    merged["trials"] = merged_trials
+    if merged_timing is not None:
+        merged["timing"] = merged_timing
+    if merged_fu or "qualitative_followups" in merged:
+        merged["qualitative_followups"] = merged_fu
+    return merged
 
 
 def load_sessions(paths: list[pathlib.Path]) -> list[dict[str, Any]]:
@@ -111,11 +201,7 @@ def load_sessions(paths: list[pathlib.Path]) -> list[dict[str, Any]]:
                 for s in load_sessions([child]):
                     sid = str(s.get("session_id") or f"anon-{len(sessions_by_id)}")
                     prev = sessions_by_id.get(sid)
-                    if prev is None or _session_rank(s) >= _session_rank(prev):
-                        if prev and not s.get("qualitative_followups") and prev.get("qualitative_followups"):
-                            s = dict(s)
-                            s["qualitative_followups"] = prev["qualitative_followups"]
-                        sessions_by_id[sid] = s
+                    sessions_by_id[sid] = merge_session_records(prev, s) if prev else s
             continue
         text = p.read_text(encoding="utf-8").strip()
         if not text:
@@ -131,11 +217,7 @@ def load_sessions(paths: list[pathlib.Path]) -> list[dict[str, Any]]:
                 continue
             sid = str(obj.get("session_id") or f"anon-{len(sessions_by_id)}")
             prev = sessions_by_id.get(sid)
-            if prev is None or _session_rank(obj) >= _session_rank(prev):
-                if prev and not obj.get("qualitative_followups") and prev.get("qualitative_followups"):
-                    obj = dict(obj)
-                    obj["qualitative_followups"] = prev["qualitative_followups"]
-                sessions_by_id[sid] = obj
+            sessions_by_id[sid] = merge_session_records(prev, obj) if prev else obj
     return list(sessions_by_id.values())
 
 
@@ -145,6 +227,7 @@ def filter_sessions(
     completed_only: bool = True,
     integer_dpr_only: bool = False,
     exclude_lowres_mobile_inspection: bool = False,
+    exclude_repeat_checks: bool = True,
     min_response_ms: int = 0,
     min_trials: int = 1,
     stimuli_version: str = "all",
@@ -160,6 +243,7 @@ def filter_sessions(
             t
             for t in s.get("trials", [])
             if int(t.get("response_ms", 1000)) >= min_response_ms
+            and not (exclude_repeat_checks and bool(t.get("is_repeat_check")))
             and not (exclude_lowres_mobile_inspection and t.get("inspection_class") == "mobile_lowres_inspection")
             and (stimuli_version == "all" or trial_stimuli_version(s, t) == stimuli_version)
         ]
@@ -469,8 +553,298 @@ def raster_size_bucket(item: dict[str, Any]) -> str:
     return f"{sc} ({ppem}px)" if ppem else sc
 
 
+def binom_two_sided_p(k: int, n: int) -> float:
+    """Exact two-sided binomial p-value for H0: p = 0.5."""
+    if n <= 0:
+        return float("nan")
+    m = min(k, n - k)
+    if n <= 1000:
+        tail = sum(math.comb(n, i) for i in range(0, m + 1)) / (2.0**n)
+        return min(1.0, 2.0 * tail)
+    # Normal approximation with continuity correction for very large n
+    z = abs(k - 0.5 * n) - 0.5
+    if z <= 0:
+        return 1.0
+    sd = math.sqrt(0.25 * n)
+    return min(1.0, math.erfc(z / (sd * math.sqrt(2.0))))
+
+
+def fmt_pval(p: float) -> str:
+    if math.isnan(p):
+        return "—"
+    if p < 0.0001:
+        return "<0.0001"
+    return f"{p:.4f}"
+
+
+def display_layout_group(session: dict[str, Any]) -> str:
+    client = session.get("client") or {}
+    if client.get("is_mobile_3x") or client.get("display_mode") == "3x_mobile":
+        return "3x_mobile (vertical)"
+    dpr = float(client.get("dpr") or 1.0)
+    if dpr >= 1.65:
+        return "Desktop 2x+ (vertical)"
+    return "Desktop 1x (vertical)"
+
+
+def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
+    print("## 5. Sample-Position Preference & Viewing-Position Bias Diagnostics")
+    print(
+        "*(Primary non-repeat trials only. Participants exhibiting Sample A or Sample B position "
+        "preferences are **NOT** discarded; position effects are diagnosed and reported alongside "
+        "position-balanced win rates.)*"
+    )
+    print()
+
+    def side_counts(pairs: list[tuple[dict[str, Any], dict[str, Any]]]) -> tuple[int, int, int]:
+        a = sum(1 for _, t in pairs if t.get("pick_side") == "A")
+        b = sum(1 for _, t in pairs if t.get("pick_side") == "B")
+        ti = sum(1 for _, t in pairs if t.get("pick_side") == "tie")
+        return a, b, ti
+
+    all_pairs = [(s, t) for s in sessions for t in s.get("trials", [])]
+    if not all_pairs:
+        print("- No trials available for position-bias diagnostics.")
+        print()
+        return
+
+    print("### 5A. Sample A vs Sample B Choice Rate (Overall & Stratified)")
+    print("| Slice | Sample A | Sample B | Same (Tie) | B Share of Decided | Exact Binomial p |")
+    print("|---|---:|---:|---:|---:|---:|")
+
+    rows: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any]]]]] = [("Overall", all_pairs)]
+    for grp in sorted({display_layout_group(s) for s, _ in all_pairs}):
+        rows.append((f"Layout: {grp}", [(s, t) for s, t in all_pairs if display_layout_group(s) == grp]))
+    for im in ("card_tap", "button", "keyboard", "unknown"):
+        sub = [(s, t) for s, t in all_pairs if (t.get("input_method") or "unknown") == im]
+        if sub:
+            rows.append((f"Input: `{im}`", sub))
+    for pol in ("light", "dark"):
+        sub = [(s, t) for s, t in all_pairs if t.get("theme") == pol]
+        if sub:
+            rows.append((f"Polarity: {pol}", sub))
+    for dv in ("v1", "v2.0", "v2.1"):
+        sub = [(s, t) for s, t in all_pairs if session_design_version(s) == dv]
+        if sub:
+            rows.append((f"Design: `{dv}`", sub))
+
+    for label, subset in rows:
+        a, b, ti = side_counts(subset)
+        dec = a + b
+        b_share = (b / dec) if dec > 0 else float("nan")
+        pval = binom_two_sided_p(b, dec) if dec > 0 else float("nan")
+        print(f"| {label} | {a} | {b} | {ti} | **{fmt_pct(b_share)}** | {fmt_pval(pval)} |")
+    print()
+
+    # 5B. Participant-level distribution + RT by chosen side
+    part_b_rates: list[float] = []
+    n_skew_b = 0
+    n_skew_a = 0
+    rt_a: list[float] = []
+    rt_b: list[float] = []
+    rt_tie: list[float] = []
+    for s in sessions:
+        pa = pb = 0
+        for t in s.get("trials", []):
+            side = t.get("pick_side")
+            rm = t.get("response_ms")
+            if side == "A":
+                pa += 1
+                if isinstance(rm, (int, float)) and rm > 0:
+                    rt_a.append(float(rm))
+            elif side == "B":
+                pb += 1
+                if isinstance(rm, (int, float)) and rm > 0:
+                    rt_b.append(float(rm))
+            else:
+                if isinstance(rm, (int, float)) and rm > 0:
+                    rt_tie.append(float(rm))
+        if pa + pb >= 3:
+            br = pb / (pa + pb)
+            part_b_rates.append(br)
+            if br >= 0.75:
+                n_skew_b += 1
+            elif br <= 0.25:
+                n_skew_a += 1
+
+    print("### 5B. Participant-Level Position Skew & Side-Conditioned Decision Time")
+    if part_b_rates:
+        d_br = summarize_dist(part_b_rates)
+        print(
+            f"- **Participant B-choice rate (n={d_br['n']} with >=3 decided trials):** "
+            f"median **{fmt_pct(d_br['median'])}** (IQR {fmt_pct(d_br['q1'])}–{fmt_pct(d_br['q3'])}; "
+            f"min–max {fmt_pct(min(part_b_rates))}–{fmt_pct(max(part_b_rates))})"
+        )
+        print(
+            f"- **Strong single-side skew (observational, retained in analysis):** "
+            f"{n_skew_b}/{len(part_b_rates)} chose Sample B >=75% of the time; "
+            f"{n_skew_a}/{len(part_b_rates)} chose Sample A >=75% of the time."
+        )
+    print(f"- **Active decision time when picking Sample A (n={len(rt_a)}):** {fmt_dist_ms(summarize_dist(rt_a))}")
+    print(f"- **Active decision time when picking Sample B (n={len(rt_b)}):** {fmt_dist_ms(summarize_dist(rt_b))}")
+    if rt_tie:
+        print(f"- **Active decision time when picking Same/Tie (n={len(rt_tie)}):** {fmt_dist_ms(summarize_dist(rt_tie))}")
+    print()
+
+    # 5C. Per-renderer and per-pair win rates conditioned on A vs B position
+    print("### 5C. Win Rates Conditioned on Sample A vs Sample B Placement")
+    print("| Candidate | In Sample A (n) | Win Rate in A | In Sample B (n) | Win Rate in B | Shift (B − A) | Position-Balanced Rate |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
+    for arm in ARMS:
+        na = wa = ta = 0
+        nb = wb = tb = 0
+        for _, t in all_pairs:
+            pa = t.get("pick_arm")
+            if t.get("left_arm") == arm:
+                na += 1
+                if pa == arm:
+                    wa += 1
+                elif pa == "tie":
+                    ta += 1
+            elif t.get("right_arm") == arm:
+                nb += 1
+                if pa == arm:
+                    wb += 1
+                elif pa == "tie":
+                    tb += 1
+        ra = ((wa + 0.5 * ta) / na) if na > 0 else float("nan")
+        rb = ((wb + 0.5 * tb) / nb) if nb > 0 else float("nan")
+        shift = (rb - ra) if (not math.isnan(ra) and not math.isnan(rb)) else float("nan")
+        bal = (0.5 * (ra + rb)) if (not math.isnan(ra) and not math.isnan(rb)) else float("nan")
+        shift_s = "—" if math.isnan(shift) else f"{shift * 100:+5.1f} pp"
+        print(
+            f"| {ARM_NAMES[arm]} | {na} | {fmt_pct(ra)} | {nb} | {fmt_pct(rb)} | {shift_s} | **{fmt_pct(bal)}** |"
+        )
+    print()
+
+    print("| Pairwise Comparison | Target in A (n) | Win Rate in A | Target in B (n) | Win Rate in B | Position-Balanced Win Rate |")
+    print("|---|---:|---:|---:|---:|---:|")
+    for ptype, w_arm, l_arm, title in PAIR_SPECS:
+        na = wa = ta = 0
+        nb = wb = tb = 0
+        for _, t in all_pairs:
+            if t.get("pair_type") != ptype:
+                continue
+            pa = t.get("pick_arm")
+            if t.get("left_arm") == w_arm:
+                na += 1
+                if pa == w_arm:
+                    wa += 1
+                elif pa == "tie":
+                    ta += 1
+            elif t.get("right_arm") == w_arm:
+                nb += 1
+                if pa == w_arm:
+                    wb += 1
+                elif pa == "tie":
+                    tb += 1
+        ra = ((wa + 0.5 * ta) / na) if na > 0 else float("nan")
+        rb = ((wb + 0.5 * tb) / nb) if nb > 0 else float("nan")
+        bal = (0.5 * (ra + rb)) if (not math.isnan(ra) and not math.isnan(rb)) else float("nan")
+        print(f"| {title} | {na} | {fmt_pct(ra)} | {nb} | {fmt_pct(rb)} | **{fmt_pct(bal)}** |")
+    print()
+
+
+def print_consistency_section(sessions_with_repeats: list[dict[str, Any]]) -> None:
+    print("## 6. Hidden Swapped-Position Consistency Analysis")
+    print(
+        "*(Measures within-session preference stability across hidden repeated pairs presented with "
+        "reversed A/B positions. Repeated consistency checks are excluded from primary win-rate tables above.)*"
+    )
+    print()
+
+    matched: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
+    for s in sessions_with_repeats:
+        trials = s.get("trials") or []
+        originals_by_gid: dict[str, dict[str, Any]] = {}
+        originals_by_key: dict[tuple[str, str], dict[str, Any]] = {}
+        repeats: list[dict[str, Any]] = []
+        for t in trials:
+            if t.get("is_repeat_check"):
+                repeats.append(t)
+            else:
+                gid = str(t.get("repeat_group_id") or "")
+                if gid:
+                    originals_by_gid[gid] = t
+                originals_by_key[(str(t.get("cell_id") or ""), str(t.get("pair_type") or ""))] = t
+        for rep in repeats:
+            gid = str(rep.get("repeat_group_id") or "")
+            orig = originals_by_gid.get(gid) or originals_by_key.get(
+                (str(rep.get("cell_id") or ""), str(rep.get("pair_type") or ""))
+            )
+            if orig and orig.get("left_arm") == rep.get("right_arm") and orig.get("right_arm") == rep.get("left_arm"):
+                matched.append((s, orig, rep))
+
+    if not matched:
+        print("- No hidden swapped-position consistency checks recorded in this dataset yet (introduced in `v2.1`).")
+        print()
+        return
+
+    def classify(orig: dict[str, Any], rep: dict[str, Any]) -> str:
+        p1, p2 = orig.get("pick_arm"), rep.get("pick_arm")
+        if p1 == "tie" and p2 == "tie":
+            return "both_tie"
+        if p1 == "tie" or p2 == "tie":
+            return "partial_tie"
+        if p1 == p2:
+            return "renderer_consistent"
+        return "position_locked"
+
+    def summarize_group(items: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]) -> dict[str, Any]:
+        c = Counter(classify(o, r) for _, o, r in items)
+        n = len(items)
+        dec = c["renderer_consistent"] + c["position_locked"]
+        parts = {str(s.get("session_id") or "") for s, _, _ in items}
+        return {
+            "n": n,
+            "n_part": len(parts),
+            "rc": c["renderer_consistent"],
+            "pl": c["position_locked"],
+            "bt": c["both_tie"],
+            "pt": c["partial_tie"],
+            "dec_rate": (c["renderer_consistent"] / dec) if dec > 0 else float("nan"),
+            "all_consistent_rate": ((c["renderer_consistent"] + c["both_tie"]) / n) if n > 0 else float("nan"),
+        }
+
+    print("| Slice | Participants | Reversed Pairs | Renderer-Consistent | Position-Locked | Both Same | Partial Tie | Decided Consistency |")
+    print("|---|---:|---:|---:|---:|---:|---:|---:|")
+    slices: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]]] = [("Overall", matched)]
+    for ptype, _, _, title in PAIR_SPECS:
+        sub = [x for x in matched if x[1].get("pair_type") == ptype]
+        if sub:
+            slices.append((title, sub))
+    for grp in sorted({display_layout_group(s) for s, _, _ in matched}):
+        sub = [x for x in matched if display_layout_group(x[0]) == grp]
+        if sub:
+            slices.append((f"Layout: {grp}", sub))
+
+    for label, sub in slices:
+        st = summarize_group(sub)
+        print(
+            f"| {label} | {st['n_part']} | {st['n']} | {st['rc']} | {st['pl']} | {st['bt']} | {st['pt']} | **{fmt_pct(st['dec_rate'])}** |"
+        )
+    print()
+
+    # Participant-level consistency summary
+    by_part: dict[str, list[str]] = defaultdict(list)
+    for s, o, r in matched:
+        by_part[str(s.get("session_id") or "")].append(classify(o, r))
+    part_rates = []
+    for cls_list in by_part.values():
+        dec = sum(1 for x in cls_list if x in ("renderer_consistent", "position_locked"))
+        if dec > 0:
+            part_rates.append(sum(1 for x in cls_list if x == "renderer_consistent") / dec)
+    if part_rates:
+        d_pr = summarize_dist(part_rates)
+        print(
+            f"- **Participant-level decided consistency (n={d_pr['n']}):** "
+            f"median **{fmt_pct(d_pr['median'])}** (IQR {fmt_pct(d_pr['q1'])}–{fmt_pct(d_pr['q3'])})"
+        )
+        print()
+
+
 def print_timing_section(sessions: list[dict[str, Any]]) -> None:
-    print("## 5. Observed Interaction Timing & Behavioral Telemetry (Observed Behavior Only)")
+    print("## 7. Observed Interaction Timing, Behavioral Telemetry & Follow-Up Abandonment (Observed Behavior Only)")
     print(
         "*(Strictly separate from subjective preference reasons, objective fidelity, and legibility. "
         "Active timing starts after both specimens decode & paint and excludes hidden/background-tab time. "
@@ -588,9 +962,73 @@ def print_timing_section(sessions: list[dict[str, Any]]) -> None:
         )
     print()
 
+    # 7B. Qualitative Follow-Up Duration & Abandonment Funnel
+    offered_sessions: list[dict[str, Any]] = []
+    fu_status_counts: Counter[str] = Counter()
+    fu_item_ms: list[float] = []
+    fu_total_ms_completed: list[float] = []
+    fu_to_primary_ratios: list[float] = []
+    for s in sessions:
+        if s.get("schema_version") != "clearstem-public-eval-v2":
+            continue
+        fus = s.get("qualitative_followups") or []
+        offered_n = int(s.get("followup_offered_count") or 0)
+        raw_st = str(s.get("followup_status") or "not_offered")
+        if raw_st == "not_offered" and fus:
+            # Backward compat with v2.0 sessions before explicit followup_status field
+            raw_st = "completed"
+            offered_n = max(offered_n, len(fus))
+        elif raw_st == "not_offered" and offered_n == 0 and len(s.get("trials") or []) >= 3:
+            # Legacy v2.0 session that finished without submitting followups
+            raw_st = "skipped_intro"
+        if raw_st != "not_offered" or offered_n > 0 or fus:
+            offered_sessions.append(s)
+            fu_status_counts[raw_st] += 1
+            for f in fus:
+                am = f.get("active_ms")
+                if isinstance(am, (int, float)) and am > 0:
+                    fu_item_ms.append(float(am))
+            t_dict = s.get("timing") or {}
+            fu_ms = float(t_dict.get("followup_active_ms") or 0)
+            tr_ms = float(t_dict.get("trials_active_ms") or 0)
+            if fu_ms > 0:
+                fu_total_ms_completed.append(fu_ms)
+                if tr_ms > 0:
+                    fu_to_primary_ratios.append(fu_ms / tr_ms)
+
+    if offered_sessions:
+        n_off = len(offered_sessions)
+        n_comp = fu_status_counts["completed"]
+        n_mid = fu_status_counts["abandoned_mid"]
+        n_skip = fu_status_counts["skipped_intro"]
+        n_started = n_comp + n_mid
+        overall_abandon = 100.0 * (n_skip + n_mid) / n_off if n_off else 0.0
+        mid_dropoff = 100.0 * n_mid / n_started if n_started else 0.0
+        print("### Qualitative Follow-Up Duration & Abandonment Funnel")
+        print(
+            f"- **Offered to:** {n_off} v2 sessions → **Completed:** {n_comp} ({100.0 * n_comp / n_off:.1f}%), "
+            f"**Abandoned mid-way:** {n_mid} ({100.0 * n_mid / n_off:.1f}%), "
+            f"**Skipped at intro:** {n_skip} ({100.0 * n_skip / n_off:.1f}%)"
+        )
+        print(
+            f"- **Abandonment rates:** {overall_abandon:.1f}% overall non-completion; "
+            f"{mid_dropoff:.1f}% mid-flow drop-off among starters ({n_started} started)."
+        )
+        if fu_total_ms_completed:
+            print(f"- **Total active follow-up duration (n={len(fu_total_ms_completed)}):** {fmt_dist_ms(summarize_dist(fu_total_ms_completed))}")
+        if fu_item_ms:
+            print(f"- **Per-item active follow-up duration (n={len(fu_item_ms)}):** {fmt_dist_ms(summarize_dist(fu_item_ms))}")
+        if fu_to_primary_ratios:
+            d_rat = summarize_dist(fu_to_primary_ratios)
+            print(
+                f"- **Follow-up / primary active time ratio (n={d_rat['n']}):** "
+                f"median **{d_rat['median']:.2f}×** (IQR {d_rat['q1']:.2f}×–{d_rat['q3']:.2f}×)"
+            )
+        print()
+
 
 def print_qualitative_section(sessions: list[dict[str, Any]]) -> None:
-    print("## 6. Subjective Qualitative Preference & Rejection Attribution (Subjective Reasons Only)")
+    print("## 8. Subjective Qualitative Preference & Rejection Attribution (Subjective Reasons Only)")
     print(
         "*(Collected strictly BEFORE unblinding renderer identities; kept strictly separate from "
         "observed interaction timing, objective pixel/metric fidelity, and actual legibility measurements.)*"
@@ -636,7 +1074,7 @@ def print_qualitative_section(sessions: list[dict[str, Any]]) -> None:
             if {f.get("preferred_arm"), f.get("rejected_arm")} == {"auto", "v2"}
         ]
 
-        print("### 6A. Why Participants Prefer Stock vs Optical Compensation")
+        print("### 8A. Why Participants Prefer Stock vs Optical Compensation")
         for heading, group in [
             ("When Stock Won (over Auto or AutoNeedV2)", stock_vs_opt_stock_wins),
             ("When Optical Compensation Won (Auto or AutoNeedV2 over Stock)", stock_vs_opt_opt_wins),
@@ -675,8 +1113,8 @@ def print_qualitative_section(sessions: list[dict[str, Any]]) -> None:
             print(f"- **Where these choices occurred:** {top_ctx}")
             print()
 
-        # 6B. Attribution by Renderer
-        print("### 6B. Attribution Aggregated by Renderer")
+        # 8B. Attribution by Renderer
+        print("### 8B. Attribution Aggregated by Renderer")
         print("| Renderer | Preferred (n) | Top Reasons Chosen | Rejected (n) | Top Reasons Rejected |")
         print("|---|---:|---|---:|---|")
         for arm in ARMS:
@@ -690,8 +1128,8 @@ def print_qualitative_section(sessions: list[dict[str, Any]]) -> None:
             )
         print()
 
-        # 6C. Attribution by Typeface, Language, Rasterization Size, and Polarity
-        print("### 6C. Attribution by Typeface, Language, Rasterization Size, and Polarity")
+        # 8C. Attribution by Typeface, Language, Rasterization Size, and Polarity
+        print("### 8C. Attribution by Typeface, Language, Rasterization Size, and Polarity")
         print("| Dimension | Group | Outcome | N | Top Preferred Reasons | Top Rejection Reasons |")
         print("|---|---|---|---:|---|---|")
         dim_extractors = [
@@ -724,7 +1162,7 @@ def print_qualitative_section(sessions: list[dict[str, Any]]) -> None:
         print()
 
         if custom_notes:
-            print("### 6D. Sample Optional Custom Notes (Sanitized, <=240 chars)")
+            print("### 8D. Sample Optional Custom Notes (Sanitized, <=240 chars)")
             for _, f in custom_notes[:10]:
                 pref_lbl = ARM_NAMES.get(str(f.get("preferred_arm")), str(f.get("preferred_arm")))
                 rej_lbl = ARM_NAMES.get(str(f.get("rejected_arm")), str(f.get("rejected_arm")))
@@ -768,12 +1206,16 @@ def print_report(
     print()
     n_raw = len(sessions)
     n_trials_raw = sum(len(s["trials"]) for s in sessions)
+    n_repeat_raw = sum(1 for s in sessions for t in s["trials"] if t.get("is_repeat_check"))
+    n_primary_raw = n_trials_raw - n_repeat_raw
     n_completed = sum(1 for s in sessions if s.get("completed"))
     n_int_dpr = sum(1 for s in sessions if (s.get("client") or {}).get("is_integer_dpr", True))
     ver_counts = Counter(session_stimuli_version(s) for s in sessions)
     ver_txt = ", ".join(f"`{k}`={v}" for k, v in sorted(ver_counts.items()))
-    print(f"- **Loaded unique participant sessions:** {n_raw} ({n_completed} completed, {n_int_dpr} integer-DPR; stimuli: {ver_txt})")
-    print(f"- **Total trials across loaded sessions:** {n_trials_raw}")
+    des_counts = Counter(session_design_version(s) for s in sessions)
+    des_txt = ", ".join(f"`{k}`={v}" for k, v in sorted(des_counts.items()))
+    print(f"- **Loaded unique participant sessions (merged by `session_id`):** {n_raw} ({n_completed} completed, {n_int_dpr} integer-DPR; stimuli: {ver_txt}; design: {des_txt})")
+    print(f"- **Total trials across loaded sessions:** {n_primary_raw} primary trials + {n_repeat_raw} hidden consistency checks (repeat checks excluded from primary win rates)")
     if stimuli_version != "all":
         print(f"- **Active stimuli filter:** `{stimuli_version}`")
     print()
@@ -783,6 +1225,16 @@ def print_report(
         completed_only=True,
         integer_dpr_only=True,
         exclude_lowres_mobile_inspection=True,
+        exclude_repeat_checks=True,
+        min_trials=3,
+        stimuli_version=stimuli_version,
+    )
+    primary_with_repeats = filter_sessions(
+        sessions,
+        completed_only=True,
+        integer_dpr_only=True,
+        exclude_lowres_mobile_inspection=True,
+        exclude_repeat_checks=False,
         min_trials=3,
         stimuli_version=stimuli_version,
     )
@@ -791,12 +1243,21 @@ def print_report(
             sessions,
             completed_only=False,
             integer_dpr_only=False,
+            exclude_repeat_checks=True,
+            min_trials=1,
+            stimuli_version=stimuli_version,
+        )
+        primary_with_repeats = filter_sessions(
+            sessions,
+            completed_only=False,
+            integer_dpr_only=False,
+            exclude_repeat_checks=False,
             min_trials=1,
             stimuli_version=stimuli_version,
         )
         cohort_name = "All Available Sessions (Fallback)"
     else:
-        cohort_name = "Primary Cohort (Completed · Integer DPR · Native Reading Sizes · Ties Split 0.5)"
+        cohort_name = "Primary Cohort (Completed · Integer DPR · Native Reading Sizes · Primary Trials Only · Ties Split 0.5)"
 
     print(f"## 1. Headline Pairwise Aesthetic Preference — {cohort_name}")
     print(f"*(Whole-participant cluster bootstrap, {n_boot:,} resamples, 95% CI)*")
@@ -918,6 +1379,8 @@ def print_report(
         )
     print()
 
+    print_position_bias_section(primary)
+    print_consistency_section(primary_with_repeats)
     print_timing_section(primary)
     print_qualitative_section(primary)
 
@@ -959,12 +1422,15 @@ def run_self_test() -> None:
         loupe_trials = 0
         trials_ms = 0
 
-        for cid, lang, tf, sc, ppem, theme in cell_specs:
+        for cell_idx, (cid, lang, tf, sc, ppem, theme) in enumerate(cell_specs):
             for ptype, a1, a2 in [
                 ("stock_vs_auto", "stock", "auto"),
                 ("stock_vs_v2", "stock", "v2"),
                 ("auto_vs_v2", "auto", "v2"),
             ]:
+                # Exact 50/50 counterbalancing per pairing in v2.1
+                swap = (cell_idx % 2 == 1)
+                la, ra = (a2, a1) if swap else (a1, a2)
                 r = rng.random()
                 if ptype == "stock_vs_auto":
                     pick = "auto" if r < 0.62 else ("stock" if r < 0.90 else "tie")
@@ -1004,9 +1470,9 @@ def run_self_test() -> None:
                     "used_loupe": used_loupe,
                     "theme": theme,
                     "pair_type": ptype,
-                    "left_arm": a1,
-                    "right_arm": a2,
-                    "pick_side": "A" if pick == a1 else ("B" if pick == a2 else "tie"),
+                    "left_arm": la,
+                    "right_arm": ra,
+                    "pick_side": "A" if pick == la else ("B" if pick == ra else "tie"),
                     "pick_arm": pick,
                     "note_tag": note,
                     "response_ms": rm,
@@ -1015,17 +1481,56 @@ def run_self_test() -> None:
                     tr.update(
                         {
                             "stimuli_version": "v2",
+                            "is_repeat_check": False,
+                            "has_repeat_check": False,
+                            "repeat_group_id": "",
                             "hidden_ms": rng.randint(0, 5000) if idx % 9 == 0 else 0,
                             "loupe_toggles": 2 if used_loupe else 0,
                             "loupe_active_ms": loupe_ms,
                             "was_undone_and_revisited": was_undone,
                             "decision_changed": changed,
-                            "prior_pick_arm": (a2 if pick == a1 else a1) if changed else (pick if was_undone else ""),
+                            "prior_pick_arm": (ra if pick == la else la) if changed else (pick if was_undone else ""),
                             "input_method": "card_tap" if dpr >= 3 else "keyboard",
                         }
                     )
                 trials.append(tr)
                 idx += 1
+
+        # Add 3 hidden reversed-position consistency checks for v2.1 sessions
+        if not is_v1:
+            for p_i, ptype in enumerate(("stock_vs_auto", "stock_vs_v2", "auto_vs_v2")):
+                orig = next((t for t in trials if t["pair_type"] == ptype and not t["is_repeat_check"]), None)
+                if orig:
+                    gid = f"{orig['cell_id']}::{ptype}"
+                    orig["has_repeat_check"] = True
+                    orig["repeat_group_id"] = gid
+                    # 80% renderer-consistent, 20% position-locked
+                    consistent = rng.random() < 0.80
+                    if orig["pick_arm"] == "tie":
+                        rep_arm = "tie"
+                        rep_side = "tie"
+                    elif consistent:
+                        rep_arm = orig["pick_arm"]
+                        rep_side = "B" if orig["pick_side"] == "A" else "A"
+                    else:
+                        rep_side = orig["pick_side"]
+                        rep_arm = orig["right_arm"] if rep_side == "A" else orig["left_arm"]
+                    rep = dict(orig)
+                    rep.update(
+                        {
+                            "trial_idx": idx,
+                            "left_arm": orig["right_arm"],
+                            "right_arm": orig["left_arm"],
+                            "pick_side": rep_side,
+                            "pick_arm": rep_arm,
+                            "is_repeat_check": True,
+                            "has_repeat_check": False,
+                            "repeat_group_id": gid,
+                            "response_ms": rng.randint(1200, 4500),
+                        }
+                    )
+                    trials.append(rep)
+                    idx += 1
 
         if not is_v1:
             # Synthesize 4 blinded qualitative follow-ups including both Stock wins & Auto/V2 wins
@@ -1081,7 +1586,21 @@ def run_self_test() -> None:
         }
         if not is_v1:
             fu_ms = sum(f["active_ms"] for f in followups)
+            sess["study_design_version"] = "v2.1"
             sess["stimuli_version"] = "v2"
+            sess["layout_orientation"] = "vertical_stack"
+            sess["followup_offered_count"] = 4
+            if pid % 5 == 1:
+                sess["followup_status"] = "skipped_intro"
+                sess["qualitative_followups"] = []
+                fu_ms = 0
+            elif pid % 5 == 2:
+                sess["followup_status"] = "abandoned_mid"
+                sess["qualitative_followups"] = followups[:2]
+                fu_ms = sum(f["active_ms"] for f in sess["qualitative_followups"])
+            else:
+                sess["followup_status"] = "completed"
+                sess["qualitative_followups"] = followups
             sess["submission_phase"] = "followup"
             sess["timing"] = {
                 "total_active_session_ms": trials_ms + fu_ms + 3200,
@@ -1093,8 +1612,15 @@ def run_self_test() -> None:
                 "loupe_trial_count": loupe_trials,
                 "loupe_total_active_ms": loupe_total,
             }
-            sess["qualitative_followups"] = followups
         synth_sessions.append(sess)
+
+    # Verify session merging across split primary + followup records without double counting
+    dup_test = merge_session_records(
+        {**synth_sessions[-1], "submission_phase": "primary", "qualitative_followups": []},
+        synth_sessions[-1],
+    )
+    assert set(dup_test["phases_seen"]) == {"primary", "followup"}
+    assert len(dup_test["trials"]) == len(synth_sessions[-1]["trials"])
 
     print_report(synth_sessions, n_boot=2000, label="SYNTHETIC SELF-TEST ONLY — NOT HUMAN DATA")
 

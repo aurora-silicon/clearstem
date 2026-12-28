@@ -8,8 +8,10 @@ export async function onRequestGet({ env }) {
       ok: true,
       service: 'clearstem-public-eval',
       schema_version: 'clearstem-public-eval-v2',
+      study_design_version: 'v2.1',
       supported_schemas: ['clearstem-public-eval-v1', 'clearstem-public-eval-v2'],
       stimuli_version: 'v2',
+      session_merge: true,
       kv_bound: kvBound,
     }),
     {
