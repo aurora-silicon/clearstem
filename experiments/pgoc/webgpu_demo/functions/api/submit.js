@@ -9,7 +9,7 @@
 
 const MAX_BODY_BYTES = 128 * 1024;
 const ALLOWED_SCHEMAS = new Set(['clearstem-public-eval-v1', 'clearstem-public-eval-v2']);
-const ALLOWED_DESIGN_VERSIONS = new Set(['v1', 'v2.0', 'v2.1']);
+const ALLOWED_DESIGN_VERSIONS = new Set(['v1', 'v2.0', 'v2.1', 'v2.2']);
 const ALLOWED_STIMULI_VERSIONS = new Set(['v1', 'v2']);
 const ALLOWED_PHASES = new Set(['primary', 'followup', 'extended']);
 const ALLOWED_LAYOUTS = new Set(['vertical_stack', 'side_by_side', 'unknown']);
@@ -251,7 +251,8 @@ export function validateAndSanitize(raw) {
       t.hidden_ms !== undefined ||
       t.loupe_active_ms !== undefined ||
       t.decision_changed !== undefined ||
-      t.is_repeat_check !== undefined
+      t.is_repeat_check !== undefined ||
+      t.is_identical_control !== undefined
     ) {
       trialObj.hidden_ms = Math.round(clampNum(t.hidden_ms, 0, 3600000, 0));
       trialObj.loupe_toggles = Math.round(clampNum(t.loupe_toggles, 0, 200, 0));
@@ -262,6 +263,7 @@ export function validateAndSanitize(raw) {
       trialObj.input_method = inputMethod;
       trialObj.is_repeat_check = Boolean(t.is_repeat_check);
       trialObj.has_repeat_check = Boolean(t.has_repeat_check);
+      trialObj.is_identical_control = Boolean(t.is_identical_control);
       trialObj.repeat_group_id = sanitizeString(t.repeat_group_id || '', 96);
     }
 
@@ -483,7 +485,8 @@ export async function onRequestPost({ request, env }) {
   }
   const finalRecord = existing ? mergeSessionRecords(existing, record) : record;
   const nRepeatChecks = finalRecord.trials.filter((t) => Boolean(t.is_repeat_check)).length;
-  const nPrimaryTrials = finalRecord.trials.length - nRepeatChecks;
+  const nIdenticalControls = finalRecord.trials.filter((t) => Boolean(t.is_identical_control)).length;
+  const nPrimaryTrials = finalRecord.trials.length - nRepeatChecks - nIdenticalControls;
 
   try {
     await kv.put(key, JSON.stringify(finalRecord), {
@@ -502,6 +505,7 @@ export async function onRequestPost({ request, env }) {
         n_trials: finalRecord.trials.length,
         n_primary_trials: nPrimaryTrials,
         n_repeat_checks: nRepeatChecks,
+        n_identical_controls: nIdenticalControls,
         n_followups: (finalRecord.qualitative_followups || []).length,
         completed: finalRecord.completed,
       },
@@ -533,6 +537,7 @@ export async function onRequestPost({ request, env }) {
       n_trials: finalRecord.trials.length,
       n_primary_trials: nPrimaryTrials,
       n_repeat_checks: nRepeatChecks,
+      n_identical_controls: nIdenticalControls,
       n_followups: (finalRecord.qualitative_followups || []).length,
     },
     existing ? 200 : 201

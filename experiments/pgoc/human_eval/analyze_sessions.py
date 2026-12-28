@@ -109,14 +109,22 @@ FOLLOWUP_STATUS_RANK = {"not_offered": 0, "skipped_intro": 1, "abandoned_mid": 2
 
 def session_design_version(session: dict[str, Any]) -> str:
     dv = session.get("study_design_version")
-    if dv in ("v1", "v2.0", "v2.1"):
+    if dv in ("v1", "v2.0", "v2.1", "v2.2"):
         return str(dv)
     if session.get("schema_version") == "clearstem-public-eval-v2":
         trials = session.get("trials") or []
+        if any(is_identical_control_trial(t) for t in trials):
+            return "v2.2"
         if any(t.get("is_repeat_check") for t in trials):
             return "v2.1"
         return "v2.0"
     return "v1"
+
+
+def is_identical_control_trial(t: dict[str, Any]) -> bool:
+    return bool(t.get("is_identical_control")) or t.get("pair_type") == "identical_control" or (
+        bool(t.get("left_arm")) and t.get("left_arm") == t.get("right_arm")
+    )
 
 
 def merge_session_records(prev: dict[str, Any], incoming: dict[str, Any]) -> dict[str, Any]:
@@ -228,6 +236,7 @@ def filter_sessions(
     integer_dpr_only: bool = False,
     exclude_lowres_mobile_inspection: bool = False,
     exclude_repeat_checks: bool = True,
+    exclude_identical_controls: bool = True,
     min_response_ms: int = 0,
     min_trials: int = 1,
     stimuli_version: str = "all",
@@ -244,6 +253,7 @@ def filter_sessions(
             for t in s.get("trials", [])
             if int(t.get("response_ms", 1000)) >= min_response_ms
             and not (exclude_repeat_checks and bool(t.get("is_repeat_check")))
+            and not (exclude_identical_controls and is_identical_control_trial(t))
             and not (exclude_lowres_mobile_inspection and t.get("inspection_class") == "mobile_lowres_inspection")
             and (stimuli_version == "all" or trial_stimuli_version(s, t) == stimuli_version)
         ]
@@ -588,11 +598,11 @@ def display_layout_group(session: dict[str, Any]) -> str:
 
 
 def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
-    print("## 5. Sample-Position Preference & Viewing-Position Bias Diagnostics")
+    print("## 5. Sample-Position Preference, Tie Rates & Viewing-Position Bias (By Display Scale)")
     print(
-        "*(Primary non-repeat trials only. Participants exhibiting Sample A or Sample B position "
-        "preferences are **NOT** discarded; position effects are diagnosed and reported alongside "
-        "position-balanced win rates.)*"
+        "*(Primary non-control trials only. Participants exhibiting Sample A or Sample B position "
+        "preferences or high tie rates are **NOT** automatically excluded; effects are diagnosed "
+        "by display scale and reported alongside position-balanced win rates.)*"
     )
     print()
 
@@ -608,14 +618,18 @@ def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
         print()
         return
 
-    print("### 5A. Sample A vs Sample B Choice Rate (Overall & Stratified)")
-    print("| Slice | Sample A | Sample B | Same (Tie) | B Share of Decided | Exact Binomial p |")
-    print("|---|---:|---:|---:|---:|---:|")
+    print("### 5A. Sample A vs Sample B Choice Rate & Tie Rate (Overall & Stratified by Scale)")
+    print("| Slice | Sample A | Sample B | Same (Tie) | Tie Rate | B Share of Decided | Exact Binomial p |")
+    print("|---|---:|---:|---:|---:|---:|---:|")
 
     rows: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any]]]]] = [("Overall", all_pairs)]
+    for sc in ("1x", "2x", "3x", "3x_mobile"):
+        sub = [(s, t) for s, t in all_pairs if t.get("scale") == sc]
+        if sub:
+            rows.append((f"Display Scale: `{sc}`", sub))
     for grp in sorted({display_layout_group(s) for s, _ in all_pairs}):
         rows.append((f"Layout: {grp}", [(s, t) for s, t in all_pairs if display_layout_group(s) == grp]))
-    for im in ("card_tap", "button", "keyboard", "unknown"):
+    for im in ("button", "keyboard", "card_tap", "unknown"):
         sub = [(s, t) for s, t in all_pairs if (t.get("input_method") or "unknown") == im]
         if sub:
             rows.append((f"Input: `{im}`", sub))
@@ -623,17 +637,19 @@ def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
         sub = [(s, t) for s, t in all_pairs if t.get("theme") == pol]
         if sub:
             rows.append((f"Polarity: {pol}", sub))
-    for dv in ("v1", "v2.0", "v2.1"):
+    for dv in ("v1", "v2.0", "v2.1", "v2.2"):
         sub = [(s, t) for s, t in all_pairs if session_design_version(s) == dv]
         if sub:
             rows.append((f"Design: `{dv}`", sub))
 
     for label, subset in rows:
         a, b, ti = side_counts(subset)
+        tot = a + b + ti
         dec = a + b
+        tie_rate = (ti / tot) if tot > 0 else float("nan")
         b_share = (b / dec) if dec > 0 else float("nan")
         pval = binom_two_sided_p(b, dec) if dec > 0 else float("nan")
-        print(f"| {label} | {a} | {b} | {ti} | **{fmt_pct(b_share)}** | {fmt_pval(pval)} |")
+        print(f"| {label} | {a} | {b} | {ti} | {fmt_pct(tie_rate)} | **{fmt_pct(b_share)}** | {fmt_pval(pval)} |")
     print()
 
     # 5B. Participant-level distribution + RT by chosen side
@@ -745,21 +761,73 @@ def print_position_bias_section(sessions: list[dict[str, Any]]) -> None:
     print()
 
 
-def print_consistency_section(sessions_with_repeats: list[dict[str, Any]]) -> None:
-    print("## 6. Hidden Swapped-Position Consistency Analysis")
+def print_consistency_section(sessions_all_controls: list[dict[str, Any]]) -> None:
+    print("## 6. Perceptual Controls & Swapped-Position Consistency (By Display Scale)")
     print(
-        "*(Measures within-session preference stability across hidden repeated pairs presented with "
-        "reversed A/B positions. Repeated consistency checks are excluded from primary win-rate tables above.)*"
+        "*(Both hidden identical-image controls and hidden reversed-position consistency checks are "
+        "strictly excluded from renderer preference statistics above. Participants are **NOT** "
+        "automatically excluded based on either control.)*"
     )
     print()
 
+    # 6A. Hidden Identical-Image Perceptual Controls (v2.2+)
+    print("### 6A. Hidden Identical-Image Perceptual Controls (`A === B`)")
+    ctrl_pairs = [
+        (s, t)
+        for s in sessions_all_controls
+        for t in (s.get("trials") or [])
+        if is_identical_control_trial(t)
+    ]
+    if not ctrl_pairs:
+        print("- No hidden identical-image perceptual controls recorded in this dataset yet (introduced in `v2.2`).")
+        print()
+    else:
+        print(
+            "| Slice | Participants | Controls | Same (Correct) | Picked A | Picked B | False-Pref Rate | B Share (A vs B) | Exact p (A vs B) | Median Active ms |"
+        )
+        print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
+        ctrl_slices: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any]]]]] = [("Overall", ctrl_pairs)]
+        for sc in ("1x", "2x", "3x", "3x_mobile"):
+            sub = [(s, t) for s, t in ctrl_pairs if t.get("scale") == sc]
+            if sub:
+                ctrl_slices.append((f"Display Scale: `{sc}`", sub))
+        for pol in ("light", "dark"):
+            sub = [(s, t) for s, t in ctrl_pairs if t.get("theme") == pol]
+            if sub:
+                ctrl_slices.append((f"Polarity: {pol}", sub))
+        for arm in ARMS:
+            sub = [(s, t) for s, t in ctrl_pairs if t.get("left_arm") == arm]
+            if sub:
+                ctrl_slices.append((f"Image Arm: {ARM_NAMES[arm]}", sub))
+        for label, sub in ctrl_slices:
+            n = len(sub)
+            n_part = len({str(s.get("session_id") or "") for s, _ in sub})
+            n_same = sum(1 for _, t in sub if t.get("pick_side") == "tie")
+            n_a = sum(1 for _, t in sub if t.get("pick_side") == "A")
+            n_b = sum(1 for _, t in sub if t.get("pick_side") == "B")
+            same_rate = (n_same / n) if n > 0 else float("nan")
+            false_rate = ((n_a + n_b) / n) if n > 0 else float("nan")
+            dec = n_a + n_b
+            b_sh = (n_b / dec) if dec > 0 else float("nan")
+            pval = binom_two_sided_p(n_b, dec) if dec > 0 else float("nan")
+            med_ms = summarize_dist([float(t.get("response_ms") or 0) for _, t in sub if (t.get("response_ms") or 0) > 0])["median"]
+            print(
+                f"| {label} | {n_part} | {n} | {n_same} ({fmt_pct(same_rate)}) | {n_a} | {n_b} | "
+                f"**{fmt_pct(false_rate)}** | {fmt_pct(b_sh)} | {fmt_pval(pval)} | {fmt_ms(med_ms)} |"
+            )
+        print()
+
+    # 6B. Hidden Swapped-Position Consistency Analysis (v2.1+)
+    print("### 6B. Hidden Swapped-Position Consistency Checks")
     matched: list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]] = []
-    for s in sessions_with_repeats:
+    for s in sessions_all_controls:
         trials = s.get("trials") or []
         originals_by_gid: dict[str, dict[str, Any]] = {}
         originals_by_key: dict[tuple[str, str], dict[str, Any]] = {}
         repeats: list[dict[str, Any]] = []
         for t in trials:
+            if is_identical_control_trial(t):
+                continue
             if t.get("is_repeat_check"):
                 repeats.append(t)
             else:
@@ -809,6 +877,10 @@ def print_consistency_section(sessions_with_repeats: list[dict[str, Any]]) -> No
     print("| Slice | Participants | Reversed Pairs | Renderer-Consistent | Position-Locked | Both Same | Partial Tie | Decided Consistency |")
     print("|---|---:|---:|---:|---:|---:|---:|---:|")
     slices: list[tuple[str, list[tuple[dict[str, Any], dict[str, Any], dict[str, Any]]]]] = [("Overall", matched)]
+    for sc in ("1x", "2x", "3x", "3x_mobile"):
+        sub = [x for x in matched if x[1].get("scale") == sc]
+        if sub:
+            slices.append((f"Display Scale: `{sc}`", sub))
     for ptype, _, _, title in PAIR_SPECS:
         sub = [x for x in matched if x[1].get("pair_type") == ptype]
         if sub:
@@ -1207,7 +1279,8 @@ def print_report(
     n_raw = len(sessions)
     n_trials_raw = sum(len(s["trials"]) for s in sessions)
     n_repeat_raw = sum(1 for s in sessions for t in s["trials"] if t.get("is_repeat_check"))
-    n_primary_raw = n_trials_raw - n_repeat_raw
+    n_ident_raw = sum(1 for s in sessions for t in s["trials"] if is_identical_control_trial(t))
+    n_primary_raw = n_trials_raw - n_repeat_raw - n_ident_raw
     n_completed = sum(1 for s in sessions if s.get("completed"))
     n_int_dpr = sum(1 for s in sessions if (s.get("client") or {}).get("is_integer_dpr", True))
     ver_counts = Counter(session_stimuli_version(s) for s in sessions)
@@ -1215,7 +1288,11 @@ def print_report(
     des_counts = Counter(session_design_version(s) for s in sessions)
     des_txt = ", ".join(f"`{k}`={v}" for k, v in sorted(des_counts.items()))
     print(f"- **Loaded unique participant sessions (merged by `session_id`):** {n_raw} ({n_completed} completed, {n_int_dpr} integer-DPR; stimuli: {ver_txt}; design: {des_txt})")
-    print(f"- **Total trials across loaded sessions:** {n_primary_raw} primary trials + {n_repeat_raw} hidden consistency checks (repeat checks excluded from primary win rates)")
+    print(
+        f"- **Total trials across loaded sessions:** {n_primary_raw} primary trials + "
+        f"{n_repeat_raw} hidden reversed-position checks + {n_ident_raw} hidden identical-image controls "
+        f"(controls excluded from renderer preference stats)"
+    )
     if stimuli_version != "all":
         print(f"- **Active stimuli filter:** `{stimuli_version}`")
     print()
@@ -1226,15 +1303,17 @@ def print_report(
         integer_dpr_only=True,
         exclude_lowres_mobile_inspection=True,
         exclude_repeat_checks=True,
+        exclude_identical_controls=True,
         min_trials=3,
         stimuli_version=stimuli_version,
     )
-    primary_with_repeats = filter_sessions(
+    primary_with_controls = filter_sessions(
         sessions,
         completed_only=True,
         integer_dpr_only=True,
         exclude_lowres_mobile_inspection=True,
         exclude_repeat_checks=False,
+        exclude_identical_controls=False,
         min_trials=3,
         stimuli_version=stimuli_version,
     )
@@ -1244,14 +1323,16 @@ def print_report(
             completed_only=False,
             integer_dpr_only=False,
             exclude_repeat_checks=True,
+            exclude_identical_controls=True,
             min_trials=1,
             stimuli_version=stimuli_version,
         )
-        primary_with_repeats = filter_sessions(
+        primary_with_controls = filter_sessions(
             sessions,
             completed_only=False,
             integer_dpr_only=False,
             exclude_repeat_checks=False,
+            exclude_identical_controls=False,
             min_trials=1,
             stimuli_version=stimuli_version,
         )
@@ -1380,7 +1461,7 @@ def print_report(
     print()
 
     print_position_bias_section(primary)
-    print_consistency_section(primary_with_repeats)
+    print_consistency_section(primary_with_controls)
     print_timing_section(primary)
     print_qualitative_section(primary)
 
@@ -1532,11 +1613,37 @@ def run_self_test() -> None:
                     trials.append(rep)
                     idx += 1
 
+            # Add 3 hidden identical-image perceptual controls (1 each of stock, auto, v2) for v2.2
+            for c_i, arm in enumerate(("stock", "auto", "v2")):
+                base_tr = trials[c_i * 3]
+                r_ctrl = rng.random()
+                c_side = "tie" if r_ctrl < 0.80 else ("A" if r_ctrl < 0.90 else "B")
+                ctrl = dict(base_tr)
+                ctrl.update(
+                    {
+                        "trial_idx": idx,
+                        "pair_type": "identical_control",
+                        "left_arm": arm,
+                        "right_arm": arm,
+                        "pick_side": c_side,
+                        "pick_arm": "tie" if c_side == "tie" else arm,
+                        "is_repeat_check": False,
+                        "has_repeat_check": False,
+                        "is_identical_control": True,
+                        "repeat_group_id": "",
+                        "input_method": "button",
+                        "response_ms": rng.randint(1500, 4800),
+                    }
+                )
+                trials.append(ctrl)
+                idx += 1
+
         if not is_v1:
             # Synthesize 4 blinded qualitative follow-ups including both Stock wins & Auto/V2 wins
-            stock_wins = [t for t in trials if t["pick_arm"] == "stock"]
-            opt_wins = [t for t in trials if t["pick_arm"] in ("auto", "v2") and t["pair_type"] != "auto_vs_v2"]
-            v2_auto = [t for t in trials if t["pair_type"] == "auto_vs_v2" and t["pick_arm"] != "tie"]
+            prim_only = [t for t in trials if not t.get("is_repeat_check") and not t.get("is_identical_control")]
+            stock_wins = [t for t in prim_only if t["pick_arm"] == "stock"]
+            opt_wins = [t for t in prim_only if t["pick_arm"] in ("auto", "v2") and t["pair_type"] != "auto_vs_v2"]
+            v2_auto = [t for t in prim_only if t["pair_type"] == "auto_vs_v2" and t["pick_arm"] != "tie"]
             chosen = stock_wins[:1] + opt_wins[:2] + v2_auto[:1]
             for cf in chosen:
                 rej_arm = cf["right_arm"] if cf["pick_arm"] == cf["left_arm"] else cf["left_arm"]
@@ -1586,7 +1693,7 @@ def run_self_test() -> None:
         }
         if not is_v1:
             fu_ms = sum(f["active_ms"] for f in followups)
-            sess["study_design_version"] = "v2.1"
+            sess["study_design_version"] = "v2.2"
             sess["stimuli_version"] = "v2"
             sess["layout_orientation"] = "vertical_stack"
             sess["followup_offered_count"] = 4

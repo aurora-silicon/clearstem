@@ -220,7 +220,6 @@ def main() -> None:
     justify-content: center;
     flex-shrink: 0;
   }}
-  .icon-btn:hover {{ color: var(--fg); border-color: var(--border-strong); }}
   .icon-btn:active {{ transform: scale(0.94); }}
   .icon-btn:disabled {{ opacity: 0.28; pointer-events: none; }}
   html[data-theme="light"] .icon-sun {{ display: none; }}
@@ -235,7 +234,6 @@ def main() -> None:
     border-radius: 999px;
     white-space: nowrap;
   }}
-  .btn-ghost:hover {{ color: var(--fg); background: var(--pill-bg); }}
   .btn-pill {{
     background: var(--pill-bg);
     color: var(--fg);
@@ -260,7 +258,6 @@ def main() -> None:
     white-space: nowrap;
     flex-shrink: 0;
   }}
-  .btn-outline:hover {{ background: var(--pill-bg); }}
   .btn-solid {{
     background: var(--accent);
     color: var(--accent-fg);
@@ -269,7 +266,6 @@ def main() -> None:
     font-weight: 560;
     border-radius: var(--radius-btn);
   }}
-  .btn-solid:hover {{ opacity: 0.92; }}
   .btn-solid:active {{ transform: scale(0.98); }}
   .btn-solid:disabled {{ opacity: 0.4; cursor: not-allowed; }}
 
@@ -407,7 +403,6 @@ def main() -> None:
     white-space: nowrap;
     flex-shrink: 0;
   }}
-  .chip:hover {{ border-color: var(--border-strong); }}
   .chip:active {{ transform: scale(0.96); }}
   .chip.active {{
     background: var(--pill-active-bg);
@@ -522,23 +517,13 @@ def main() -> None:
     overflow: hidden;
     background: var(--bg-elev);
     box-shadow: var(--shadow-card);
-    cursor: pointer;
-    transition: border-color 150ms ease, transform 130ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 150ms ease;
+    cursor: default;
     -webkit-user-select: none;
     user-select: none;
+    -webkit-tap-highlight-color: transparent;
   }}
-  .specimen-card.static-card {{
-    cursor: default;
-  }}
-  .specimen-card:not(.static-card):hover {{
-    border-color: var(--border-strong);
-  }}
-  .specimen-card:not(.static-card):active {{
-    transform: scale(0.988);
-  }}
-  .specimen-card.selected {{
+  .specimen-card.fu-picked {{
     border-color: var(--fg);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fg) 14%, transparent), 0 8px 20px rgba(0, 0, 0, 0.06);
   }}
   .specimen-head {{
     display: flex;
@@ -561,23 +546,6 @@ def main() -> None:
     font-size: 11px;
     font-weight: 600;
     color: var(--fg);
-  }}
-  .select-ring {{
-    width: 18px;
-    height: 18px;
-    border-radius: 999px;
-    border: 1.5px solid var(--border-strong);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    color: transparent;
-    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
-  }}
-  .specimen-card.selected .select-ring {{
-    background: var(--accent);
-    border-color: var(--accent);
-    color: var(--accent-fg);
-    transform: scale(1.06);
   }}
   .scale-pill {{
     font-family: var(--font-mono);
@@ -614,14 +582,15 @@ def main() -> None:
   }}
   .decision-bar {{
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px;
     align-items: stretch;
   }}
   .pick-btn {{
-    padding: 12px clamp(10px, 3vw, 18px);
-    min-height: 50px;
-    font-size: clamp(14px, 3.8vw, 15.5px);
+    padding: 12px 10px;
+    min-height: 52px;
+    width: 100%;
+    font-size: clamp(14px, 3.6vw, 15px);
     font-weight: 560;
     letter-spacing: -0.01em;
     border-radius: 16px;
@@ -634,24 +603,14 @@ def main() -> None:
     gap: 7px;
     touch-action: manipulation;
     white-space: nowrap;
+    outline: none;
+    -webkit-tap-highlight-color: transparent;
   }}
-  .pick-btn:active {{ transform: scale(0.965); }}
-  .pick-btn:hover {{ border-color: var(--fg); background: var(--pill-bg); }}
-  .pick-btn.tie-btn {{
-    background: var(--pill-bg);
-    border-color: transparent;
-    color: var(--fg-muted);
-    font-size: clamp(13px, 3.4vw, 14px);
-    font-weight: 500;
-    padding: 12px clamp(14px, 4vw, 20px);
-    border-radius: 16px;
+  .pick-btn:active {{ transform: scale(0.97); }}
+  .pick-btn:focus {{ outline: none; }}
+  .pick-btn:focus-visible {{
+    box-shadow: 0 0 0 2px var(--fg);
   }}
-  .pick-btn.primary {{
-    background: var(--accent);
-    color: var(--accent-fg);
-    border-color: var(--accent);
-  }}
-  .pick-btn.primary:hover {{ opacity: 0.92; }}
   .kbd {{
     font-family: var(--font-mono);
     font-size: 11px;
@@ -861,7 +820,18 @@ def main() -> None:
     padding: 6px 4px;
     border-radius: 8px;
   }}
-  .link-btn:hover {{ color: var(--fg); }}
+
+  /* Restrict hover styling strictly to fine-pointer hover-capable devices so touch
+     browsers (especially iOS Safari) never leave sticky hover states between trials. */
+  @media (hover: hover) and (pointer: fine) {{
+    .icon-btn:hover {{ color: var(--fg); border-color: var(--border-strong); }}
+    .btn-ghost:hover {{ color: var(--fg); background: var(--pill-bg); }}
+    .btn-outline:hover {{ background: var(--pill-bg); }}
+    .btn-solid:hover {{ opacity: 0.92; }}
+    .chip:hover {{ border-color: var(--border-strong); }}
+    .pick-btn:hover {{ border-color: var(--fg); background: var(--pill-bg); }}
+    .link-btn:hover {{ color: var(--fg); }}
+  }}
 
   @media (hover: none) and (pointer: coarse), (max-width: 768px) {{
     .kbd, .desktop-only {{ display: none !important; }}
@@ -920,10 +890,10 @@ def main() -> None:
       background: linear-gradient(to top, var(--bg) 78%, transparent);
     }}
     .decision-bar {{
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 8px;
     }}
-    .pick-btn {{ min-height: 50px; border-radius: 16px; }}
+    .pick-btn {{ min-height: 52px; border-radius: 16px; padding: 12px 6px; }}
     .fu-textarea {{ font-size: 16px; }}
     .actions-row {{ flex-direction: column; margin-top: 22px; }}
     .actions-row button {{ width: 100%; min-height: 48px; border-radius: 16px; }}
@@ -961,7 +931,7 @@ def main() -> None:
         Which text looks more natural to read?
       </p>
       <p class="intro-sub">
-        Read short text pairs as you normally would and tap the sample that looks better to your eyes, or choose <strong>Same</strong> if they look identical.
+        Read short text pairs at your normal reading distance and choose <strong>Prefer A</strong>, <strong>Same</strong>, or <strong>Prefer B</strong>. If neither sample is meaningfully better at normal reading distance, please choose <strong>Same</strong> rather than guessing.
       </p>
       <p class="privacy-note">
         Anonymous — automatically records your selections, optional follow-up notes, active decision timing, zoom/undo interactions, and display scale (no personal identifiers).
@@ -983,7 +953,7 @@ def main() -> None:
         <span>Start Survey</span>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></svg>
       </button>
-      <span class="start-summary" id="session-preview">24 questions · ~2 min</span>
+      <span class="start-summary" id="session-preview">30 questions · ~3 min</span>
     </div>
 
     <details class="customize-drawer" id="customize-drawer">
@@ -1057,16 +1027,13 @@ def main() -> None:
     <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-fill"></div></div>
 
     <div class="trial-stage">
-      <p class="survey-prompt">Tap the sample that looks better</p>
+      <p class="survey-prompt">Compare at normal reading distance — choose <strong>Same</strong> if neither is meaningfully better</p>
       <div class="pair-grid" id="pair-grid">
-        <div class="specimen-card" id="card-a" role="button" tabindex="0" aria-label="Choose Sample A">
+        <div class="specimen-card" id="card-a">
           <div class="specimen-head">
             <span>Sample A</span>
             <span class="specimen-head-right">
               <span class="scale-pill" id="scale-note-a"></span>
-              <span class="select-ring" aria-hidden="true">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              </span>
             </span>
           </div>
           <div class="specimen-surface" id="surface-a">
@@ -1074,14 +1041,11 @@ def main() -> None:
           </div>
         </div>
 
-        <div class="specimen-card" id="card-b" role="button" tabindex="0" aria-label="Choose Sample B">
+        <div class="specimen-card" id="card-b">
           <div class="specimen-head">
             <span>Sample B</span>
             <span class="specimen-head-right">
               <span class="scale-pill" id="scale-note-b"></span>
-              <span class="select-ring" aria-hidden="true">
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-              </span>
             </span>
           </div>
           <div class="specimen-surface" id="surface-b">
@@ -1093,14 +1057,14 @@ def main() -> None:
 
     <div class="decision-wrap">
       <div class="decision-bar">
-        <button class="pick-btn primary" id="pick-a">Prefer A <span class="kbd">A</span></button>
-        <button class="pick-btn tie-btn" id="pick-tie">Same <span class="kbd">T</span></button>
-        <button class="pick-btn primary" id="pick-b">Prefer B <span class="kbd">B</span></button>
+        <button type="button" class="pick-btn" id="pick-a">Prefer A <span class="kbd">A</span></button>
+        <button type="button" class="pick-btn" id="pick-tie">Same <span class="kbd">T</span></button>
+        <button type="button" class="pick-btn" id="pick-b">Prefer B <span class="kbd">B</span></button>
       </div>
     </div>
 
     <div class="trial-footer desktop-only">
-      <span>Tap a sample or press <strong>A</strong> / <strong>B</strong> / <strong>T</strong> (Same) · <strong>Backspace</strong> to undo</span>
+      <span>Use the buttons below or press <strong>A</strong> / <strong>T</strong> (Same) / <strong>B</strong> · <strong>Backspace</strong> to undo</span>
       <span>Order and A/B placement are balanced and randomized.</span>
     </div>
   </section>
@@ -1251,11 +1215,12 @@ def main() -> None:
 <script>
 const CELLS = {data_json};
 const SCHEMA_VERSION = 'clearstem-public-eval-v2';
-const STUDY_DESIGN_VERSION = 'v2.1';
+const STUDY_DESIGN_VERSION = 'v2.2';
 const STIMULI_VERSION = 'v2';
 const DEFAULT_TRIALS = 24;
 const CONTINUE_TRIALS = 12;
 const REPEAT_CHECKS = 3;
+const IDENTICAL_CONTROLS = 3;
 const MAX_REASONS_PER_Q = 3;
 const MAX_CUSTOM_CHARS = 240;
 
@@ -1669,6 +1634,7 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, in
         right_arm: swap ? item.arm1 : item.arm2,
         is_repeat_check: false,
         has_repeat_check: false,
+        is_identical_control: false,
         repeat_group_id: '',
       }});
     }}
@@ -1677,7 +1643,7 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, in
   const ordered = shuffle(primary);
   if (!includeRepeats || ordered.length < 12) return ordered;
 
-  // Select 3 hidden consistency checks (1 per renderer pairing) with reversed A/B placement.
+  // 1) Select 3 hidden reversed-position consistency checks (1 per renderer pairing).
   // Ensure originals appear in the first half so each reversed repeat is separated by >= 6 trials.
   const earlyLimit = Math.max(6, Math.min(ordered.length - 6, Math.floor(ordered.length * 0.58)));
   for (const k of keys) {{
@@ -1716,6 +1682,7 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, in
       right_arm: chosen.t.left_arm,
       is_repeat_check: true,
       has_repeat_check: false,
+      is_identical_control: false,
       repeat_group_id: chosen.t.pkey,
     }});
   }}
@@ -1727,9 +1694,9 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, in
     const minPos = Math.min(ordered.length, Math.max(origIdx + 7, Math.floor(ordered.length * 0.55)));
     const validSlots = [];
     for (let pos = minPos; pos <= ordered.length; pos++) {{
-      const prevIsRep = pos > 0 && ordered[pos - 1].is_repeat_check;
-      const nextIsRep = pos < ordered.length && ordered[pos].is_repeat_check;
-      if (!prevIsRep && !nextIsRep) validSlots.push(pos);
+      const prevIsCtrl = pos > 0 && (ordered[pos - 1].is_repeat_check || ordered[pos - 1].is_identical_control);
+      const nextIsCtrl = pos < ordered.length && (ordered[pos].is_repeat_check || ordered[pos].is_identical_control);
+      if (!prevIsCtrl && !nextIsCtrl) validSlots.push(pos);
     }}
     let insertAt = ordered.length;
     if (validSlots.length > 0) {{
@@ -1741,6 +1708,80 @@ function buildBalancedTrials(maxTrials = DEFAULT_TRIALS, excludeSeen = false, in
     ordered.splice(insertAt, 0, clone);
   }}
 
+  // 2) Select 3 hidden identical-image perceptual controls (1 each of stock, auto, v2),
+  // separate from the reversed-position consistency checks and excluded from renderer stats.
+  const controlArms = shuffle(['stock', 'auto', 'v2']);
+  const cellPool = shuffle(cells.slice());
+  const usedControlCells = new Set();
+  const usedControlThemes = new Set();
+  const identicalControls = [];
+  for (const arm of controlArms) {{
+    const chosenCell =
+      cellPool.find((c) => !usedControlCells.has(c.id) && !usedRepeatCells.has(c.id) && !usedControlThemes.has(c.theme)) ||
+      cellPool.find((c) => !usedControlCells.has(c.id) && !usedRepeatCells.has(c.id)) ||
+      cellPool.find((c) => !usedControlCells.has(c.id)) ||
+      cellPool[0];
+    if (!chosenCell) continue;
+    usedControlCells.add(chosenCell.id);
+    usedControlThemes.add(chosenCell.theme);
+    identicalControls.push({{
+      cell: chosenCell,
+      pair_type: 'identical_control',
+      pkey: `${{chosenCell.id}}::identical_control::${{arm}}`,
+      left_arm: arm,
+      right_arm: arm,
+      is_repeat_check: false,
+      has_repeat_check: false,
+      is_identical_control: true,
+      repeat_group_id: '',
+    }});
+  }}
+
+  // Spread the 3 identical-image controls across early, middle, and late thirds of the session,
+  // avoiding adjacency to other hidden checks or the exact same specimen cell.
+  const thirds = [
+    [2, Math.max(3, Math.floor(ordered.length / 3))],
+    [Math.floor(ordered.length / 3) + 1, Math.max(4, Math.floor((2 * ordered.length) / 3))],
+    [Math.floor((2 * ordered.length) / 3) + 1, ordered.length],
+  ];
+  const isCleanControlSlot = (pos, cellId) => {{
+    const prev = pos > 0 ? ordered[pos - 1] : null;
+    const next = pos < ordered.length ? ordered[pos] : null;
+    const adjCtrl =
+      (prev && (prev.is_repeat_check || prev.is_identical_control)) ||
+      (next && (next.is_repeat_check || next.is_identical_control));
+    const adjSameCell =
+      (prev && prev.cell.id === cellId) || (next && next.cell.id === cellId);
+    return !adjCtrl && !adjSameCell;
+  }};
+  for (let i = 0; i < identicalControls.length; i++) {{
+    const ctrl = identicalControls[i];
+    const [lo, hi] = thirds[i] || [2, ordered.length];
+    const slots = [];
+    for (let pos = Math.min(lo, ordered.length); pos <= Math.min(hi, ordered.length); pos++) {{
+      if (isCleanControlSlot(pos, ctrl.cell.id)) slots.push(pos);
+    }}
+    let insertAt;
+    if (slots.length > 0) {{
+      insertAt = slots[randUint32() % slots.length];
+    }} else {{
+      const allClean = [];
+      for (let pos = 1; pos <= ordered.length; pos++) {{
+        if (isCleanControlSlot(pos, ctrl.cell.id)) allClean.push(pos);
+      }}
+      if (allClean.length > 0) {{
+        const target = Math.min(ordered.length, Math.floor((lo + hi) / 2));
+        allClean.sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
+        insertAt = allClean[0];
+      }} else {{
+        const clampedLo = Math.min(lo, ordered.length);
+        const clampedHi = Math.min(hi, ordered.length);
+        insertAt = clampedLo + (randUint32() % Math.max(1, clampedHi - clampedLo + 1));
+      }}
+    }}
+    ordered.splice(insertAt, 0, ctrl);
+  }}
+
   return ordered;
 }}
 
@@ -1748,7 +1789,7 @@ function updateSessionPreview() {{
   const cells = getFilteredCells();
   const totalAvail = cells.length * 3;
   const primaryPlanned = Math.min(DEFAULT_TRIALS, totalAvail);
-  const planned = primaryPlanned + (primaryPlanned >= 12 ? REPEAT_CHECKS : 0);
+  const planned = primaryPlanned + (primaryPlanned >= 12 ? REPEAT_CHECKS + IDENTICAL_CONTROLS : 0);
   const info = getDisplayInfo();
   const autoScale = resolveAutoScale(info);
   const isLowResMobile = info.is_mobile_3x && (state.prefs.scale === '1x' || state.prefs.scale === '2x');
@@ -1968,8 +2009,9 @@ async function renderTrial(animate = true) {{
   state.loupeUsedThisTrial = false;
   state.loupeTogglesThisTrial = 0;
 
-  $('card-a').classList.remove('selected');
-  $('card-b').classList.remove('selected');
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {{
+    document.activeElement.blur();
+  }}
 
   const info = getDisplayInfo();
   const pt = Math.round((t.cell.ppem / Math.max(1, info.dpr)) * 10) / 10;
@@ -2022,8 +2064,9 @@ function goBackOneTrial() {{
   if (prev) {{
     const tPrev = state.trials[state.idx - 1];
     if (tPrev) {{
-      if (!tPrev.is_repeat_check) state.seenPairKeys.delete(tPrev.pkey);
-      const undoKey = `${{tPrev.pkey}}::${{tPrev.is_repeat_check ? 'rep' : 'pri'}}`;
+      if (!tPrev.is_repeat_check && !tPrev.is_identical_control) state.seenPairKeys.delete(tPrev.pkey);
+      const kind = tPrev.is_identical_control ? 'ctrl' : tPrev.is_repeat_check ? 'rep' : 'pri';
+      const undoKey = `${{tPrev.pkey}}::${{kind}}`;
       state.undonePicksByKey.set(undoKey, prev.pick_arm);
     }}
   }}
@@ -2039,25 +2082,27 @@ function recordPick(side, inputMethod = 'button') {{
   state.isAdvancing = true;
   state.trialReady = false;
 
+  if (document.activeElement && typeof document.activeElement.blur === 'function') {{
+    document.activeElement.blur();
+  }}
+
   trialClock.pause();
   loupeClock.pause();
   const activeMs = trialClock.activeMs();
   const hiddenMs = trialClock.hiddenMs();
   const loupeActiveMs = loupeClock.activeMs();
 
-  if (side === 'A') $('card-a').classList.add('selected');
-  else if (side === 'B') $('card-b').classList.add('selected');
-
   const info = getDisplayInfo();
   const pickArm = side === 'A' ? t.left_arm : side === 'B' ? t.right_arm : 'tie';
   const inspClass = classifyTrialInspection(t.cell, info);
-  const undoKey = `${{t.pkey}}::${{t.is_repeat_check ? 'rep' : 'pri'}}`;
+  const kind = t.is_identical_control ? 'ctrl' : t.is_repeat_check ? 'rep' : 'pri';
+  const undoKey = `${{t.pkey}}::${{kind}}`;
   const priorArm = state.undonePicksByKey.get(undoKey) || '';
   const wasUndone = Boolean(priorArm);
   const changedDecision = Boolean(priorArm && priorArm !== pickArm);
   if (changedDecision) state.changedDecisionCount++;
 
-  if (!t.is_repeat_check) state.seenPairKeys.add(t.pkey);
+  if (!t.is_repeat_check && !t.is_identical_control) state.seenPairKeys.add(t.pkey);
   state.answers.push({{
     trial_idx: state.answers.length,
     cell_id: t.cell.id,
@@ -2071,6 +2116,7 @@ function recordPick(side, inputMethod = 'button') {{
     stimuli_version: STIMULI_VERSION,
     is_repeat_check: Boolean(t.is_repeat_check),
     has_repeat_check: Boolean(t.has_repeat_check),
+    is_identical_control: Boolean(t.is_identical_control),
     repeat_group_id: t.repeat_group_id || '',
     used_loupe: Boolean(state.loupeUsedThisTrial),
     loupe_toggles: state.loupeTogglesThisTrial,
@@ -2107,7 +2153,8 @@ function recordPick(side, inputMethod = 'button') {{
     response_bucket: bucketMs(activeMs),
   }});
 
-  const delayMs = side === 'tie' ? 90 : 185;
+  // Uniform brief transition delay across Prefer A, Same, and Prefer B
+  const delayMs = 90;
   setTimeout(() => {{
     state.idx++;
     if (state.idx >= state.trials.length) {{
@@ -2222,8 +2269,8 @@ async function renderFollowupItem() {{
   const themeClass = ans.theme === 'dark' ? 'dark' : 'light';
   $('fu-surface-a').className = 'specimen-surface ' + themeClass;
   $('fu-surface-b').className = 'specimen-surface ' + themeClass;
-  $('fu-card-a').classList.toggle('selected', ans.pick_side === 'A');
-  $('fu-card-b').classList.toggle('selected', ans.pick_side === 'B');
+  $('fu-card-a').classList.toggle('fu-picked', ans.pick_side === 'A');
+  $('fu-card-b').classList.toggle('fu-picked', ans.pick_side === 'B');
   $('fu-tag-a').textContent = ans.pick_side === 'A' ? 'Your choice' : '';
   $('fu-tag-b').textContent = ans.pick_side === 'B' ? 'Your choice' : '';
 
@@ -2350,6 +2397,7 @@ function buildSubmissionPayload(completed, phase = 'primary') {{
       stimuli_version: a.stimuli_version,
       is_repeat_check: Boolean(a.is_repeat_check),
       has_repeat_check: Boolean(a.has_repeat_check),
+      is_identical_control: Boolean(a.is_identical_control),
       repeat_group_id: a.repeat_group_id || '',
       used_loupe: a.used_loupe,
       loupe_toggles: a.loupe_toggles,
@@ -2526,7 +2574,8 @@ function proceedToFollowupOrReveal() {{
   document.body.classList.remove('in-focused');
 
   // Offer optional strictly-blinded qualitative follow-up BEFORE revealing renderer identities
-  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check);
+  // (primary non-control comparisons only)
+  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check && !a.is_identical_control);
   if (!state.followupOffered && primaryAnswers.length >= 3) {{
     const candidates = selectFollowupCandidates(primaryAnswers);
     if (candidates.length >= 3) {{
@@ -2573,8 +2622,9 @@ function showUnblindedResults(resubmitWithFollowup) {{
     submitSessionAutomatically(payload, true);
   }}
 
-  // Exclude hidden reversed-position consistency checks from primary win-rate summary
-  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check);
+  // Exclude hidden reversed-position consistency checks AND identical-image perceptual controls
+  // from primary renderer preference statistics
+  const primaryAnswers = state.answers.filter((a) => !a.is_repeat_check && !a.is_identical_control);
   const wins = {{ stock: 0, auto: 0, v2: 0, tie: 0 }};
   const h2h = {{
     stock_vs_auto: {{ label: 'Unified Auto vs Stock', a: 'auto', b: 'stock', wa: 0, wb: 0, tie: 0 }},
@@ -2625,7 +2675,7 @@ function showUnblindedResults(resubmitWithFollowup) {{
   $('trials-tbody').innerHTML = state.answers
     .map(
       (a, idx) =>
-        `<tr><td>${{idx + 1}}${{a.is_repeat_check ? ' *' : ''}}</td><td>${{a.cell_label}}</td><td>${{ARM_LABELS[a.left_arm]}}</td><td>${{ARM_LABELS[a.right_arm]}}</td><td><strong>${{ARM_LABELS[a.pick_arm]}}</strong> (${{a.pick_side}})</td><td>${{a.response_ms}}</td></tr>`
+        `<tr><td>${{idx + 1}}${{a.is_identical_control ? ' †' : a.is_repeat_check ? ' *' : ''}}</td><td>${{a.cell_label}}</td><td>${{ARM_LABELS[a.left_arm]}}</td><td>${{ARM_LABELS[a.right_arm]}}</td><td><strong>${{ARM_LABELS[a.pick_arm]}}</strong> (${{a.pick_side}})</td><td>${{a.response_ms}}</td></tr>`
     )
     .join('');
 }}
@@ -2779,29 +2829,8 @@ $('btn-zoom-toggle').addEventListener('click', () => {{
   }});
 }});
 
-// Direct interactive card tap (ignores horizontal drag when zoomed)
-function bindInteractiveCard(cardId, side) {{
-  const el = $(cardId);
-  let downX = 0;
-  let downY = 0;
-  el.addEventListener('pointerdown', (e) => {{
-    downX = e.clientX;
-    downY = e.clientY;
-  }});
-  el.addEventListener('click', (e) => {{
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 12) return;
-    recordPick(side, 'card_tap');
-  }});
-  el.addEventListener('keydown', (e) => {{
-    if (e.key === 'Enter' || e.key === ' ') {{
-      e.preventDefault();
-      recordPick(side, 'keyboard');
-    }}
-  }});
-}}
-bindInteractiveCard('card-a', 'A');
-bindInteractiveCard('card-b', 'B');
-
+// Specimens remain passive and visually neutral (no card tapping, no hover/focus asymmetry).
+// Decisions are recorded exclusively through the three equal buttons or keyboard shortcuts.
 $('pick-a').addEventListener('click', () => recordPick('A', 'button'));
 $('pick-b').addEventListener('click', () => recordPick('B', 'button'));
 $('pick-tie').addEventListener('click', () => recordPick('tie', 'button'));
