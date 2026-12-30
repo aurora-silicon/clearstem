@@ -1,0 +1,8 @@
+platform,pi_font_smoothing_gamma,stylehints_gamma,ft_cff_err,ft_cff_nsd,ft_tt_err,ft_tt_nsd,ft_af_err,ft_af_nsd,freetype_properties_env
+offscreen,1.7,1.7,0,0,0,1,0,1,"truetype:no-stem-darkening=1 cff:no-stem-darkening=1 autofitter:no-stem-darkening=1"
+wayland,1.7,1.7,0,0,0,1,0,1,"truetype:no-stem-darkening=1 cff:no-stem-darkening=1 autofitter:no-stem-darkening=1"
+xcb,1.7,1.7,0,0,0,1,0,1,"truetype:no-stem-darkening=1 cff:no-stem-darkening=1 autofitter:no-stem-darkening=1"
+offscreen,1.7,1.7,0,0,0,0,0,1,"truetype:no-stem-darkening=0 cff:no-stem-darkening=0 autofitter:no-stem-darkening=1"
+wayland,1.7,1.7,0,0,0,0,0,1,"truetype:no-stem-darkening=0 cff:no-stem-darkening=0 autofitter:no-stem-darkening=1"
+xcb,1.7,1.7,0,0,0,0,0,1,"truetype:no-stem-darkening=0 cff:no-stem-darkening=0 autofitter:no-stem-darkening=1"
+offscreen,1.7,1.7,0,0,0,0,0,0,"truetype:no-stem-darkening=0 cff:no-stem-darkening=0 autofitter:no-stem-darkening=0"

@@ -1,0 +1,14 @@
+# Third-party downloaded font binaries (re-fetched via fetch_fonts.py with SHA-256 verification)
+.fonts/
+
+# Compiled C/C++ binaries and object files
+pixel_aligned_detector
+pixel_aligned_regression_test
+probe_ft_cairo_pango_gtk4
+probe_qt6_fc
+curved_glyph_coverage_audit
+*.o
+
+# Python bytecode
+__pycache__/
+*.pyc

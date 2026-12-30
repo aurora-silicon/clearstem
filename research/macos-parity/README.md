@@ -1,25 +1,164 @@
-# macOS CoreText / CoreGraphics Reference Harness
+# macOS CoreGraphics / CoreText Empirical Optical Dilation Characterization Suite
 
-Run this harness on macOS with identical font binaries (verified via SHA-256 against [`../font-corpus/results/manifest.tsv`](../font-corpus/results/manifest.tsv)) to compare CoreText/CoreGraphics directly against Linux FreeType, Skrifa/Fontations, and Clearstem.
+Empirical measurement, modeling, and parity suite comparing **macOS CoreGraphics / CoreText** font smoothing directly against **Linux Clearstem / FreeType** across identical font binaries (verified via SHA-256 against [`../font-corpus/results/manifest.tsv`](../font-corpus/results/manifest.tsv)).
 
-## Methodological Parity with `research/font-corpus/`
+> **Baseline Freeze Policy:** Clearstem's core stem-darkening curve (`[500,325, 1000,250, 1667,200, 2333,0]`, `sy = 2/3 * sx`) is intentionally **frozen as a baseline** until real macOS empirical sweep data validates whether Apple's optical dilation depends on H/V orientation, font weight, polarity, and local outline geometry.
 
-- **Exact piecewise sRGB (`kCGColorSpaceSRGB`) and linear sRGB (`kCGColorSpaceLinearSRGB`)** — replaces `GenericGrayGamma2_2`.
-- **Geometric coverage vs. compositing gamma separation:** Renders into a pure `kCGImageAlphaOnly` mask (`colorSpace = NULL`) alongside sRGB and linear-sRGB RGBA surfaces so geometric dilation is measured independently of gamma compositing.
-- **Multi-polarity & color coverage:** Tests Black-on-White (`#000` on `#FFF`), White-on-Black (`#FFF` on `#000`), and `#007AFF` blue on White.
-- **Explicit font-smoothing verification:** Computes `smooth_vs_nosmooth` pixel diffs at `14 ppem` to verify whether `CGContextSetShouldSmoothFonts(YES)` actually modifies pixels on the host macOS version.
-- **CoreText multilingual shaping (`CTLine`/`CTRun`):** Supports all 13 scripts (`latin`, `cyrillic`, `greek`, `arabic`, `hebrew`, `devanagari`, `bengali`, `gujarati`, `tamil`, `thai`, `armenian`, `georgian`, `cjk`), TTC collection `--index`, and variable-font `--wght` coordinates.
+---
 
-## Build & Run on macOS
+## Suite Contents
+
+| File | Platform | Purpose |
+|---|---|---|
+| [`macos_dilation_sweep.m`](macos_dilation_sweep.m) | macOS | CoreText / CoreGraphics CLI sweeping `AppleFontSmoothing` levels 0–3 × `CGContextSetShouldSmoothFonts`, 31 physical sizes (`6–64 ppem`), variable weights (`wght 100–900`), styles (Sans/Bold/Serif/Mono/CJK/Arabic), independent H/V/diagonal/counter stem cross-sections, 6 rendering contexts (`alpha_only`, `linear_bow`, `linear_wob`, `srgb_bow`, `srgb_wob`, `srgb_blue`), and 16-phase fractional origin subpixel positioning × quantization. |
+| [`run_macos_sweep.sh`](run_macos_sweep.sh) | macOS | Safe self-contained runner: compiles `macos_dilation_sweep.m` (`-Wall -Wextra`), records `sw_vers`, `uname -m`, and font SHA-256s, saves & restores the user's `AppleFontSmoothing` preference via `trap`, spawns a **fresh child process per level `0, 1, 2, 3`** (required because CoreGraphics caches `AppleFontSmoothing` at process startup), and runs `analyze_macos_dilation.py`. |
+| [`clearstem_linux_baseline.c`](clearstem_linux_baseline.c) | Linux | FreeType + HarfBuzz baseline harness computing the **exact same** H/V/diagonal/counter cross-sections and 16-phase subpixel metrics across `6–64 ppem`, `wght 100–900`, and Clearstem strength presets `0.0` (off), `0.5` (light), `1.0` (default), `1.5` (strong). |
+| [`analyze_macos_dilation.py`](analyze_macos_dilation.py) | Linux / macOS | Zero-scipy (stdlib + `pycairo`) analysis & nested model-fitting suite (`Models 1–4` with $R^2$, RMSE, MAE, $\Delta\text{RMSE}$, nested $F$-tests + exact $p$-values), closest equivalent Clearstem `darkening-parameters` curve solver, and comparison charts. |
+| [`macos_raster_bench.m`](macos_raster_bench.m) | macOS | Legacy 13-script multilingual parity harness matching `research/font-corpus/corpus_bench.c`. |
+
+---
+
+## Quickstart: Running on macOS
+
+### Option A: Using Exact Linux Corpus Binaries (Recommended for 1:1 SHA-256 Parity)
+
+Copy the corpus font binaries (e.g. `InterVariable.ttf`, `IBMPlexSans-Variable-GoogleFonts.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Bold.ttf`, `NotoSerif-Regular.ttf`, `JetBrainsMonoNerdFont-Regular.ttf`, `NotoSansCJK-Regular.ttc`, `NotoSansArabic-Regular.ttf`) into a folder on the Mac, then run:
 
 ```bash
 cd research/macos-parity
-clang -O2 -fobjc-arc macos_raster_bench.m \
-  -framework CoreText -framework CoreGraphics -framework Foundation \
-  -lm -o macos_raster_bench
-
-./macos_raster_bench /path/to/IBMPlexSans-Regular-1.3.6.ttf ibm_plex_macos.csv --script latin
-./macos_raster_bench /path/to/InterVariable.ttf inter_w400_macos.csv --wght 400 --script latin
-./macos_raster_bench /path/to/NotoSansArabic-Regular.ttf arabic_macos.csv --script arabic
-./macos_raster_bench /path/to/NotoSansCJK-Regular.ttc cjk_jp_macos.csv --index 0 --script cjk
+./run_macos_sweep.sh --font-dir /path/to/corpus_fonts --include-system-fonts
 ```
+
+### Option B: Using Built-in macOS System Fonts Only
+
+```bash
+cd research/macos-parity
+./run_macos_sweep.sh
+```
+
+`run_macos_sweep.sh` automatically:
+1. Compiles `macos_dilation_sweep.m` cleanly with `clang -O2 -Wall -Wextra -framework CoreText -framework CoreGraphics -framework Foundation -framework CoreFoundation`.
+2. Saves your current `defaults -currentHost read -globalDomain AppleFontSmoothing` value and installs an `EXIT INT TERM HUP` trap so it is **always restored**, even on `Ctrl+C`.
+3. Launches 4 fresh processes (`level = 0, 1, 2, 3`), writing:
+   - `results/macos_<build>_<arch>/dilation_sweep.csv`
+   - `results/macos_<build>_<arch>/stem_hv_sweep.csv`
+   - `results/macos_<build>_<arch>/context_comparison.csv`
+   - `results/macos_<build>_<arch>/subpixel_sweep.csv`
+   - `results/macos_<build>_<arch>/provenance_level_{0,1,2,3}.json`
+   - `results/macos_<build>_<arch>/host_manifest.txt`
+4. Runs `analyze_macos_dilation.py` against `results/clearstem_dilation_baseline.csv` to produce `analysis_report.md`, `macos_vs_clearstem_dilation.png`, and `macos_subpixel_quantization.png`.
+
+### Running Analysis Standalone (on Linux or macOS after copying `results/macos_<build>_<arch>/`)
+
+```bash
+python3 analyze_macos_dilation.py \
+  --macos-dir results/macos_<build>_<arch> \
+  --baseline results/clearstem_dilation_baseline.csv \
+  --out-dir results/macos_<build>_<arch>
+```
+
+---
+
+## Clearstem Linux Baseline Measurements (Ready for 1:1 Overlay)
+
+Generated by compiling and running `clearstem_linux_baseline.c` against FreeType 2.15.0 + HarfBuzz on the local Linux corpus (`results/clearstem_dilation_baseline.csv`, `results/clearstem_stem_hv_baseline.csv`, `results/clearstem_subpixel_baseline.csv`).
+
+![Clearstem Linux Baseline Curves](results/clearstem_dilation_curves.png)
+
+### 1. Size Curve (`Inter Variable`, `wght=400`, `6–64 ppem`)
+
+| Size (ppem) | Light (`0.5×`) `Δw_v` / `Δh_h` | Default (`1.0×`) `Δw_v` / `Δh_h` | Strong (`1.5×`) `Δw_v` / `Δh_h` | Default `Δink` |
+|---:|---:|---:|---:|---:|
+| **8** | `0.1597` / `0.0941 px` | `0.3190` / `0.1882 px` | `0.4776` / `0.3127 px` | `+32.4%` |
+| **12** | `0.1352` / `0.0941 px` | `0.2666` / `0.1566 px` | `0.4309` / `0.2504 px` | `+18.5%` |
+| **14** | `0.1255` / `0.0627 px` | `0.2561` / `0.1560 px` | `0.3870` / `0.2501 px` | `+16.1%` |
+| **16** | `0.1255` / `0.0627 px` | `0.2192` / `0.1569 px` | `0.3443` / `0.2196 px` | `+13.2%` |
+| **20** | `0.0941` / `0.0627 px` | `0.2196` / `0.1255 px` | `0.3118` / `0.2196 px` | `+10.2%` |
+| **24** | `0.0620` / `0.0314 px` | `0.1561` / `0.0936 px` | `0.2184` / `0.1563 px` | `+6.4%` |
+| **28** | `0.0314` / `0.0000 px` | `0.0627` / `0.0314 px` | `0.0941` / `0.0627 px` | `+2.2%` |
+| **32–64** | `0.0000` / `0.0000 px` | `0.0000` / `0.0000 px` | `0.0000` / `0.0000 px` | `+0.0%` |
+
+*Cross-section accuracy check:* At 14 ppem, Clearstem's theoretical outline offsets are `sx = 0.2500 px`, `sy = 0.1719 px`; measured bitmap cross-sections are `Δw_v = 0.2561 px`, `Δh_h = 0.1560 px` (tracking ground truth to single 26.6 fixed-point `1/64 px = 0.0156 px` quantization steps).
+
+### 2. Variable Weight Taper (`Inter Variable`, `14 ppem`, `default 1.0×`)
+
+| `wght` | Baseline `w_v` (px) | `Δw_v` (px) | Per-Edge `Δw_v/2` | `Δh_h` (px) | H/V Ratio (`Δh_h/Δw_v`) | `Δink` | Zero-Dilation Cutoff |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| **100** | `0.507` | `0.2824` | `0.1412` | `0.1882` | `0.667` | `+52.06%` | `48 ppem` |
+| **200** | `0.830` | `0.2824` | `0.1412` | `0.1882` | `0.667` | `+32.30%` | `40 ppem` |
+| **300** | `1.154` | `0.2510` | `0.1255` | `0.1559` | `0.621` | `+20.36%` | `36 ppem` |
+| **400** | `1.475` | `0.2561` | `0.1280` | `0.1560` | `0.609` | `+16.07%` | `32 ppem` |
+| **500** | `1.743` | `0.2297` | `0.1149` | `0.1566` | `0.682` | `+12.78%` | `28 ppem` |
+| **600** | `2.006` | `0.2299` | `0.1149` | `0.1569` | `0.682` | `+11.43%` | `25 ppem` |
+| **700** | `2.287` | `0.2265` | `0.1133` | `0.1255` | `0.554` | `+9.36%` | `23 ppem` |
+| **800** | `2.614` | `0.1946` | `0.0973` | `0.1252` | `0.643` | `+7.62%` | `21 ppem` |
+| **900** | `2.979` | `0.1938` | `0.0969` | `0.1255` | `0.648` | `+6.76%` | `20 ppem` |
+
+### 3. Font Style & Script Classification (`14 ppem`, `default 1.0×`)
+
+| Font | Style | `wght` | `Δw_v` (px) | `Δh_h` (px) | H/V Ratio | `Δink` | Open Counters (`base → cur`) |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `InterVariable.ttf` | Variable Sans | 400 | `0.2561` | `0.1560` | `0.609` | `+16.07%` | `8 → 8` |
+| `NotoSans-Regular.ttf` | Regular Sans | 400 | `0.2534` | `0.1550` | `0.612` | `+16.72%` | `8 → 8` |
+| `NotoSans-Bold.ttf` | Bold Sans | 700 | `0.2254` | `0.1246` | `0.553` | `+9.40%` | `8 → 8` |
+| `NotoSerif-Regular.ttf` | Serif | 400 | `0.2499` | `0.1560` | `0.624` | `+17.60%` | `7 → 10` |
+| `JetBrainsMonoNerdFont-Regular.ttf` | Monospace | 400 | `0.2573` | `0.1565` | `0.608` | `+16.45%` | `8 → 8` |
+| `NotoSansCJK-Regular.ttc` | CJK (JP) | 400 | — *(contour attenuated)* | — | — | `+18.54%` | `17 → 28` |
+| `NotoSansArabic-Regular.ttf` | Arabic | 400 | — *(shaped)* | — | — | `+17.62%` | `5 → 5` |
+
+### 4. Nested Model-Selection Pipeline Sanity Check (`n = 6,998` Latin stem cross-sections)
+
+| Model | Params | $R^2$ | RMSE (px) | $\Delta\text{RMSE}$ | Nested $F$ | $p$-value | Interpretation |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Model 1: Size-only isotropic | 7 | `0.6969` | `0.05575` | — | — | — | Baseline |
+| Model 2: Size + Anisotropic H/V | 14 | `0.7900` | `0.04640` | `-0.00934` | `442.28` | `< 1e-300` | True `sy = 2/3 sx` detected |
+| Model 3: Size + Aniso + Weight | 20 | `0.9404` | `0.02472` | `-0.02168` | `2935.64` | `< 1e-300` | True `wght` taper detected |
+| Model 4: Size + Aniso + Weight + Geometry | 26 | `0.9405` | `0.02470` | `-0.00002` | `1.56` | `0.154` | Correctly rejects spurious Latin geometry term |
+
+### 5. Fractional Origin Contrast Swing (`Inter Variable`, `wght=400`, `14 ppem`, 16 phases)
+
+| Clearstem Preset | Positioning Mode | Mean Energy Swing (%) | Distinct Hashes (`/16`) | Mean Max Centroid Error (px) |
+|---|---|---:|---:|---:|
+| `off` (`0.0×`) | `unquantized` (1/16 px) | `5.95%` | `16` | `0.046` |
+| `off` (`0.0×`) | `quant_4` (1/4 px) | `5.51%` | `5` *(incl. 1.0 wrap)* | `0.142` |
+| `off` (`0.0×`) | `integer` (1 px) | `0.00%` | `2` *(incl. 1.0 wrap)* | `0.500` |
+| `default` (`1.0×`) | `unquantized` (1/16 px) | `7.42%` | `16` | `0.043` |
+| `default` (`1.0×`) | `quant_4` (1/4 px) | `6.51%` | `5` *(incl. 1.0 wrap)* | `0.152` |
+| `default` (`1.0×`) | `integer` (1 px) | `0.00%` | `2` *(incl. 1.0 wrap)* | `0.500` |
+
+---
+
+## Architectural Design Note: Achieving a macOS-Like Automatic Experience on Linux
+
+> **Note:** Clearstem's current algorithm remains **frozen** as the baseline until real macOS measurements validate the exact dilation curve, H/V ratio, weight dependence, and polarity behavior. The design below maps out how validated empirical findings will cleanly integrate across the Linux text stack.
+
+### 1. Zero-Config Adaptive Default (No User Tuning Required)
+
+macOS succeeds perceptually because users never configure hinting styles, stem darkening curves, or gamma LUTs: CoreGraphics derives optical dilation automatically from **physical rasterization size (`ppem = pt * dpi / 72 * scale`)**, **display scale / subpixel density**, and **foreground/background compositing in linear/perceptual light**.
+
+To replicate that zero-config experience on Linux:
+1. **Use physical `ppem` everywhere:** Because `ppem` already incorporates `scale_factor` (e.g., 14 pt UI text at 1× = `18.7 ppem`, at 2× HiDPI = `37.3 ppem`), a single physical-`ppem` curve automatically applies strong optical stem compensation on 1×/1.25×/1.5× monitors and gracefully tapers to near-zero on 2×/3× Retina panels without fragile DPI-heuristic switches.
+2. **Pair hintless/subpixel positioning with linear-light compositing:** Optical stem dilation should be paired with `hintnone` + subpixel glyph positioning (4-bucket 1/4-px cache or unquantized) and IEC 61966-2-1 linear-light (or calibrated perceptual) blending at the compositor/toolkit layer (Cairo, GTK4 GSK, Skia, Vello/`wgpu`), never baked as a destructive 1D grayscale gamma hack inside FreeType.
+3. **Preserve automatic script & weight safety:** Keep `OS/2 usWeightClass` / variable `wght` tapering and dense multi-contour attenuation (`n_contours > 6`) so bold faces don't bloat and dense CJK/Indic counters stay open automatically.
+
+### 2. Optional `0–3` Strength Knob (Clean Cross-Stack Mapping)
+
+For users who want macOS's `AppleFontSmoothing` (`0 = Off`, `1 = Light`, `2 = Medium / Default`, `3 = Heavy`) granularity, expose a single integer setting (`clearstem-strength ∈ {0, 1, 2, 3}`, default `2`) that maps deterministically across every layer of the Linux stack:
+
+| Level | Semantic Name | FreeType `darkening-parameters` (`truetype`, `cff`, `autofitter`) | Rust / Skrifa `DarkeningParams` | Compositing Mode |
+|---:|---|---|---|---|
+| **0** | Off / Stock | `no-stem-darkening=1` | `StemDarkening::ZERO` | `Mode::Stock` (or `Mode::Accurate`) |
+| **1** | Light *(2× Retina / subtle)* | `500,200,1000,150,1667,100,2333,0` *(placeholder pending macOS L1 fit)* | `DarkeningParams::RETINA` | `Mode::Accurate` / `Mode::Retina` |
+| **2** | Medium *(Default / Auto)* | `500,325,1000,250,1667,200,2333,0` *(frozen baseline; validate vs macOS L2)* | `DarkeningParams::DEFAULT` | `Mode::CoreText` / `Mode::Oled` |
+| **3** | Heavy *(1× low-DPI / crisp)* | `500,450,1000,350,1667,275,2333,0` *(placeholder pending macOS L3 fit)* | Custom scaled `1.4×` | `Mode::CoreText` |
+
+### 3. Desktop & Ecosystem Wiring
+
+- **FreeType (`FREETYPE_PROPERTIES` & `FT_Property_Set`):** A single desktop-session generator (or `bin/clearstem`) emits `FREETYPE_PROPERTIES` for `truetype`, `cff`, `type1`, `t1cid`, and `autofitter` uniformly so TrueType and OpenType/CFF fonts share the exact same optical weight curve.
+- **Rust / Linebender (`clearstem` crate -> Skrifa / Parley / Vello / Cosmic-Text):** Maps the same `0–3` strength integer directly to `DarkeningParams` + `Mode` (falling back to an XDG/portal setting or `CLEARSTEM_STRENGTH` env var).
+- **Fontconfig (`conf.d`):** Sets `hinting=false` / `hintstyle=hintnone` + `antialias=true` + `rgba=none` (grayscale coverage, matching macOS's `srgb_bow_max_chroma == 0` modern CoreGraphics pipeline) when Clearstem strength `>= 1`.
+- **GNOME & KDE Settings Integration:**
+  - **GNOME (`org.gnome.desktop.interface`):** Map `font-hinting='none'` + `font-antialiasing='grayscale'` alongside a single GSettings key (or portal `org.freedesktop.appearance` extension) for `font-smoothing-strength` (`0..3`), read live by GTK4/Pango/Cairo and synced to `FREETYPE_PROPERTIES` on session start.
+  - **KDE Plasma (`kcm_fonts` / `kdeglobals`):** Expose the same `0–3` "Font Optical Smoothing" selector next to Anti-Aliasing, writing Fontconfig + Qt/FreeType driver properties (`FT_Property_Set`) so Qt, GTK, Electron/Chromium, and Rust apps render with identical optical weight across the entire desktop.
+
+Once `run_macos_sweep.sh` is executed on macOS, `analyze_macos_dilation.py` will directly print the empirical `Model 1–4` F-tests and the exact `darkening-parameters` fits for Apple levels `0, 1, 2, 3`, telling us whether any curve adjustment is warranted or whether Clearstem's current curve already matches Apple's empirical behavior.

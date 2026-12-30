@@ -20,16 +20,31 @@ LD_LIBRARY_PATH="$FT_LD" "$BUILD_DIR/dump_shaped_glyphs" \
     "$CORPUS_DIR/results/manifest.tsv" \
     "$RESULTS_DIR/shaped_glyphs.tsv"
 
-echo "==> 3. Building Skrifa + Zeno Rust harness (release, offline)"
-(cd "$DIR/harness" && cargo build --release --offline)
+echo "==> 3. Running Skrifa glyph-cache, subpixel-phase & scratch unit tests and building release binary (offline)"
+(cd "$DIR/harness" && cargo test --offline && cargo build --release --offline)
 BIN="$DIR/harness/target/release/fontations-bench"
 
-echo "==> 4. Running 69-face Skrifa benchmark (4 canonical modes + Phase 4 safeguard)"
+echo "==> 4. Running 69-face Skrifa benchmark (4 canonical modes + safeguarded scratch)"
 "$BIN" bench \
     "$RESULTS_DIR/shaped_glyphs.tsv" \
     "$RESULTS_DIR/skrifa_summary.csv" \
     "$RESULTS_DIR/skrifa_ppem.csv" \
     "$RESULTS_DIR/skrifa_safeguard_summary.csv"
+
+echo "==> 4b. Running 69-face reusable-scratch latency & bit-exact equivalence benchmark"
+"$BIN" bench-scratch \
+    "$RESULTS_DIR/shaped_glyphs.tsv" \
+    "$RESULTS_DIR/skrifa_scratch_bench.csv"
+
+if [ -f "$RESULTS_DIR/heldout_manifest.tsv" ]; then
+    echo "==> 4c. Running 25-face strictly disjoint held-out unseen font validation"
+    LD_LIBRARY_PATH="$FT_LD" "$BUILD_DIR/dump_shaped_glyphs" \
+        "$RESULTS_DIR/heldout_manifest.tsv" \
+        "$RESULTS_DIR/heldout_shaped_glyphs.tsv"
+    "$BIN" heldout \
+        "$RESULTS_DIR/heldout_shaped_glyphs.tsv" \
+        "$RESULTS_DIR/heldout_validation.csv"
+fi
 
 echo "==> 5. Running Scaler vs Rasterizer vs SkMaskGamma isolation experiment"
 "$BIN" isolate \

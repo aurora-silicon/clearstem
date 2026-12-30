@@ -1,0 +1,132 @@
+From: Clearstem Research <clearstem@aurora-silicon.org>
+Subject: [PATCH] QFontEngineFT: detect TrueType and autofitter stem darkening for gamma blending
+
+QFontEngineFT::init() currently only queries FreeType's `cff:no-stem-darkening`
+property and leaves `stemDarkeningDriver` false for all TrueType fonts and for
+autofitter light-hinted rendering.
+
+When FreeType has stem darkening enabled on the `truetype` driver (e.g.
+Clearstem's `truetype:no-stem-darkening=0`) or on the upstream `autofitter`
+module (`autofitter:no-stem-darkening=0` in `HintLight` / `FT_LOAD_TARGET_LIGHT`
+mode), Qt's raster paint engine (`QRasterPaintEngine::drawCachedGlyphs()`)
+continues to composite those darkened glyph masks linearly in sRGB (`gamma=1.0`)
+while already compositing CFF fonts through `colorProfileForA8Text()` /
+`colorProfileForA32Text()` (`FontSmoothingGamma = 1.7`).
+
+Extend QFontEngineFT's existing `stemDarkeningDriver` /
+`expectsGammaCorrectedBlending()` mechanism to:
+1. Query `truetype:no-stem-darkening` for scalable non-color TrueType faces
+   (gracefully returns false on upstream FreeType where the property is absent).
+2. Query `autofitter:no-stem-darkening` for scalable non-color faces.
+3. Evaluate `expectsGammaCorrectedBlending()` using the active hinting style
+   (`default_hint_style`), `forceAutoHint`, and `FT_FACE_FLAG_HINTER` so gamma
+   blending matches FreeType's actual driver dispatch (`HintNone` -> native
+   driver; `HintLight` -> `autofitter` for TrueType; `HintMedium`/`HintFull` ->
+   `truetype` only when native bytecode hinting is present and not overridden
+   by `forceAutoHint`).
+4. Copy `forceAutoHint` in `QFontEngineFT::initFromFontEngine()` so cloned
+   engines preserve the same dispatch state.
+
+Applies cleanly to qtbase v6.12.1. Zero behavior change when `truetype` and
+`autofitter` stem darkening are disabled or unsupported.
+
+---
+ src/gui/text/freetype/qfontengine_ft.cpp | 42 ++++++++++++++++++++++++++++++--
+ src/gui/text/freetype/qfontengine_ft_p.h |  3 +++
+ 2 files changed, 43 insertions(+), 2 deletions(-)
+
+diff --git a/src/gui/text/freetype/qfontengine_ft.cpp b/src/gui/text/freetype/qfontengine_ft.cpp
+index d59b4847..1bcc24e9 100644
+--- a/src/gui/text/freetype/qfontengine_ft.cpp
++++ b/src/gui/text/freetype/qfontengine_ft.cpp
+@@ -944,6 +944,9 @@ QFontEngineFT::QFontEngineFT(const QFontDef &fd)
+     m_subPixelPositionCount = 4;
+     forceAutoHint = false;
+     stemDarkeningDriver = false;
++    stemDarkeningTrueType = false;
++    stemDarkeningAutofitter = false;
++    hasNativeHinter = false;
+ }
+ 
+ QFontEngineFT::~QFontEngineFT()
+@@ -1078,14 +1081,35 @@ bool QFontEngineFT::init(FaceId faceId, bool antialias, GlyphFormat format,
+         }
+     }
+ #if defined(FT_FONT_FORMATS_H)
++    hasNativeHinter = (face->face_flags & FT_FACE_FLAG_HINTER) != 0;
++    const bool scalableNonColor = FT_IS_SCALABLE(face)
++#if defined(FT_HAS_COLOR)
++                                  && !FT_HAS_COLOR(face)
++#endif
++                                  ;
+     const char *fmt = FT_Get_Font_Format(face);
+-    if (fmt && qstrncmp(fmt, "CFF", 4) == 0) {
++    if (scalableNonColor && fmt && qstrncmp(fmt, "CFF", 4) == 0) {
+         FT_Bool no_stem_darkening = true;
+         FT_Error err = FT_Property_Get(qt_getFreetype(), "cff", "no-stem-darkening", &no_stem_darkening);
+         if (err == FT_Err_Ok)
+             stemDarkeningDriver = !no_stem_darkening;
+         else
+             stemDarkeningDriver = false;
++    } else if (scalableNonColor && fmt && qstrncmp(fmt, "TrueType", 9) == 0) {
++        FT_Bool no_stem_darkening = true;
++        FT_Error err = FT_Property_Get(qt_getFreetype(), "truetype", "no-stem-darkening", &no_stem_darkening);
++        if (err == FT_Err_Ok)
++            stemDarkeningTrueType = !no_stem_darkening;
++        else
++            stemDarkeningTrueType = false;
++    }
++    if (scalableNonColor) {
++        FT_Bool no_stem_darkening = true;
++        FT_Error err = FT_Property_Get(qt_getFreetype(), "autofitter", "no-stem-darkening", &no_stem_darkening);
++        if (err == FT_Err_Ok)
++            stemDarkeningAutofitter = !no_stem_darkening;
++        else
++            stemDarkeningAutofitter = false;
+     }
+ #endif
+ 
+@@ -1134,7 +1158,20 @@ void QFontEngineFT::setDefaultHintStyle(HintStyle style)
+ bool QFontEngineFT::expectsGammaCorrectedBlending(QFontEngine::GlyphFormat format) const
+ {
+     Q_UNUSED(format);
+-    return stemDarkeningDriver;
++    if (stemDarkeningDriver) {
++        if (forceAutoHint && default_hint_style != HintNone)
++            return default_hint_style == HintLight && stemDarkeningAutofitter;
++        return true;
++    }
++    if (default_hint_style == HintLight)
++        return stemDarkeningAutofitter;
++    if (stemDarkeningTrueType) {
++        if (default_hint_style == HintNone)
++            return true;
++        if (!forceAutoHint && hasNativeHinter)
++            return true;
++    }
++    return false;
+ }
+ 
+ int QFontEngineFT::loadFlags(QGlyphSet *set, GlyphFormat format, int flags,
+@@ -3067,6 +3104,7 @@ bool QFontEngineFT::initFromFontEngine(const QFontEngineFT *fe)
+     subpixelType = fe->subpixelType;
+     lcdFilterType = fe->lcdFilterType;
+     embeddedbitmap = fe->embeddedbitmap;
++    forceAutoHint = fe->forceAutoHint;
+ 
+     return true;
+ }
+diff --git a/src/gui/text/freetype/qfontengine_ft_p.h b/src/gui/text/freetype/qfontengine_ft_p.h
+index 2faf8e64..cd33a6fe 100644
+--- a/src/gui/text/freetype/qfontengine_ft_p.h
++++ b/src/gui/text/freetype/qfontengine_ft_p.h
+@@ -315,6 +315,9 @@ protected:
+     bool cacheEnabled;
+     bool forceAutoHint;
+     bool stemDarkeningDriver;
++    bool stemDarkeningTrueType;
++    bool stemDarkeningAutofitter;
++    bool hasNativeHinter;
+ 
+ private:
+     friend class QFontEngineFTRawFont;

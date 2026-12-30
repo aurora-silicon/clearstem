@@ -1,8 +1,4 @@
-mod edge_cases;
-mod isolate;
-mod metrics;
-mod render_grid;
-mod safeguard;
+#![forbid(unsafe_code)]
 
 use std::env;
 use std::fs::{self, File};
@@ -11,16 +7,17 @@ use std::time::Instant;
 
 use clearstem::DarkeningParams;
 use clearstem::skrifa_ext::{EmboldenPen, weight_from_font};
+use fontations_bench::metrics::{
+    CorpusFace, GlyphBitmap, ZenoPen, bitmap_diff_pixels, bitmap_ink_and_energy,
+    check_exact_bearing_cbox_clip, count_open_counters, parse_shaped_tsv, rasterize_commands,
+    rasterize_commands_into,
+};
+use fontations_bench::safeguard::{ClearstemScratch, SafeEmboldenPen, SafeEmboldenScratchPen};
+use fontations_bench::{edge_cases, heldout, isolate, render_grid};
 use skrifa::instance::{Location, Size};
 use skrifa::outline::{DrawSettings, HintingInstance, HintingMode, OutlineGlyphCollection};
 use skrifa::{FontRef, GlyphId, MetadataProvider, Tag};
 use swash::zeno::Scratch;
-
-use crate::metrics::{
-    CorpusFace, GlyphBitmap, ZenoPen, bitmap_ink_and_energy, check_exact_bearing_cbox_clip,
-    count_open_counters, parse_shaped_tsv, rasterize_commands, rasterize_commands_into,
-};
-use crate::safeguard::SafeEmboldenPen;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum BenchMode {
@@ -68,6 +65,7 @@ fn draw_glyph_mode(
     eff_weight: f32,
     params: &DarkeningParams,
     pen: &mut ZenoPen,
+    cscratch: &mut ClearstemScratch,
 ) -> Option<Option<f32>> {
     pen.clear();
     let og = outlines.get(gid)?;
@@ -93,7 +91,13 @@ fn draw_glyph_mode(
             Some(adj.advance_width)
         }
         BenchMode::ClearstemSafe => {
-            let mut emb = SafeEmboldenPen::new(core::mem::take(pen), *params, ppem, eff_weight);
+            let mut emb = SafeEmboldenScratchPen::new(
+                core::mem::take(pen),
+                cscratch,
+                *params,
+                ppem,
+                eff_weight,
+            );
             let adj = og
                 .draw(DrawSettings::unhinted(Size::new(ppem), loc), &mut emb)
                 .ok()?;
@@ -154,6 +158,7 @@ fn run_bench(
 
     let params = DarkeningParams::DEFAULT;
     let mut scratch = Scratch::new();
+    let mut cscratch = ClearstemScratch::with_capacity(256, 512, 32);
     let mut buf = Vec::with_capacity(4096);
     let mut pen = ZenoPen::default();
     let mut faces_done = 0usize;
@@ -198,6 +203,7 @@ fn run_bench(
                         eff_weight,
                         &params,
                         &mut pen,
+                        &mut cscratch,
                     );
                     if adj_adv.is_none() {
                         glyph_norm[mi][gi][pp - PP_MIN] = 0.0;
@@ -263,6 +269,7 @@ fn run_bench(
                     eff_weight,
                     &params,
                     &mut pen,
+                    &mut cscratch,
                 )
                 .is_some()
                 {
@@ -354,6 +361,7 @@ fn run_bench(
                         eff_weight,
                         &params,
                         &mut pen,
+                        &mut cscratch,
                     )
                     .is_some()
                     {
@@ -389,6 +397,7 @@ fn run_bench(
                     eff_weight,
                     &params,
                     &mut pen,
+                    &mut cscratch,
                 )
                 .is_some();
                 let mut energies = [0.0f64; 4];
@@ -436,6 +445,7 @@ fn run_bench(
                         eff_weight,
                         &params,
                         &mut pen,
+                        &mut cscratch,
                     )
                     .is_some()
                     {
@@ -495,12 +505,311 @@ fn run_bench(
     Ok(())
 }
 
+/// Dedicated 69-face uncached latency + bit-exact equivalence benchmark comparing:
+///   1. `skrifa_hinted_smooth`
+///   2. `skrifa_hintless`
+///   3. `skrifa_clearstem_safeguarded_alloc`   (per-glyph allocation baseline)
+///   4. `skrifa_clearstem_safeguarded_scratch` (reusable `ClearstemScratch`)
+fn run_bench_scratch(
+    faces: &[CorpusFace],
+    out_csv: &str,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut csv = File::create(out_csv)?;
+    writeln!(
+        csv,
+        "id,label,category,script,driver,weight,n_glyphs,skrifa_hinted_smooth_us,skrifa_hintless_us,skrifa_clearstem_safeguarded_alloc_us,skrifa_clearstem_safeguarded_scratch_us,scratch_vs_alloc_speedup_x,darkening_overhead_reduction_pct,alloc_vs_scratch_diff_pixels,bit_exact_glyph_checks"
+    )?;
+
+    const ITERS: usize = 200;
+    const CHECK_SIZES: [f32; 5] = [8.0, 10.0, 12.0, 14.0, 24.0];
+    const PHASES: [f32; 4] = [0.0, 0.25, 0.50, 0.75];
+
+    let params = DarkeningParams::DEFAULT;
+    let mut zscratch = Scratch::new();
+    let mut cscratch = ClearstemScratch::with_capacity(512, 1024, 64);
+    let mut buf = Vec::with_capacity(4096);
+    let mut pen = ZenoPen::default();
+    let mut pen_alloc = ZenoPen::default();
+
+    let mut sum_smooth = 0.0f64;
+    let mut sum_hintless = 0.0f64;
+    let mut sum_alloc = 0.0f64;
+    let mut sum_scratch = 0.0f64;
+    let mut tt_smooth = 0.0f64;
+    let mut tt_hintless = 0.0f64;
+    let mut tt_alloc = 0.0f64;
+    let mut tt_scratch = 0.0f64;
+    let mut tt_n = 0usize;
+    let mut cff_smooth = 0.0f64;
+    let mut cff_hintless = 0.0f64;
+    let mut cff_alloc = 0.0f64;
+    let mut cff_scratch = 0.0f64;
+    let mut cff_n = 0usize;
+
+    let mut total_diff_pixels = 0usize;
+    let mut total_checks = 0usize;
+    let mut scratch_reallocs_during_timing = 0usize;
+
+    for face in faces {
+        let bytes = fs::read(&face.path)?;
+        let font = FontRef::from_index(&bytes, face.face_index)?;
+        let outlines = font.outline_glyphs();
+        let loc = if face.wght_override > 0 {
+            font.axes()
+                .location([(Tag::new(b"wght"), face.wght_override as f32)])
+        } else {
+            font.axes().location(std::iter::empty::<(Tag, f32)>())
+        };
+        let eff_weight = weight_from_font(&font, loc.coords());
+        let ngids = face.sample_gids.len();
+        let hinter14 = make_hinter(&outlines, 14.0, &loc, BenchMode::HintedSmooth);
+
+        // 1. Exhaustive bit-exact equivalence verification: alloc vs scratch
+        //    across sample + counter glyphs x 5 sizes x 4 subpixel phases
+        let mut face_diffs = 0usize;
+        let mut face_checks = 0usize;
+        let mut all_gids = face.sample_gids.clone();
+        for &cg in &face.counter_gids {
+            if !all_gids.contains(&cg) {
+                all_gids.push(cg);
+            }
+        }
+        for &pp_f in &CHECK_SIZES {
+            for &gid_u32 in &all_gids {
+                let Some(og) = outlines.get(GlyphId::from(gid_u32)) else {
+                    continue;
+                };
+                pen_alloc.clear();
+                let mut emb_a = SafeEmboldenPen::new(
+                    core::mem::take(&mut pen_alloc),
+                    params,
+                    pp_f,
+                    eff_weight,
+                );
+                let _ = og.draw(DrawSettings::unhinted(Size::new(pp_f), &loc), &mut emb_a);
+                let (inner_a, d_a) = emb_a.finish();
+                pen_alloc = inner_a;
+
+                pen.clear();
+                let mut emb_s = SafeEmboldenScratchPen::new(
+                    core::mem::take(&mut pen),
+                    &mut cscratch,
+                    params,
+                    pp_f,
+                    eff_weight,
+                );
+                let _ = og.draw(DrawSettings::unhinted(Size::new(pp_f), &loc), &mut emb_s);
+                let (inner_s, d_s) = emb_s.finish();
+                pen = inner_s;
+
+                assert_eq!(d_a, d_s, "darkening mismatch on {}", face.id);
+                assert_eq!(
+                    pen_alloc.commands, pen.commands,
+                    "outline commands mismatch on {}",
+                    face.id
+                );
+
+                for &dx in &PHASES {
+                    let bm_a = rasterize_commands(&pen_alloc.commands, dx, &mut zscratch, &mut buf);
+                    let bm_s = rasterize_commands(&pen.commands, dx, &mut zscratch, &mut buf);
+                    face_diffs += bitmap_diff_pixels(&bm_a, &bm_s);
+                    face_checks += 1;
+                }
+            }
+        }
+        total_diff_pixels += face_diffs;
+        total_checks += face_checks;
+
+        // 2. Uncached timing @ 14 ppem (200 iters) across the 4 modes
+        let mut sink = 0u64;
+
+        // 2a. skrifa_hinted_smooth
+        let t0 = Instant::now();
+        for _ in 0..ITERS {
+            for &gid_u32 in &face.sample_gids {
+                if let (Some(og), Some(h)) = (outlines.get(GlyphId::from(gid_u32)), hinter14.as_ref()) {
+                    pen.clear();
+                    if og.draw(h, &mut pen).is_ok() {
+                        let (w, h_px) = rasterize_commands_into(&pen.commands, 0.0, &mut zscratch, &mut buf);
+                        sink = sink.wrapping_add((w as u64) ^ (h_px as u64));
+                    }
+                }
+            }
+        }
+        let us_smooth = t0.elapsed().as_secs_f64() * 1e6 / (ITERS * ngids) as f64;
+
+        // 2b. skrifa_hintless
+        let t1 = Instant::now();
+        for _ in 0..ITERS {
+            for &gid_u32 in &face.sample_gids {
+                if let Some(og) = outlines.get(GlyphId::from(gid_u32)) {
+                    pen.clear();
+                    if og.draw(DrawSettings::unhinted(Size::new(14.0), &loc), &mut pen).is_ok() {
+                        let (w, h_px) = rasterize_commands_into(&pen.commands, 0.0, &mut zscratch, &mut buf);
+                        sink = sink.wrapping_add((w as u64) ^ (h_px as u64));
+                    }
+                }
+            }
+        }
+        let us_hintless = t1.elapsed().as_secs_f64() * 1e6 / (ITERS * ngids) as f64;
+
+        // 2c. skrifa_clearstem_safeguarded_alloc
+        let t2 = Instant::now();
+        for _ in 0..ITERS {
+            for &gid_u32 in &face.sample_gids {
+                if let Some(og) = outlines.get(GlyphId::from(gid_u32)) {
+                    pen.clear();
+                    let mut emb = SafeEmboldenPen::new(
+                        core::mem::take(&mut pen),
+                        params,
+                        14.0,
+                        eff_weight,
+                    );
+                    let _ = og.draw(DrawSettings::unhinted(Size::new(14.0), &loc), &mut emb);
+                    let (inner, _) = emb.finish();
+                    pen = inner;
+                    let (w, h_px) = rasterize_commands_into(&pen.commands, 0.0, &mut zscratch, &mut buf);
+                    sink = sink.wrapping_add((w as u64) ^ (h_px as u64));
+                }
+            }
+        }
+        let us_alloc = t2.elapsed().as_secs_f64() * 1e6 / (ITERS * ngids) as f64;
+
+        // 2d. skrifa_clearstem_safeguarded_scratch (warmed up from step 1)
+        let caps_before = cscratch.capacities();
+        let ptrs_before = cscratch.buffer_ptrs();
+        let t3 = Instant::now();
+        for _ in 0..ITERS {
+            for &gid_u32 in &face.sample_gids {
+                if let Some(og) = outlines.get(GlyphId::from(gid_u32)) {
+                    pen.clear();
+                    let mut emb = SafeEmboldenScratchPen::new(
+                        core::mem::take(&mut pen),
+                        &mut cscratch,
+                        params,
+                        14.0,
+                        eff_weight,
+                    );
+                    let _ = og.draw(DrawSettings::unhinted(Size::new(14.0), &loc), &mut emb);
+                    let (inner, _) = emb.finish();
+                    pen = inner;
+                    let (w, h_px) = rasterize_commands_into(&pen.commands, 0.0, &mut zscratch, &mut buf);
+                    sink = sink.wrapping_add((w as u64) ^ (h_px as u64));
+                }
+            }
+        }
+        let us_scratch = t3.elapsed().as_secs_f64() * 1e6 / (ITERS * ngids) as f64;
+        if cscratch.capacities() != caps_before || cscratch.buffer_ptrs() != ptrs_before {
+            scratch_reallocs_during_timing += 1;
+        }
+        std::hint::black_box(sink);
+
+        let speedup = us_alloc / us_scratch.max(1e-9);
+        let alloc_overhead = (us_alloc - us_hintless).max(1e-9);
+        let scratch_overhead = (us_scratch - us_hintless).max(0.0);
+        let overhead_red_pct = (1.0 - scratch_overhead / alloc_overhead) * 100.0;
+
+        sum_smooth += us_smooth;
+        sum_hintless += us_hintless;
+        sum_alloc += us_alloc;
+        sum_scratch += us_scratch;
+        if face.driver == "TrueType" {
+            tt_smooth += us_smooth;
+            tt_hintless += us_hintless;
+            tt_alloc += us_alloc;
+            tt_scratch += us_scratch;
+            tt_n += 1;
+        } else {
+            cff_smooth += us_smooth;
+            cff_hintless += us_hintless;
+            cff_alloc += us_alloc;
+            cff_scratch += us_scratch;
+            cff_n += 1;
+        }
+
+        writeln!(
+            csv,
+            "{},\"{}\",{},{},{},{},{},{:.3},{:.3},{:.3},{:.3},{:.3},{:.1},{},{}",
+            face.id,
+            face.label,
+            face.category,
+            face.script,
+            face.driver,
+            face.weight,
+            ngids,
+            us_smooth,
+            us_hintless,
+            us_alloc,
+            us_scratch,
+            speedup,
+            overhead_red_pct,
+            face_diffs,
+            face_checks
+        )?;
+    }
+
+    let n = faces.len().max(1) as f64;
+    let m_smooth = sum_smooth / n;
+    let m_hintless = sum_hintless / n;
+    let m_alloc = sum_alloc / n;
+    let m_scratch = sum_scratch / n;
+    let overhead_alloc = m_alloc - m_hintless;
+    let overhead_scratch = m_scratch - m_hintless;
+    let overhead_reduction = (1.0 - overhead_scratch / overhead_alloc.max(1e-9)) * 100.0;
+
+    println!("=== 69-Face Reusable-Scratch Benchmark (14 ppem, {ITERS} iters) ===");
+    println!("  skrifa_hinted_smooth               : {m_smooth:.3} us/gl");
+    println!("  skrifa_hintless                    : {m_hintless:.3} us/gl");
+    println!("  skrifa_clearstem_safeguarded_alloc : {m_alloc:.3} us/gl (+{overhead_alloc:.3} us darkening overhead)");
+    println!("  skrifa_clearstem_safeguarded_scratch: {m_scratch:.3} us/gl (+{overhead_scratch:.3} us darkening overhead)");
+    println!(
+        "  Total speedup (alloc -> scratch)   : {:.2}x ({:.1}% darkening overhead eliminated; {:.2}x faster than hinted_smooth)",
+        m_alloc / m_scratch.max(1e-9),
+        overhead_reduction,
+        m_smooth / m_scratch.max(1e-9)
+    );
+    if tt_n > 0 {
+        let tn = tt_n as f64;
+        println!(
+            "  TrueType (n={tt_n:2}): smooth={:.3} | hintless={:.3} | alloc={:.3} | scratch={:.3} us/gl ({:.2}x vs alloc, {:.2}x vs smooth)",
+            tt_smooth / tn,
+            tt_hintless / tn,
+            tt_alloc / tn,
+            tt_scratch / tn,
+            tt_alloc / tt_scratch.max(1e-9),
+            tt_smooth / tt_scratch.max(1e-9)
+        );
+    }
+    if cff_n > 0 {
+        let cn = cff_n as f64;
+        println!(
+            "  CFF/CFF2 (n={cff_n:2}): smooth={:.3} | hintless={:.3} | alloc={:.3} | scratch={:.3} us/gl ({:.2}x vs alloc, {:.2}x vs smooth)",
+            cff_smooth / cn,
+            cff_hintless / cn,
+            cff_alloc / cn,
+            cff_scratch / cn,
+            cff_alloc / cff_scratch.max(1e-9),
+            cff_smooth / cff_scratch.max(1e-9)
+        );
+    }
+    println!("  Bit-exact alloc vs scratch checks  : {total_checks} glyph-size-phase renders -> {total_diff_pixels} diff pixels");
+    println!("  Scratch reallocations in timing    : {scratch_reallocs_during_timing}");
+    println!("Results written to {out_csv}");
+
+    assert_eq!(total_diff_pixels, 0, "alloc vs scratch MUST be bit-exact!");
+    assert_eq!(
+        scratch_reallocs_during_timing, 0,
+        "scratch MUST perform zero reallocations during steady-state timing loop"
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
         eprintln!(
-            "Usage:\n  {} bench <shaped_glyphs.tsv> <skrifa_summary.csv> <skrifa_ppem.csv> <safeguard.csv>\n  {} isolate <shaped_glyphs.tsv> <ft_iso_helper> <ft_ld_path> <isolation.csv>\n  {} edge-cases <shaped_glyphs.tsv> <edge_cases.csv>\n  {} render-grid <shaped_glyphs.tsv> <ft_iso_helper> <ft_ld_path> <same_font_pixel_grid.png>",
-            args[0], args[0], args[0], args[0]
+            "Usage:\n  {} bench <shaped_glyphs.tsv> <skrifa_summary.csv> <skrifa_ppem.csv> <safeguard.csv>\n  {} bench-scratch <shaped_glyphs.tsv> <skrifa_scratch_bench.csv>\n  {} heldout <heldout_shaped_glyphs.tsv> <heldout_validation.csv>\n  {} isolate <shaped_glyphs.tsv> <ft_iso_helper> <ft_ld_path> <isolation.csv>\n  {} edge-cases <shaped_glyphs.tsv> <edge_cases.csv>\n  {} render-grid <shaped_glyphs.tsv> <ft_iso_helper> <ft_ld_path> <same_font_pixel_grid.png>",
+            args[0], args[0], args[0], args[0], args[0], args[0]
         );
         std::process::exit(1);
     }
@@ -508,6 +817,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let faces = parse_shaped_tsv(&args[2])?;
     match args[1].as_str() {
         "bench" => run_bench(&faces, &args[3], &args[4], &args[5])?,
+        "bench-scratch" => run_bench_scratch(&faces, &args[3])?,
+        "heldout" => heldout::run_heldout_validation(&faces, &args[3])?,
         "isolate" => isolate::run_isolation(&faces, &args[3], &args[4], &args[5])?,
         "edge-cases" => edge_cases::run_edge_cases(&faces, &args[3])?,
         "render-grid" => render_grid::run_render_grid(&faces, &args[3], &args[4], &args[5])?,

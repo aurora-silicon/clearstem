@@ -1,0 +1,7 @@
+.build/
+*.o
+positioning_corpus_bench
+probe_pango_gtk4
+probe_qt6
+macos_positioning_bench
+__pycache__/

@@ -1,20 +1,23 @@
 diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/darken.rs skrifa-patched/src/outline/darken.rs
 --- skrifa-orig/src/outline/darken.rs	1969-12-31 19:00:00.000000000 -0500
-+++ skrifa-patched/src/outline/darken.rs	2026-12-26 10:31:27.120683161 -0500
-@@ -0,0 +1,605 @@
++++ skrifa-patched/src/outline/darken.rs	2026-12-26 11:37:11.510753169 -0500
+@@ -0,0 +1,845 @@
 +//! Optional size-, weight-, and geometry-adaptive stem darkening for unhinted outlines.
 +//!
 +//! Disabled by default (`DrawSettings::stem_darkening == None` has zero overhead).
 +//! When enabled via [`DrawSettings::with_stem_darkening`], applies outward contour
-+//! normal-offset emboldening matching Clearstem / Adobe CFF darkening semantics:
++//! normal-offset emboldening matching Clearstem / Adobe CFF darkening semantics with a
++//! negative-space & heavy-weight counter safeguard enabled by default:
++//! - Reusable [`DarkenScratch`] buffers eliminate per-glyph heap allocations after warm-up
++//!   (`no_std + alloc`, 100% safe Rust).
 +//! - Respects tricky fonts (`read_fonts::tables::glyf::is_hint_reliant`) — never bypasses
 +//!   or alters tricky-font hinting.
 +//! - Skips color (`COLR`) and color-bitmap (`CBDT`/`sbix`) glyphs.
 +//! - Resolves variable `wght` coordinates (including `avar` segment-map inversion) and
 +//!   falls back to `OS/2 usWeightClass`.
 +//! - Preserves linear advance widths while adjusting left side bearing for darkened bounds.
-+//! - Optionally enables a negative-space + heavy-weight safeguard to preserve small counters
-+//!   on Bold/Black faces (`weight >= 700`).
++//! - Applies smooth heavy-weight (`weight > 600`) and inner-counter negative-space clamping
++//!   by default so small counters on Bold/Black faces do not collapse.
 +
 +use crate::alloc::vec::Vec;
 +use crate::bitmap::BitmapStrikes;
@@ -41,8 +44,9 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +pub struct StemDarkening {
 +    /// Piecewise-linear curve `[x1, y1, x2, y2, x3, y3, x4, y4]`.
 +    pub params: [i32; 8],
-+    /// When true, applies smooth heavy-weight (`weight > 600`) and inner-counter
-+    /// negative-space clamping so small counters on Bold/Black faces do not collapse.
++    /// When true (the default), applies smooth heavy-weight (`weight > 600`) and
++    /// inner-counter negative-space clamping so small counters on Bold/Black faces
++    /// do not collapse.
 +    pub counter_safeguard: bool,
 +}
 +
@@ -90,6 +94,90 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +    }
 +}
 +
++#[derive(Copy, Clone, Debug, PartialEq, Eq)]
++enum CmdTag {
++    MoveTo,
++    LineTo,
++    QuadTo,
++    CurveTo,
++    Close,
++}
++
++#[derive(Copy, Clone, Debug, Default)]
++struct ContourSpan {
++    cmd_start: usize,
++    cmd_end: usize,
++    pt_start: usize,
++    pt_end: usize,
++    area: f32,
++    width: f32,
++    height: f32,
++}
++
++/// Reusable scratch storage for zero-allocation safeguarded stem darkening.
++///
++/// Pass via [`crate::outline::DrawSettings::with_darken_scratch`] to eliminate
++/// per-glyph heap allocations when drawing glyphs in a loop. All internal
++/// buffers are cleared cleanly at the start of every glyph draw while preserving
++/// allocated capacity.
++#[derive(Clone, Debug, Default)]
++pub struct DarkenScratch {
++    tags: Vec<CmdTag>,
++    points: Vec<(f32, f32)>,
++    contours: Vec<ContourSpan>,
++    shifted: Vec<(f32, f32)>,
++    cur_cmd_start: usize,
++    cur_pt_start: usize,
++}
++
++impl DarkenScratch {
++    /// Creates an empty scratch buffer (allocates on demand, then reuses capacity).
++    pub fn new() -> Self {
++        Self::default()
++    }
++
++    /// Creates a pre-sized scratch buffer capable of holding typical glyphs
++    /// without reallocating from the first draw call.
++    pub fn with_capacity(cmds: usize, points: usize, contours: usize) -> Self {
++        Self {
++            tags: Vec::with_capacity(cmds),
++            points: Vec::with_capacity(points),
++            contours: Vec::with_capacity(contours),
++            shifted: Vec::with_capacity(points),
++            cur_cmd_start: 0,
++            cur_pt_start: 0,
++        }
++    }
++
++    /// Clears logical lengths while preserving allocated capacities.
++    #[inline]
++    pub fn clear(&mut self) {
++        self.tags.clear();
++        self.points.clear();
++        self.contours.clear();
++        self.shifted.clear();
++        self.cur_cmd_start = 0;
++        self.cur_pt_start = 0;
++    }
++
++    #[inline]
++    fn flush_open_contour(&mut self) {
++        if self.tags.len() > self.cur_cmd_start {
++            self.contours.push(ContourSpan {
++                cmd_start: self.cur_cmd_start,
++                cmd_end: self.tags.len(),
++                pt_start: self.cur_pt_start,
++                pt_end: self.points.len(),
++                area: 0.0,
++                width: 0.0,
++                height: 0.0,
++            });
++            self.cur_cmd_start = self.tags.len();
++            self.cur_pt_start = self.points.len();
++        }
++    }
++}
++
 +/// Returns true if stem darkening must be bypassed for this font/glyph:
 +/// - Tricky fonts (`is_hint_reliant`) require unmodified TrueType interpreter execution.
 +/// - Color glyphs (`COLR` v0/v1) and color bitmap glyphs (`CBDT`/`sbix`) must not be darkened.
@@ -101,11 +189,8 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +        return true;
 +    }
 +    let strikes = BitmapStrikes::new(font);
-+    if !strikes.is_empty() && strikes.format().is_some() {
-+        // Skip only if the glyph actually has a color/bitmap strike and no monochrome intent
-+        if font.cbdt().is_ok() || font.sbix().is_ok() {
-+            return true;
-+        }
++    if !strikes.is_empty() && strikes.format().is_some() && (font.cbdt().is_ok() || font.sbix().is_ok()) {
++        return true;
 +    }
 +    false
 +}
@@ -217,20 +302,14 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +    if n_contours > 6 {
 +        sx *= 6.0 / n_contours as f32;
 +    }
++    let mut sy = sx * (2.0 / 3.0);
 +    if cfg.counter_safeguard && weight_class > 600.0 {
 +        let t = ((weight_class - 600.0) / 300.0).clamp(0.0, 1.0);
-+        sx *= 1.0 - 0.65 * t;
++        let w_scale = 1.0 - 0.65 * t;
++        sx *= w_scale;
++        sy *= w_scale;
 +    }
-+    (sx, sx * (2.0 / 3.0))
-+}
-+
-+#[derive(Copy, Clone)]
-+enum Cmd {
-+    MoveTo(f32, f32),
-+    LineTo(f32, f32),
-+    QuadTo(f32, f32, f32, f32),
-+    CurveTo(f32, f32, f32, f32, f32, f32),
-+    Close,
++    (sx, sy)
 +}
 +
 +fn signed_area(pts: &[(f32, f32)]) -> f32 {
@@ -256,95 +335,99 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +    }
 +}
 +
-+/// Internal `OutlinePen` wrapper that collects scaled unhinted contours, applies
-+/// winding-agnostic clamped-miter stem darkening, and replays them into `inner`.
-+pub(crate) struct DarkeningPen<'a, P: OutlinePen> {
++/// Internal `OutlinePen` wrapper that collects scaled unhinted contours into a
++/// reusable [`DarkenScratch`], applies safeguarded winding-agnostic clamped-miter
++/// stem darkening, and replays the result into `inner` with zero per-glyph heap
++/// allocations after warm-up.
++pub(crate) struct DarkeningPen<'a, 's, P: OutlinePen> {
 +    inner: &'a mut P,
++    scratch: &'s mut DarkenScratch,
 +    cfg: StemDarkening,
 +    ppem: f32,
 +    weight_class: f32,
-+    contours: Vec<Vec<Cmd>>,
-+    current: Vec<Cmd>,
 +}
 +
-+impl<'a, P: OutlinePen> DarkeningPen<'a, P> {
++impl<'a, 's, P: OutlinePen> DarkeningPen<'a, 's, P> {
 +    pub(crate) fn new(
 +        inner: &'a mut P,
++        scratch: &'s mut DarkenScratch,
 +        cfg: StemDarkening,
 +        ppem: f32,
 +        weight_class: f32,
 +    ) -> Self {
++        scratch.clear();
 +        Self {
 +            inner,
++            scratch,
 +            cfg,
 +            ppem,
 +            weight_class,
-+            contours: Vec::new(),
-+            current: Vec::new(),
 +        }
 +    }
 +
 +    /// Replays the darkened outline into the inner pen and returns the darkened
 +    /// horizontal minimum (`min_x`, suitable for updating `AdjustedMetrics::lsb`).
-+    pub(crate) fn finish(mut self) -> Option<f32> {
-+        if !self.current.is_empty() {
-+            self.contours.push(core::mem::take(&mut self.current));
-+        }
-+        if self.contours.is_empty() {
++    pub(crate) fn finish(self) -> Option<f32> {
++        self.scratch.flush_open_contour();
++        let n_contours = self.scratch.contours.len();
++        if n_contours == 0 {
 +            return None;
 +        }
 +
 +        let (mut sx, mut sy) =
-+            compute_darkening_xy(&self.cfg, self.ppem, self.weight_class, self.contours.len());
++            compute_darkening_xy(&self.cfg, self.ppem, self.weight_class, n_contours);
 +
-+        // Flatten contour points once to detect global winding and inner counters.
++        // Single pass over flat contour spans to compute global winding & per-contour bounds.
 +        let mut total_area = 0.0f32;
-+        let mut flat: Vec<Vec<(f32, f32)>> = Vec::with_capacity(self.contours.len());
-+        let mut contour_boxes: Vec<(f32, f32, f32)> = Vec::with_capacity(self.contours.len());
-+
-+        for c in &self.contours {
-+            let mut pts = Vec::new();
-+            let mut min_x = f32::INFINITY;
-+            let mut max_x = f32::NEG_INFINITY;
-+            let mut min_y = f32::INFINITY;
-+            let mut max_y = f32::NEG_INFINITY;
-+            let mut push = |x: f32, y: f32| {
-+                pts.push((x, y));
-+                if x < min_x { min_x = x; }
-+                if x > max_x { max_x = x; }
-+                if y < min_y { min_y = y; }
-+                if y > max_y { max_y = y; }
-+            };
-+            for &cmd in c {
-+                match cmd {
-+                    Cmd::MoveTo(x, y) | Cmd::LineTo(x, y) => push(x, y),
-+                    Cmd::QuadTo(cx, cy, x, y) => {
-+                        push(cx, cy);
-+                        push(x, y);
-+                    }
-+                    Cmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
-+                        push(c1x, c1y);
-+                        push(c2x, c2y);
-+                        push(x, y);
-+                    }
-+                    Cmd::Close => {}
-+                }
-+            }
-+            let area = signed_area(&pts);
++        for ci in 0..n_contours {
++            let span = self.scratch.contours[ci];
++            let pts = &self.scratch.points[span.pt_start..span.pt_end];
++            let area = signed_area(pts);
 +            total_area += area;
-+            contour_boxes.push((area, (max_x - min_x).max(0.0), (max_y - min_y).max(0.0)));
-+            flat.push(pts);
++
++            let (cw, ch) = if pts.is_empty() {
++                (0.0, 0.0)
++            } else {
++                let mut min_x = f32::INFINITY;
++                let mut max_x = f32::NEG_INFINITY;
++                let mut min_y = f32::INFINITY;
++                let mut max_y = f32::NEG_INFINITY;
++                for &(x, y) in pts {
++                    if x < min_x {
++                        min_x = x;
++                    }
++                    if x > max_x {
++                        max_x = x;
++                    }
++                    if y < min_y {
++                        min_y = y;
++                    }
++                    if y > max_y {
++                        max_y = y;
++                    }
++                }
++                ((max_x - min_x).max(0.0), (max_y - min_y).max(0.0))
++            };
++
++            self.scratch.contours[ci].area = area;
++            self.scratch.contours[ci].width = cw;
++            self.scratch.contours[ci].height = ch;
 +        }
 +
 +        if self.cfg.counter_safeguard && total_area.abs() > 1e-5 && (sx > 1e-4 || sy > 1e-4) {
 +            let mut min_cw = f32::INFINITY;
 +            let mut min_ch = f32::INFINITY;
 +            let mut has_counter = false;
-+            for &(area, cw, ch) in &contour_boxes {
-+                if area * total_area < -1e-4 && cw > 0.1 && ch > 0.1 {
++            for ci in 0..n_contours {
++                let span = self.scratch.contours[ci];
++                if span.area * total_area < -1e-4 && span.width > 0.1 && span.height > 0.1 {
 +                    has_counter = true;
-+                    if cw < min_cw { min_cw = cw; }
-+                    if ch < min_ch { min_ch = ch; }
++                    if span.width < min_cw {
++                        min_cw = span.width;
++                    }
++                    if span.height < min_ch {
++                        min_ch = span.height;
++                    }
 +                }
 +            }
 +            if has_counter {
@@ -363,45 +446,76 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +        let mut out_min_x = f32::INFINITY;
 +        let mut emitted_any = false;
 +
-+        for (ci, cmds) in self.contours.iter().enumerate() {
-+            let pts = &flat[ci];
-+            let n = pts.len();
-+            if no_op || n < 2 {
-+                for &cmd in cmds {
-+                    match cmd {
-+                        Cmd::MoveTo(x, y) => {
-+                            if x < out_min_x { out_min_x = x; }
++        for ci in 0..n_contours {
++            let span = self.scratch.contours[ci];
++            let pt_len = span.pt_end - span.pt_start;
++
++            if no_op || pt_len < 2 {
++                let mut pidx = span.pt_start;
++                for tidx in span.cmd_start..span.cmd_end {
++                    match self.scratch.tags[tidx] {
++                        CmdTag::MoveTo => {
++                            let (x, y) = self.scratch.points[pidx];
++                            pidx += 1;
++                            if x < out_min_x {
++                                out_min_x = x;
++                            }
 +                            emitted_any = true;
 +                            self.inner.move_to(x, y);
 +                        }
-+                        Cmd::LineTo(x, y) => {
-+                            if x < out_min_x { out_min_x = x; }
++                        CmdTag::LineTo => {
++                            let (x, y) = self.scratch.points[pidx];
++                            pidx += 1;
++                            if x < out_min_x {
++                                out_min_x = x;
++                            }
 +                            self.inner.line_to(x, y);
 +                        }
-+                        Cmd::QuadTo(cx, cy, x, y) => {
-+                            if cx < out_min_x { out_min_x = cx; }
-+                            if x < out_min_x { out_min_x = x; }
++                        CmdTag::QuadTo => {
++                            let (cx, cy) = self.scratch.points[pidx];
++                            let (x, y) = self.scratch.points[pidx + 1];
++                            pidx += 2;
++                            if cx < out_min_x {
++                                out_min_x = cx;
++                            }
++                            if x < out_min_x {
++                                out_min_x = x;
++                            }
 +                            self.inner.quad_to(cx, cy, x, y);
 +                        }
-+                        Cmd::CurveTo(c1x, c1y, c2x, c2y, x, y) => {
-+                            if c1x < out_min_x { out_min_x = c1x; }
-+                            if c2x < out_min_x { out_min_x = c2x; }
-+                            if x < out_min_x { out_min_x = x; }
++                        CmdTag::CurveTo => {
++                            let (c1x, c1y) = self.scratch.points[pidx];
++                            let (c2x, c2y) = self.scratch.points[pidx + 1];
++                            let (x, y) = self.scratch.points[pidx + 2];
++                            pidx += 3;
++                            if c1x < out_min_x {
++                                out_min_x = c1x;
++                            }
++                            if c2x < out_min_x {
++                                out_min_x = c2x;
++                            }
++                            if x < out_min_x {
++                                out_min_x = x;
++                            }
 +                            self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
 +                        }
-+                        Cmd::Close => self.inner.close(),
++                        CmdTag::Close => self.inner.close(),
 +                    }
 +                }
 +                continue;
 +            }
 +
-+            let mut shifted = Vec::with_capacity(n);
++            self.scratch.shifted.clear();
++            let pts = &self.scratch.points[span.pt_start..span.pt_end];
++            let n = pts.len();
 +            for i in 0..n {
 +                let cur = pts[i];
 +                let mut prev = cur;
 +                for step in 1..n {
 +                    let p = pts[(i + n - step) % n];
-+                    if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    let dx = p.0 - cur.0;
++                    let dy = p.1 - cur.1;
++                    if dx * dx + dy * dy > 1e-10 {
 +                        prev = p;
 +                        break;
 +                    }
@@ -409,7 +523,9 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +                let mut next = cur;
 +                for step in 1..n {
 +                    let p = pts[(i + step) % n];
-+                    if (p.0 - cur.0).hypot(p.1 - cur.1) > 1e-5 {
++                    let dx = p.0 - cur.0;
++                    let dy = p.1 - cur.1;
++                    if dx * dx + dy * dy > 1e-10 {
 +                        next = p;
 +                        break;
 +                    }
@@ -443,37 +559,37 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +                if sx_p < out_min_x {
 +                    out_min_x = sx_p;
 +                }
-+                shifted.push((sx_p, sy_p));
++                self.scratch.shifted.push((sx_p, sy_p));
 +            }
 +
 +            emitted_any = true;
 +            let mut idx = 0usize;
-+            for &cmd in cmds {
-+                match cmd {
-+                    Cmd::MoveTo(_, _) => {
-+                        let (x, y) = shifted[idx];
++            for tidx in span.cmd_start..span.cmd_end {
++                match self.scratch.tags[tidx] {
++                    CmdTag::MoveTo => {
++                        let (x, y) = self.scratch.shifted[idx];
 +                        idx += 1;
 +                        self.inner.move_to(x, y);
 +                    }
-+                    Cmd::LineTo(_, _) => {
-+                        let (x, y) = shifted[idx];
++                    CmdTag::LineTo => {
++                        let (x, y) = self.scratch.shifted[idx];
 +                        idx += 1;
 +                        self.inner.line_to(x, y);
 +                    }
-+                    Cmd::QuadTo(_, _, _, _) => {
-+                        let (cx, cy) = shifted[idx];
-+                        let (x, y) = shifted[idx + 1];
++                    CmdTag::QuadTo => {
++                        let (cx, cy) = self.scratch.shifted[idx];
++                        let (x, y) = self.scratch.shifted[idx + 1];
 +                        idx += 2;
 +                        self.inner.quad_to(cx, cy, x, y);
 +                    }
-+                    Cmd::CurveTo(_, _, _, _, _, _) => {
-+                        let (c1x, c1y) = shifted[idx];
-+                        let (c2x, c2y) = shifted[idx + 1];
-+                        let (x, y) = shifted[idx + 2];
++                    CmdTag::CurveTo => {
++                        let (c1x, c1y) = self.scratch.shifted[idx];
++                        let (c2x, c2y) = self.scratch.shifted[idx + 1];
++                        let (x, y) = self.scratch.shifted[idx + 2];
 +                        idx += 3;
 +                        self.inner.curve_to(c1x, c1y, c2x, c2y, x, y);
 +                    }
-+                    Cmd::Close => self.inner.close(),
++                    CmdTag::Close => self.inner.close(),
 +                }
 +            }
 +        }
@@ -482,32 +598,39 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +    }
 +}
 +
-+impl<P: OutlinePen> OutlinePen for DarkeningPen<'_, P> {
++impl<P: OutlinePen> OutlinePen for DarkeningPen<'_, '_, P> {
++    #[inline]
 +    fn move_to(&mut self, x: f32, y: f32) {
-+        if !self.current.is_empty() {
-+            self.contours.push(core::mem::take(&mut self.current));
-+        }
-+        self.current.push(Cmd::MoveTo(x, y));
++        self.scratch.flush_open_contour();
++        self.scratch.tags.push(CmdTag::MoveTo);
++        self.scratch.points.push((x, y));
 +    }
 +
++    #[inline]
 +    fn line_to(&mut self, x: f32, y: f32) {
-+        self.current.push(Cmd::LineTo(x, y));
++        self.scratch.tags.push(CmdTag::LineTo);
++        self.scratch.points.push((x, y));
 +    }
 +
++    #[inline]
 +    fn quad_to(&mut self, cx0: f32, cy0: f32, x: f32, y: f32) {
-+        self.current.push(Cmd::QuadTo(cx0, cy0, x, y));
++        self.scratch.tags.push(CmdTag::QuadTo);
++        self.scratch.points.push((cx0, cy0));
++        self.scratch.points.push((x, y));
 +    }
 +
++    #[inline]
 +    fn curve_to(&mut self, cx0: f32, cy0: f32, cx1: f32, cy1: f32, x: f32, y: f32) {
-+        self.current
-+            .push(Cmd::CurveTo(cx0, cy0, cx1, cy1, x, y));
++        self.scratch.tags.push(CmdTag::CurveTo);
++        self.scratch.points.push((cx0, cy0));
++        self.scratch.points.push((cx1, cy1));
++        self.scratch.points.push((x, y));
 +    }
 +
++    #[inline]
 +    fn close(&mut self) {
-+        self.current.push(Cmd::Close);
-+        if !self.current.is_empty() {
-+            self.contours.push(core::mem::take(&mut self.current));
-+        }
++        self.scratch.tags.push(CmdTag::Close);
++        self.scratch.flush_open_contour();
 +    }
 +}
 +
@@ -545,8 +668,12 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +    }
 +
 +    impl OutlinePen for BoundsPen {
-+        fn move_to(&mut self, x: f32, y: f32) { self.push(x, y); }
-+        fn line_to(&mut self, x: f32, y: f32) { self.push(x, y); }
++        fn move_to(&mut self, x: f32, y: f32) {
++            self.push(x, y);
++        }
++        fn line_to(&mut self, x: f32, y: f32) {
++            self.push(x, y);
++        }
 +        fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
 +            self.push(cx, cy);
 +            self.push(x, y);
@@ -559,6 +686,29 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +        fn close(&mut self) {}
 +    }
 +
++    #[derive(Default, Debug, PartialEq)]
++    struct RecordingPen {
++        ops: Vec<(u8, [f32; 6])>,
++    }
++
++    impl OutlinePen for RecordingPen {
++        fn move_to(&mut self, x: f32, y: f32) {
++            self.ops.push((0, [x, y, 0.0, 0.0, 0.0, 0.0]));
++        }
++        fn line_to(&mut self, x: f32, y: f32) {
++            self.ops.push((1, [x, y, 0.0, 0.0, 0.0, 0.0]));
++        }
++        fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
++            self.ops.push((2, [cx, cy, x, y, 0.0, 0.0]));
++        }
++        fn curve_to(&mut self, c1x: f32, c1y: f32, c2x: f32, c2y: f32, x: f32, y: f32) {
++            self.ops.push((3, [c1x, c1y, c2x, c2y, x, y]));
++        }
++        fn close(&mut self) {
++            self.ops.push((4, [0.0; 6]));
++        }
++    }
++
 +    #[test]
 +    fn disabled_by_default_and_preserves_linear_advance() {
 +        let font = FontRef::new(font_test_data::VAZIRMATN_VAR).unwrap();
@@ -568,14 +718,19 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +
 +        let mut base = BoundsPen::default();
 +        let m_base = glyph
-+            .draw(DrawSettings::unhinted(Size::new(14.0), LocationRef::default()), &mut base)
++            .draw(
++                DrawSettings::unhinted(Size::new(14.0), LocationRef::default()),
++                &mut base,
++            )
 +            .unwrap();
 +
++        let mut scratch = DarkenScratch::new();
 +        let mut dark = BoundsPen::default();
 +        let m_dark = glyph
 +            .draw(
 +                DrawSettings::unhinted(Size::new(14.0), LocationRef::default())
-+                    .with_stem_darkening(Some(StemDarkening::DEFAULT)),
++                    .with_stem_darkening(Some(StemDarkening::DEFAULT))
++                    .with_darken_scratch(Some(&mut scratch)),
 +                &mut dark,
 +            )
 +            .unwrap();
@@ -604,12 +759,97 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/dark
 +
 +        let (sx_reg, _) = compute_darkening_xy(&StemDarkening::DEFAULT, 14.0, 400.0, 2);
 +        let (sx_blk, _) = compute_darkening_xy(&StemDarkening::DEFAULT, 14.0, 900.0, 2);
-+        assert!(sx_reg > sx_blk * 2.0, "heavy weight safeguard should strongly attenuate 900-weight");
++        assert!(
++            sx_reg > sx_blk * 2.0,
++            "heavy weight safeguard should strongly attenuate 900-weight"
++        );
++    }
++
++    #[test]
++    fn reusable_scratch_bit_exact_and_zero_realloc_after_warmup() {
++        let font = FontRef::new(font_test_data::VAZIRMATN_VAR).unwrap();
++        let outlines = font.outline_glyphs();
++        let num_glyphs = font.maxp().unwrap().num_glyphs().min(32);
++        let mut scratch = DarkenScratch::with_capacity(256, 512, 32);
++
++        // Warm-up across glyphs
++        for raw_gid in 0..num_glyphs {
++            if let Some(glyph) = outlines.get(GlyphId::from(raw_gid)) {
++                let mut pen = RecordingPen::default();
++                let _ = glyph.draw(
++                    DrawSettings::unhinted(Size::new(14.0), LocationRef::default())
++                        .with_stem_darkening(Some(StemDarkening::DEFAULT))
++                        .with_darken_scratch(Some(&mut scratch)),
++                    &mut pen,
++                );
++            }
++        }
++
++        let ptrs_before = (
++            scratch.tags.as_ptr() as usize,
++            scratch.points.as_ptr() as usize,
++            scratch.contours.as_ptr() as usize,
++            scratch.shifted.as_ptr() as usize,
++        );
++        let caps_before = (
++            scratch.tags.capacity(),
++            scratch.points.capacity(),
++            scratch.contours.capacity(),
++            scratch.shifted.capacity(),
++        );
++
++        // Steady-state loop across mixed sizes and safeguarded/unsafeguarded toggles
++        for &(ppem, safeguard) in &[(10.0f32, true), (14.0, true), (14.0, false), (22.0, true)] {
++            let cfg = StemDarkening::DEFAULT.with_counter_safeguard(safeguard);
++            for raw_gid in 0..num_glyphs {
++                let Some(glyph) = outlines.get(GlyphId::from(raw_gid)) else {
++                    continue;
++                };
++                let mut rec_reused = RecordingPen::default();
++                let m_reused = glyph
++                    .draw(
++                        DrawSettings::unhinted(Size::new(ppem), LocationRef::default())
++                            .with_stem_darkening(Some(cfg))
++                            .with_darken_scratch(Some(&mut scratch)),
++                        &mut rec_reused,
++                    )
++                    .unwrap();
++
++                let mut rec_fresh = RecordingPen::default();
++                let m_fresh = glyph
++                    .draw(
++                        DrawSettings::unhinted(Size::new(ppem), LocationRef::default())
++                            .with_stem_darkening(Some(cfg)),
++                        &mut rec_fresh,
++                    )
++                    .unwrap();
++
++                assert_eq!(m_reused.advance_width, m_fresh.advance_width);
++                assert_eq!(m_reused.lsb, m_fresh.lsb);
++                assert_eq!(m_reused.has_overlaps, m_fresh.has_overlaps);
++                assert_eq!(rec_reused, rec_fresh);
++            }
++        }
++
++        let ptrs_after = (
++            scratch.tags.as_ptr() as usize,
++            scratch.points.as_ptr() as usize,
++            scratch.contours.as_ptr() as usize,
++            scratch.shifted.as_ptr() as usize,
++        );
++        let caps_after = (
++            scratch.tags.capacity(),
++            scratch.points.capacity(),
++            scratch.contours.capacity(),
++            scratch.shifted.capacity(),
++        );
++        assert_eq!(caps_before, caps_after, "scratch grew after warmup");
++        assert_eq!(ptrs_before, ptrs_after, "scratch reallocated after warmup");
 +    }
 +}
 diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/mod.rs skrifa-patched/src/outline/mod.rs
 --- skrifa-orig/src/outline/mod.rs	2006-07-23 21:21:28.000000000 -0400
-+++ skrifa-patched/src/outline/mod.rs	2026-12-26 10:31:50.062085027 -0500
++++ skrifa-patched/src/outline/mod.rs	2026-12-26 11:36:08.998336889 -0500
 @@ -80,6 +80,7 @@
  
  pub mod autohint;
@@ -622,41 +862,44 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/mod.
  pub mod pen;
  
  pub use autohint::GlyphStyles;
-+pub use darken::StemDarkening;
++pub use darken::{DarkenScratch, StemDarkening};
  pub use hint::{
      Engine, HintingInstance, HintingMode, HintingOptions, LcdLayout, SmoothMode, Target,
  };
-@@ -196,6 +198,7 @@
+@@ -196,6 +198,8 @@
      instance: DrawInstance<'a>,
      memory: Option<&'a mut [u8]>,
      path_style: PathStyle,
 +    stem_darkening: Option<StemDarkening>,
++    darken_scratch: Option<&'a mut DarkenScratch>,
  }
  
  impl<'a> DrawSettings<'a> {
-@@ -206,6 +209,7 @@
+@@ -206,6 +210,8 @@
              instance: DrawInstance::Unhinted(size, location.into()),
              memory: None,
              path_style: PathStyle::default(),
 +            stem_darkening: None,
++            darken_scratch: None,
          }
      }
  
-@@ -226,6 +230,7 @@
+@@ -226,6 +232,8 @@
              },
              memory: None,
              path_style: PathStyle::default(),
 +            stem_darkening: None,
++            darken_scratch: None,
          }
      }
  
-@@ -248,6 +253,16 @@
+@@ -248,6 +256,23 @@
          self.path_style = path_style;
          self
      }
 +
 +    /// Builder method to enable optional size-, weight-, and contour-adaptive
-+    /// stem darkening on unhinted draws.
++    /// safeguarded stem darkening on unhinted draws.
 +    ///
 +    /// Disabled (`None`) by default with zero overhead. Ignored for unscaled
 +    /// draws, hinted draws, tricky (hint-reliant) fonts, and color/bitmap glyphs.
@@ -664,10 +907,17 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/mod.
 +        self.stem_darkening = stem_darkening;
 +        self
 +    }
++
++    /// Builder method to supply a reusable [`DarkenScratch`] buffer so repeated
++    /// darkened glyph draws perform zero per-glyph heap allocations after warm-up.
++    pub fn with_darken_scratch(mut self, scratch: Option<&'a mut DarkenScratch>) -> Self {
++        self.darken_scratch = scratch;
++        self
++    }
  }
  
  enum DrawInstance<'a> {
-@@ -382,10 +397,28 @@
+@@ -382,10 +407,37 @@
          pen: &mut ErasedPen<'_>,
      ) -> Result<AdjustedMetrics, DrawError> {
          match (settings.instance, settings.path_style) {
@@ -681,7 +931,16 @@ diff -ruN '--exclude=target' '--exclude=Cargo.lock' skrifa-orig/src/outline/mod.
 +                    if !darken::should_skip_darkening(self.font(), self.glyph_id()) {
 +                        let weight =
 +                            darken::resolve_weight(self.font(), location.effective_coords());
-+                        let mut dark_pen = darken::DarkeningPen::new(pen, cfg, ppem, weight);
++                        let mut fallback_scratch;
++                        let scratch = match settings.darken_scratch {
++                            Some(s) => s,
++                            None => {
++                                fallback_scratch = darken::DarkenScratch::new();
++                                &mut fallback_scratch
++                            }
++                        };
++                        let mut dark_pen =
++                            darken::DarkeningPen::new(pen, scratch, cfg, ppem, weight);
 +                        let mut metrics = self.draw_unhinted(
 +                            size,
 +                            location,
