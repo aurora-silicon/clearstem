@@ -70,7 +70,7 @@ The one exception is CFF text in apps that turn on FreeType's own CFF darkening 
 ### 3. GTK4 GSK (`patches/gtk4/0001-clearstem-gsk-polarity-text-gamma.patch`)
 - **Unified parser & exact GPU math**: Shares the exact same `CLEARSTEM_MODE` / `CLEARSTEM_GTK_GAMMA` config syntax and Rec. 709 linear luminance calculation as Cairo.
 - **Closed-form GPU shader (`gskgpucolorize.glsl`)**: Precomputes per-glyph-quad constants in the vertex shader and evaluates exact closed-form `SkMaskGamma` (Mode 1, zero bucket quantization) or perceptual `pow` (Mode 2) in the fragment shader only when `OUTPUT_COLOR_SPACE == GDK_COLOR_STATE_ID_SRGB`.
-- **Zero double-correction**: Keeps monochrome glyph atlas uploads on `CAIRO_OPERATOR_SOURCE`, bypassing Cairo's coverage LUT so GTK4 text is adjusted once on the GPU.
+- **Zero double-correction**: Draws monochrome glyphs into the cleared atlas tile with `CAIRO_OPERATOR_ADD` (unknown-glyph hex boxes through an alpha group), bypassing Cairo's coverage LUT so GTK4 text is adjusted once on the GPU.
 
 ---
 
