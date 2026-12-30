@@ -473,7 +473,7 @@ install -Dm755 "$ROOT/bin/clearstem" "$HOME/.local/bin/clearstem"
 "$HOME/.local/bin/clearstem" preset "$PRESET"
 
 if [[ " $TARGETS " == *" hyprland "* ]] && command -v omarchy-restart-shell >/dev/null 2>&1; then
-  echo "==> Restarting Omarchy Quickshell with native FreeType QML rendering"
+  echo "==> Restarting Omarchy Quickshell to apply Clearstem environment"
   omarchy-restart-shell || true
 fi
 

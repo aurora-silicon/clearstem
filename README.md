@@ -6,7 +6,7 @@
 *Controlled same-font comparison (`Inter`, `hintnone`, grayscale AA) across all four Clearstem modes on Light and Dark OLED backgrounds, with 4× nearest-neighbor zoom. Regenerate reproducibly with `./tests/render_modes.sh`.*
 
 <details>
-<summary><strong>More visual comparisons</strong> (System-wide before/after, GTK4 Vulkan/GL, 2× Retina, Qt6/Quickshell)</summary>
+<summary><strong>More visual comparisons</strong> (System-wide before/after, GTK4 Vulkan/GL, 2× Retina)</summary>
 
 #### System-Wide Font Stack + Clearstem
 *Stock Linux (`Liberation` / `DejaVu`, `hintslight`, sRGB) vs Clearstem (`Inter` / `Source Serif 4` / `GeistMono`, `hintnone`, stem darkening + coverage compositing) with 4× zoom.*
@@ -19,10 +19,6 @@
 #### 2× Integer Retina (220–254 PPI, Zero Fractional Scaling)
 *Stem darkening auto-tapers toward `0` at Retina pixel sizes so outlines stay native while coverage compositing preserves edge contrast.*
 ![2x Integer Retina Before and After](docs/retina-2x-before-after.png)
-
-#### Qt6 Quick / Quickshell Menubar
-*Blurry QML signed distance fields vs native FreeType outlines (`QML_DISABLE_DISTANCEFIELD=1`, `QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough`).*
-![Quickshell Menubar Before and After](docs/quickshell-before-after.png)
 
 </details>
 
@@ -122,7 +118,7 @@ Supports the same flags as `install-arch.sh` (`--preset`, `--desktop`, `--keep-f
 What `setup-desktop.sh` configures automatically (without clobbering existing themes):
 - **GNOME**: Sets `org.gnome.desktop.interface` GSettings (`font-antialiasing=grayscale`, `font-hinting=none`, `font-rendering=manual`), merges font keys into GTK3/GTK4 `settings.ini`, installs `60-clearstem.conf`, and writes `~/.config/environment.d/10-clearstem.conf` + `systemd --user`.
 - **KDE Plasma**: Updates `kdeglobals` & `kcmfonts` via `kwriteconfig6`/`kwriteconfig5`, aligns conflicting hinting/RGB rules in `~/.config/fontconfig/fonts.conf` (with `.pre-clearstem.bak` backup), writes both `~/.config/plasma-workspace/env/10-clearstem.sh` and `environment.d`, and configures GTK3/GTK4.
-- **Hyprland / Omarchy / Sway / Niri**: Writes `environment.d`, `systemd --user`, `hyprland.lua` / `clearstem.conf` (if present), GTK3/GTK4, and switches Qt6/Quickshell off distance fields.
+- **Hyprland / Omarchy / Sway / Niri**: Writes `environment.d`, `systemd --user`, `hyprland.lua` / `clearstem.conf` (if present), GTK3/GTK4, and sets `QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough` for Qt6 fractional scaling.
 
 ---
 
@@ -145,7 +141,7 @@ clearstem set 1.0 1.0 perceptual:1.45,0.90
 
 *(Legacy aliases `balanced` → `oled`, `crisp`, and `heavy` remain supported for backwards compatibility.)*
 
-`stock` also removes Clearstem's Qt Quick rendering and scale-rounding overrides.
+`stock` also removes Clearstem's Qt scale-rounding override.
 Log out and back in if your compositor still holds the previous session environment.
 
 Revert completely on Arch:
@@ -203,7 +199,7 @@ What the current regression suite verifies:
 | **GTK4 / libadwaita** (GNOME apps, Nautilus, Ptyxis) | FreeType stem darkening + `gtk4-clearstem` GPU linear-light or perceptual shader (zero double-correction). |
 | **GTK3 / Pango / Cairo / GNOME Shell** | FreeType stem darkening + `cairo-clearstem` 16-bucket cached Pixman masks. |
 | **Chrome, Chromium, Electron, WebKitGTK** | FreeType stem darkening (`CLEARSTEM_FT_GAMMA=1.0`) + Skia's own `SkMaskGamma` (**zero double-gamma**). |
-| **KDE Plasma / Qt6 Quick / Quickshell** | FreeType stem darkening + `QML_DISABLE_DISTANCEFIELD=1` + `PassThrough` fractional scaling. |
+| **KDE Plasma / Qt6 Quick / Quickshell** | FreeType stem darkening + `PassThrough` fractional scaling (leaves Qt Quick distance fields enabled so HiDPI DPR transitions stay crisp). |
 | **Rust / Linebender (`parley`, `skrifa`, `swash`, `vello`)** | Pure-Rust companion crate [`rust/clearstem/`](rust/clearstem/README.md) (`#![forbid(unsafe_code)]`) with Parley 0.14 helpers, `skrifa::OutlinePen` emboldening, `swash` integration, true per-channel linear blending, and WGSL snippets. |
 | **GPU Terminals** (Kitty, Foot, Ghostty, Alacritty) | FreeType stem darkening + Fontconfig (`hintnone`, `rgba=none`); each terminal keeps its own GPU blending with **zero double-gamma** (statically bundled FreeType builds excluded). |
 
@@ -235,7 +231,6 @@ For pure-Rust UI/text stacks using [`parley`](https://github.com/linebender/parl
 | `CLEARSTEM_GTK_GAMMA` | *(falls back to `CLEARSTEM_MODE`)* | GTK4 GSK shader override (accepts any `CLEARSTEM_MODE` value or legacy `<dark>,<light>`). |
 | `CLEARSTEM_DARKEN` | `0` (opt-in) | Legacy TrueType stem-darkening scale (`0..2.5`) used when `truetype:no-stem-darkening` is not set via FreeType properties. |
 | `CLEARSTEM_FT_GAMMA` | `1.0` | Optional FreeType grayscale gamma LUT (`1.0` = identity so Skia/terminals never double-gamma). |
-| `QML_DISABLE_DISTANCEFIELD` | `1` | Switches Qt6 Quick / Quickshell off blurry distance fields to native FreeType outlines. |
 | `QT_SCALE_FACTOR_ROUNDING_POLICY` | `PassThrough` | Preserves exact fractional/HiDPI scaling in Qt6 apps. |
 
 ### Native FreeType C API Example

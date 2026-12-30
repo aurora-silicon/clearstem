@@ -13,27 +13,36 @@ EOF
 printf '#!/bin/sh\nexit 0\n' > "$work/bin/hyprctl"
 chmod +x "$work/bin/"*
 lua="$HOME/.config/hypr/hyprland.lua"
-printf '%s\n' 'hl.env("UNRELATED", "keep")' > "$lua"
+printf '%s\n' \
+  'hl.env("UNRELATED", "keep")' \
+  'hl.env("QML_DISABLE_DISTANCEFIELD", "1")' > "$lua"
 touch "$HOME/.config/hypr/clearstem.conf"
 configs=("$HOME/.config/environment.d/10-clearstem.conf"
          "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
          "$lua" "$HOME/.config/hypr/clearstem.conf")
-qt='QML_DISABLE_DISTANCEFIELD|QT_SCALE_FACTOR_ROUNDING_POLICY'
+qt_active='QT_SCALE_FACTOR_ROUNDING_POLICY'
+qt_legacy='QML_DISABLE_DISTANCEFIELD'
 
 bash "$cli" preset coretext
 for config in "${configs[@]}"; do
-    test "$(grep -Ec "$qt" "$config")" -eq 2
+    test "$(grep -Ec "$qt_active" "$config")" -eq 1
+    if grep -nE "$qt_legacy" "$config"; then exit 1; fi
 done
-grep -q '^--user set-environment .*QML_DISABLE_DISTANCEFIELD=1 .*QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough' "$HOME/systemctl.log"
+grep -Fxq -- '--user unset-environment QML_DISABLE_DISTANCEFIELD' "$HOME/systemctl.log"
+grep -q '^--user set-environment .*QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough' "$HOME/systemctl.log"
+if grep '^--user set-environment' "$HOME/systemctl.log" | grep -E "$qt_legacy"; then exit 1; fi
 
 rm "$HOME/systemctl.log"
 bash "$cli" preset stock
 bash "$cli" preset stock
-if grep -nE "$qt" "${configs[@]}"; then exit 1; fi
+if grep -nE "$qt_active|$qt_legacy" "${configs[@]}"; then exit 1; fi
 grep -Fxq 'hl.env("UNRELATED", "keep")' "$lua"
 grep -Fxq -- '--user unset-environment QML_DISABLE_DISTANCEFIELD QT_SCALE_FACTOR_ROUNDING_POLICY' "$HOME/systemctl.log"
-if grep '^--user set-environment' "$HOME/systemctl.log" | grep -E "$qt"; then exit 1; fi
+if grep '^--user set-environment' "$HOME/systemctl.log" | grep -E "$qt_active|$qt_legacy"; then exit 1; fi
 
-printf '%s\n' 'hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "Round")' >> "$lua"
+printf '%s\n' \
+  'hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "Round")' \
+  'hl.env("QML_DISABLE_DISTANCEFIELD", "0")' >> "$lua"
 bash "$cli" preset stock
 grep -Fxq 'hl.env("QT_SCALE_FACTOR_ROUNDING_POLICY", "Round")' "$lua"
+grep -Fxq 'hl.env("QML_DISABLE_DISTANCEFIELD", "0")' "$lua"

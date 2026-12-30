@@ -41,12 +41,14 @@ EOF
     bash "$ROOT/bin/clearstem" preset "$p" >/dev/null
     grep -q '^FREETYPE_PROPERTIES=' "$HOME/.config/environment.d/10-clearstem.conf"
     grep -q '^export FREETYPE_PROPERTIES=' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
+    ! grep -q 'QML_DISABLE_DISTANCEFIELD' "$HOME/.config/environment.d/10-clearstem.conf"
+    ! grep -q 'QML_DISABLE_DISTANCEFIELD' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
     if [[ "$p" == "stock" ]]; then
-      ! grep -q 'QML_DISABLE_DISTANCEFIELD' "$HOME/.config/environment.d/10-clearstem.conf"
-      ! grep -q 'QML_DISABLE_DISTANCEFIELD' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
+      ! grep -q 'QT_SCALE_FACTOR_ROUNDING_POLICY' "$HOME/.config/environment.d/10-clearstem.conf"
+      ! grep -q 'QT_SCALE_FACTOR_ROUNDING_POLICY' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
     else
-      grep -q '^QML_DISABLE_DISTANCEFIELD=1$' "$HOME/.config/environment.d/10-clearstem.conf"
-      grep -q '^export QML_DISABLE_DISTANCEFIELD=1$' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
+      grep -q '^QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough$' "$HOME/.config/environment.d/10-clearstem.conf"
+      grep -q '^export QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough$' "$HOME/.config/plasma-workspace/env/10-clearstem.sh"
     fi
   done
   bash "$ROOT/bin/clearstem" set 1.0 1.0 linear:2.0,0.20 >/dev/null
