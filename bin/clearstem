@@ -13,7 +13,11 @@ usage() {
   cat <<'EOF'
 Usage:
   clearstem status
+  clearstem smooth <on|off|auto:<scale>>
   clearstem preset <coretext|oled|accurate|retina|stock|balanced|crisp|heavy>
+  clearstem preset <pgoc-auto|pgoc-0.20|pgoc-0.35|pgoc-0.60|pgoc-1.00>
+  clearstem pgoc <auto|auto:<scale>|<strength 0.0..2.0>|off>
+  clearstem hydraulic <<strength 0.0..2.0>|off>
   clearstem set <ft_gamma> <ft_darken> <mode_or_gamma>
 
 Canonical Presets (v2):
@@ -29,6 +33,26 @@ Canonical Presets (v2):
             + perceptual 1.35 / 0.92 edges.
   stock     Revert runtime behavior to stock Linux FreeType + Cairo + GTK4.
 
+Experimental Automatic Font Smoothing (requires FreeType with 0005 patch; stock compositor):
+  clearstem smooth on         Enable unified automatic Font Smoothing (PGOC v2 + guarded coverage polish)
+  clearstem smooth off        Disable Font Smoothing (equivalent to 'clearstem preset stock')
+  clearstem smooth auto:0.80  Optional advanced scaling multiplier in [0.0, 2.0]
+
+Experimental PGOC Presets (requires FreeType with 0005 patch; stock compositor):
+  pgoc-auto Unified automatic Font Smoothing (PGOC v2 + guarded coverage polish, stock sRGB).
+            (Alias: auto-smooth)
+  pgoc-0.20 Subtle geometry-only PGOC compensation (strength=0.20, stock compositor).
+  pgoc-0.35 Light/balanced geometry-only PGOC (strength=0.35, stock compositor).
+  pgoc-0.60 Medium geometry-only PGOC (strength=0.60, stock compositor).
+  pgoc-1.00 Full geometry-only PGOC (strength=1.00, stock compositor).
+
+Continuous Custom PGOC / Hydraulic Adjustment:
+  clearstem pgoc auto         Enable automatic PGOC smoothing (stock compositor)
+  clearstem pgoc 0.45         Set custom PGOC strength in [0.0, 2.0] (stock compositor)
+  clearstem pgoc off          Disable PGOC (equivalent to 'clearstem preset stock')
+  clearstem hydraulic 0.35    Enable simpler hydraulic-only model for comparison
+  clearstem preset coretext   Rollback cleanly to the shipping coretext default
+
 Legacy / Extra Presets:
   balanced  Alias for 'oled' (preserves Clearstem v1 default tuning).
   crisp     Slightly punchier globally (FT gamma=1.12, darken=1.0, perceptual 1.40,0.92).
@@ -42,7 +66,7 @@ EOF
 }
 
 update_env_file() {
-  local path="$1" mode="$2" ft_gamma="$3" ft_darken="$4" cairo_gamma="$5" ft_props="$6"
+  local path="$1" mode="$2" ft_gamma="$3" ft_darken="$4" cairo_gamma="$5" ft_props="$6" keep_qt="$7"
   mkdir -p "$(dirname "$path")"
   cat >"$path" <<EOF
 # Clearstem system-wide text rendering (https://github.com/aurora-silicon/clearstem)
@@ -56,13 +80,13 @@ FREETYPE_MACOS_DARKEN=$ft_darken
 FREETYPE_MACOS_GAMMA=$ft_gamma
 CAIRO_MACOS_GAMMA=$cairo_gamma
 EOF
-  if [[ "$mode" != stock ]]; then
+  if [[ "$keep_qt" == "1" ]]; then
     printf '%s\n' "${QT_ENV[@]}" >>"$path"
   fi
 }
 
 update_plasma_env_file() {
-  local path="$1" mode="$2" ft_gamma="$3" ft_darken="$4" cairo_gamma="$5" ft_props="$6"
+  local path="$1" mode="$2" ft_gamma="$3" ft_darken="$4" cairo_gamma="$5" ft_props="$6" keep_qt="$7"
   mkdir -p "$(dirname "$path")"
   cat >"$path" <<EOF
 #!/bin/sh
@@ -77,7 +101,7 @@ export FREETYPE_MACOS_DARKEN="$ft_darken"
 export FREETYPE_MACOS_GAMMA="$ft_gamma"
 export CAIRO_MACOS_GAMMA="$cairo_gamma"
 EOF
-  if [[ "$mode" != stock ]]; then
+  if [[ "$keep_qt" == "1" ]]; then
     printf 'export %s\n' "${QT_ENV[@]}" >>"$path"
   fi
   chmod +x "$path"
@@ -96,20 +120,29 @@ apply_values() {
   local ft_darken="$3"
   local cairo_gamma="$4"
   local ft_props="$5"
+  local keep_qt="${6:-}"
 
-  update_env_file "$ENV_FILE" "$mode" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
+  if [[ -z "$keep_qt" ]]; then
+    if [[ "$mode" == stock ]]; then
+      keep_qt="0"
+    else
+      keep_qt="1"
+    fi
+  fi
+
+  update_env_file "$ENV_FILE" "$mode" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props" "$keep_qt"
   [[ -f "$LEGACY_ENV_FILE" ]] && rm -f "$LEGACY_ENV_FILE"
 
   # KDE Plasma session env (sourced on login for both Wayland and X11)
   if is_kde_present; then
-    update_plasma_env_file "$PLASMA_ENV_FILE" "$mode" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props"
+    update_plasma_env_file "$PLASMA_ENV_FILE" "$mode" "$ft_gamma" "$ft_darken" "$cairo_gamma" "$ft_props" "$keep_qt"
   fi
 
   # Hyprland Lua (Omarchy)
   if [[ -f "$HYPR_LUA" ]]; then
-    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" "${QT_ENV[@]}" <<'PY'
+    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" "$keep_qt" "${QT_ENV[@]}" <<'PY'
 import re, sys
-path, ft_props, mode, darken, ft_gamma, cairo_gamma = sys.argv[1:7]
+path, ft_props, mode, darken, ft_gamma, cairo_gamma, keep_qt = sys.argv[1:8]
 s = open(path, "r", encoding="utf-8").read()
 pairs = [
     ("FREETYPE_PROPERTIES", ft_props),
@@ -122,8 +155,8 @@ pairs = [
     ("FREETYPE_MACOS_GAMMA", ft_gamma),
     ("CAIRO_MACOS_GAMMA", cairo_gamma),
 ]
-qt_pairs = [setting.split("=", 1) for setting in sys.argv[7:]]
-if mode == "stock":
+qt_pairs = [setting.split("=", 1) for setting in sys.argv[8:]]
+if keep_qt != "1":
     generated = {f'hl.env("{k}", "{v}")' for k, v in qt_pairs}
     s = "".join(line for line in s.splitlines(keepends=True) if line.strip() not in generated)
 else:
@@ -137,7 +170,9 @@ for k, v in pairs:
         s = s.rstrip() + "\n" + rep + "\n"
 open(path, "w", encoding="utf-8").write(s)
 PY
-    command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    if [[ -z "${CLEARSTEM_NO_SESSION_RELOAD:-}" ]]; then
+      command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    fi
   fi
 
   # Hyprland classic (.conf)
@@ -150,19 +185,21 @@ env = CLEARSTEM_FT_GAMMA,$ft_gamma
 env = CLEARSTEM_CAIRO_GAMMA,$cairo_gamma
 env = CLEARSTEM_GTK_GAMMA,$cairo_gamma
 EOF
-    if [[ "$mode" != stock ]]; then
+    if [[ "$keep_qt" == "1" ]]; then
       local setting
       for setting in "${QT_ENV[@]}"; do
         printf 'env = %s,%s\n' "${setting%%=*}" "${setting#*=}" >>"$HYPR_CONF"
       done
     fi
-    command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    if [[ -z "${CLEARSTEM_NO_SESSION_RELOAD:-}" ]]; then
+      command -v hyprctl >/dev/null 2>&1 && hyprctl reload >/dev/null 2>&1 || true
+    fi
   fi
 
   # Live systemd user session environment (Wayland/X11 compositor-agnostic)
-  if command -v systemctl >/dev/null 2>&1; then
+  if [[ -z "${CLEARSTEM_NO_SESSION_RELOAD:-}" ]] && command -v systemctl >/dev/null 2>&1; then
     local qt_env=()
-    if [[ "$mode" == stock ]]; then
+    if [[ "$keep_qt" != "1" ]]; then
       systemctl --user unset-environment "${QT_ENV[@]%%=*}" 2>/dev/null || true
     else
       qt_env=("${QT_ENV[@]}")
@@ -181,7 +218,66 @@ EOF
   fi
 
   echo "Clearstem applied: mode=$mode, ft_gamma=$ft_gamma, ft_darken=$ft_darken, cairo_gtk=$cairo_gamma"
+  if [[ "$ft_props" == *"smooth:optical-compensation="* ]]; then
+    local oc_spec
+    oc_spec="$(printf '%s\n' "$ft_props" | sed -n 's/.*smooth:optical-compensation=\([^ ]*\).*/\1/p')"
+    echo "  optical-compensation: $oc_spec (stock compositor; legacy gamma disabled)"
+  fi
   echo "Restart open apps (or open a new window) for changes to take effect."
+}
+
+validate_strength() {
+  local val="$1"
+  python3 - "$val" <<'PY'
+import math, sys
+s = sys.argv[1]
+try:
+    v = float(s)
+except ValueError:
+    sys.exit(1)
+if not math.isfinite(v) or v < 0.0 or v > 2.0:
+    sys.exit(1)
+print(f"{v:.4f}".rstrip("0").rstrip(".") if "." in f"{v:.4f}" else f"{v:.4f}")
+PY
+}
+
+apply_optcomp() {
+  local algo="$1"
+  local spec="$2"
+
+  if [[ "$spec" == "off" || "$spec" == "none" || "$spec" == "0" ]]; then
+    apply_values "stock" "1.0" "0" "0" "$FT_DARKEN_OFF" "0"
+    return
+  fi
+
+  local ft_oc=""
+  if [[ "$algo" == "pgoc" && ( "$spec" == "auto" || "$spec" == "on" ) ]]; then
+    ft_oc="smooth:optical-compensation=auto"
+  elif [[ "$algo" == "pgoc" && "$spec" == auto:* ]]; then
+    local scale="${spec#auto:}"
+    local norm
+    norm="$(validate_strength "$scale")" || {
+      echo "Error: invalid auto scale '$scale' (must be finite float in [0.0, 2.0])." >&2
+      exit 1
+    }
+    ft_oc="smooth:optical-compensation=auto:$norm"
+  else
+    local norm
+    norm="$(validate_strength "$spec")" || {
+      echo "Error: invalid $algo strength '$spec' (must be finite float in [0.0, 2.0], or 'auto'/'off')." >&2
+      exit 1
+    }
+    if [[ "$norm" == "0" ]]; then
+      apply_values "stock" "1.0" "0" "0" "$FT_DARKEN_OFF" "0"
+      return
+    fi
+    ft_oc="smooth:optical-compensation=${algo}:${norm}"
+  fi
+
+  # Stock compositor behavior: explicitly zero all legacy Clearstem / macos gamma
+  # and legacy stem-darkening env vars so Cairo, GTK4, and FreeType 0004 never
+  # layer legacy gamma adjustments on top of PGOC/Hydraulic.
+  apply_values "stock" "1.0" "0" "0" "$FT_DARKEN_OFF $ft_oc" "1"
 }
 
 FT_DARKEN_DEFAULT="cff:no-stem-darkening=0 type1:no-stem-darkening=0 t1cid:no-stem-darkening=0 autofitter:no-stem-darkening=0 truetype:no-stem-darkening=0 cff:darkening-parameters=500,325,1000,250,1667,200,2333,0 autofitter:darkening-parameters=500,325,1000,250,1667,200,2333,0 truetype:darkening-parameters=500,325,1000,250,1667,200,2333,0"
@@ -195,39 +291,70 @@ case "$cmd" in
     echo "Desktop: ${XDG_CURRENT_DESKTOP:-unknown} (${XDG_SESSION_TYPE:-unknown})"
     echo "Packages:"
     if command -v pacman >/dev/null 2>&1; then
-      echo "  $(pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
+      echo "  $(pacman -Q freetype2-clearstem-pgoc 2>/dev/null || pacman -Q freetype2-clearstem 2>/dev/null || pacman -Q freetype2-macos 2>/dev/null || pacman -Q freetype2 2>/dev/null || true)"
       echo "  $(pacman -Q cairo-clearstem 2>/dev/null || pacman -Q cairo-macos 2>/dev/null || pacman -Q cairo 2>/dev/null || true)"
       echo "  $(pacman -Q gtk4-clearstem 2>/dev/null || pacman -Q gtk4 2>/dev/null || true)"
+    elif command -v rpm >/dev/null 2>&1; then
+      echo "  $(rpm -q freetype 2>/dev/null || true)"
+      echo "  $(rpm -q cairo 2>/dev/null || true)"
+      echo "  $(rpm -q gtk4 2>/dev/null || true)"
     fi
     echo "Fontconfig:"
     printf "  sans-serif -> %s\n" "$(fc-match sans-serif)"
     printf "  serif      -> %s\n" "$(fc-match serif)"
     printf "  monospace  -> %s\n" "$(fc-match monospace)"
     echo "Environment ($ENV_FILE):"
-    cat "$ENV_FILE" 2>/dev/null || cat "$LEGACY_ENV_FILE" 2>/dev/null || echo "  (not configured)"
+    if [[ -f "$ENV_FILE" ]]; then
+      cat "$ENV_FILE"
+      oc_line="$(grep '^FREETYPE_PROPERTIES=' "$ENV_FILE" | sed -n 's/.*smooth:optical-compensation=\([^ ]*\).*/\1/p' || true)"
+      if [[ -n "$oc_line" ]]; then
+        echo "Optical compensation: $oc_line (experimental PGOC/Hydraulic active)"
+      else
+        echo "Optical compensation: off"
+      fi
+    elif [[ -f "$LEGACY_ENV_FILE" ]]; then
+      cat "$LEGACY_ENV_FILE"
+    else
+      echo "  (not configured)"
+    fi
     ;;
   preset)
     case "${2:-}" in
       coretext)
-        apply_values "coretext" "1.0" "1.0" "linear:1.8,0.25" "$FT_DARKEN_DEFAULT"
+        apply_values "coretext" "1.0" "1.0" "linear:1.8,0.25" "$FT_DARKEN_DEFAULT" "1"
         ;;
       oled|balanced)
-        apply_values "oled" "1.0" "1.0" "1.45,0.90" "$FT_DARKEN_DEFAULT"
+        apply_values "oled" "1.0" "1.0" "1.45,0.90" "$FT_DARKEN_DEFAULT" "1"
         ;;
       accurate)
-        apply_values "accurate" "1.0" "0" "linear:srgb,0.0" "$FT_DARKEN_OFF"
+        apply_values "accurate" "1.0" "0" "linear:srgb,0.0" "$FT_DARKEN_OFF" "1"
         ;;
       retina)
-        apply_values "retina" "1.0" "0.6" "1.35,0.92" "$FT_DARKEN_RETINA"
+        apply_values "retina" "1.0" "0.6" "1.35,0.92" "$FT_DARKEN_RETINA" "1"
         ;;
       crisp)
-        apply_values "perceptual:1.40,0.92" "1.12" "1.0" "1.40,0.92" "$FT_DARKEN_DEFAULT"
+        apply_values "perceptual:1.40,0.92" "1.12" "1.0" "1.40,0.92" "$FT_DARKEN_DEFAULT" "1"
         ;;
       heavy)
-        apply_values "perceptual:1.55,0.95" "1.20" "1.2" "1.55,0.95" "$FT_DARKEN_HEAVY"
+        apply_values "perceptual:1.55,0.95" "1.20" "1.2" "1.55,0.95" "$FT_DARKEN_HEAVY" "1"
         ;;
       stock)
-        apply_values "stock" "1.0" "0" "0" "$FT_DARKEN_OFF"
+        apply_values "stock" "1.0" "0" "0" "$FT_DARKEN_OFF" "0"
+        ;;
+      pgoc-auto|auto-smooth)
+        apply_optcomp "pgoc" "auto"
+        ;;
+      pgoc-0.20)
+        apply_optcomp "pgoc" "0.20"
+        ;;
+      pgoc-0.35)
+        apply_optcomp "pgoc" "0.35"
+        ;;
+      pgoc-0.60)
+        apply_optcomp "pgoc" "0.60"
+        ;;
+      pgoc-1.00)
+        apply_optcomp "pgoc" "1.00"
         ;;
       *)
         usage >&2
@@ -235,13 +362,38 @@ case "$cmd" in
         ;;
     esac
     ;;
+  smooth)
+    case "${2:-}" in
+      on|auto)
+        apply_optcomp "pgoc" "auto"
+        ;;
+      off)
+        apply_optcomp "pgoc" "off"
+        ;;
+      auto:*)
+        apply_optcomp "pgoc" "$2"
+        ;;
+      *)
+        usage >&2
+        exit 1
+        ;;
+    esac
+    ;;
+  pgoc)
+    [[ $# -eq 2 ]] || { usage >&2; exit 1; }
+    apply_optcomp "pgoc" "$2"
+    ;;
+  hydraulic)
+    [[ $# -eq 2 ]] || { usage >&2; exit 1; }
+    apply_optcomp "hydraulic" "$2"
+    ;;
   set)
     [[ $# -eq 4 ]] || { usage >&2; exit 1; }
     ft_props="$FT_DARKEN_DEFAULT"
     if [[ "$3" == "0" || "$3" == "0.0" || "$3" == "off" || "$3" == "false" ]]; then
       ft_props="$FT_DARKEN_OFF"
     fi
-    apply_values "$4" "$2" "$3" "$4" "$ft_props"
+    apply_values "$4" "$2" "$3" "$4" "$ft_props" "1"
     ;;
   *)
     usage >&2

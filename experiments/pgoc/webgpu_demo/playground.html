@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
+  <title>Clearstem — Typography Lab</title>
+  <link rel="stylesheet" href="./style.css?v=20261228-3" />
+  <script src="./telemetry.js?v=20261228-3"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" style="text-decoration:none;color:inherit;" title="Back to Home">
+        <svg class="brand-glyph" width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+          <rect x="1.5" y="2.5" width="3.2" height="13" fill="currentColor" />
+          <path d="M8.2 2.5H16.5V5.3H11.4V7.8H15.6V10.5H11.4V15.5H8.2V2.5Z" fill="currentColor" opacity="0.38" />
+        </svg>
+        <span class="brand-name">Clearstem</span>
+        <span class="brand-sep">/</span>
+        <span class="brand-crumb">WebGPU Lab</span>
+      </a>
+
+      <nav class="tabs" role="tablist" aria-label="Views">
+        <button class="tab active" data-tab="playground" role="tab" aria-selected="true">Playground</button>
+        <button class="tab" data-tab="inspector" role="tab" aria-selected="false">Inspector</button>
+        <button class="tab" data-tab="refs" role="tab" aria-selected="false">macOS Reference</button>
+        <button class="tab" data-tab="blind" role="tab" aria-selected="false">Blind A/B</button>
+      </nav>
+
+      <div class="topbar-actions">
+        <div id="backend-badge" class="status-pill" title="Active rendering backend">
+          <span class="status-dot"></span>
+          <span id="backend-label">Initializing</span>
+        </div>
+
+        <button id="btn-verify-parity" class="btn-outline" title="Compare GPU atlas pixels against WASM CPU reference">
+          Verify Parity
+        </button>
+
+        <button id="btn-theme-toggle" class="icon-btn" title="Switch shell theme (Light / Dark)" aria-label="Toggle Light/Dark shell theme">
+          <svg class="icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <svg class="icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- =================================================================== -->
+    <!-- TAB 1: PLAYGROUND                                                   -->
+    <!-- =================================================================== -->
+    <section id="tab-playground" class="tab-panel active">
+      <div class="workspace-frame">
+        <!-- Left Specimen Stage -->
+        <div class="stage-col">
+          <!-- Stage Bar: View + Text Surface Colors -->
+          <div class="stage-bar">
+            <div class="seg-group" id="view-mode-group" role="group" aria-label="Comparison view">
+              <button class="seg active" data-view="0">Split</button>
+              <button class="seg" data-view="1">Clearstem</button>
+              <button class="seg" data-view="2">Stock</button>
+              <button class="seg" data-view="3">6× Diff</button>
+            </div>
+
+            <div class="surface-controls">
+              <div class="swatches" id="theme-chips" aria-label="Specimen surface presets">
+                <button class="swatch-btn active" data-fg="#111111" data-bg="#ffffff" title="Black on White">
+                  <span class="swatch-dot" style="background:#ffffff;box-shadow:inset 0 0 0 2px #111111"></span>
+                </button>
+                <button class="swatch-btn" data-fg="#ededed" data-bg="#0a0a0a" title="White on Black">
+                  <span class="swatch-dot" style="background:#0a0a0a;box-shadow:inset 0 0 0 2px #ededed"></span>
+                </button>
+                <button class="swatch-btn" data-fg="#1c1917" data-bg="#f8f6f1" title="Editorial Paper">
+                  <span class="swatch-dot" style="background:#f8f6f1;box-shadow:inset 0 0 0 2px #1c1917"></span>
+                </button>
+                <button class="swatch-btn" data-fg="#e4e4e7" data-bg="#18181b" title="Zinc Dark">
+                  <span class="swatch-dot" style="background:#18181b;box-shadow:inset 0 0 0 2px #a1a1aa"></span>
+                </button>
+                <button class="swatch-btn" data-fg="#f59e0b" data-bg="#0c0a09" title="Amber on Obsidian">
+                  <span class="swatch-dot" style="background:#0c0a09;box-shadow:inset 0 0 0 2px #f59e0b"></span>
+                </button>
+              </div>
+
+              <span class="v-div" aria-hidden="true"></span>
+
+              <div class="color-field" title="Custom text ink color">
+                <input type="color" id="input-fg" value="#111111" aria-label="Text ink color" />
+                <span class="color-tag">FG</span>
+                <input type="text" id="input-fg-hex" class="hex-input" value="#111111" maxlength="7" spellcheck="false" aria-label="Text ink hex" />
+              </div>
+
+              <div class="color-field" title="Custom text canvas background color">
+                <input type="color" id="input-bg" value="#ffffff" aria-label="Text background color" />
+                <span class="color-tag">BG</span>
+                <input type="text" id="input-bg-hex" class="hex-input" value="#ffffff" maxlength="7" spellcheck="false" aria-label="Text background hex" />
+              </div>
+
+              <button id="btn-swap-colors" class="icon-btn icon-btn-sm" title="Swap text ink and background colors" aria-label="Swap foreground and background colors">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2.5 5.5h11M10.5 2.5l3 3-3 3M13.5 10.5h-11M5.5 7.5l-3 3 3 3"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive WebGPU Canvas -->
+          <div class="canvas-viewport" id="canvas-dropzone">
+            <canvas id="gpu-canvas" width="960" height="430"></canvas>
+
+            <div id="wipe-overlay" class="wipe-overlay">
+              <span class="wipe-tag wipe-left" id="wipe-left-label">STOCK</span>
+              <span class="wipe-tag wipe-right" id="wipe-right-label">CLEARSTEM AUTO</span>
+              <div id="wipe-handle" class="wipe-handle">
+                <div class="wipe-grip" aria-hidden="true">
+                  <span></span><span></span>
+                </div>
+              </div>
+            </div>
+
+            <div class="drop-veil" id="drop-hint">Drop .ttf or .otf font file</div>
+          </div>
+
+          <!-- Presets Strip -->
+          <div class="presets-bar" id="scenario-presets">
+            <button class="preset-tab active" data-preset="ui_light">UI Light</button>
+            <button class="preset-tab" data-preset="ui_dark">UI Dark</button>
+            <button class="preset-tab" data-preset="serif">Editorial Serif</button>
+            <button class="preset-tab" data-preset="code">Code Mono</button>
+            <button class="preset-tab" data-preset="thin">Thin 200</button>
+            <button class="preset-tab" data-preset="arabic">Arabic RTL</button>
+            <button class="preset-tab" data-preset="diacritics">Diacritics</button>
+            <button class="preset-tab" data-preset="linear_hdr">Linear HDR</button>
+            <button class="preset-tab" data-preset="bypass58">58px Bypass</button>
+          </div>
+
+          <!-- Editable Specimen Input -->
+          <div class="editor-wrap">
+            <textarea id="input-text" rows="3" spellcheck="false" aria-label="Specimen text"></textarea>
+          </div>
+
+          <!-- Hairline Monospace Telemetry Bar -->
+          <div class="telemetry-strip" id="telemetry-bar">
+            <div class="t-item"><span>WASM</span><strong id="m-wasm">—</strong></div>
+            <div class="t-item"><span>GPU Raster</span><strong id="m-raster">—</strong></div>
+            <div class="t-item"><span>GPU Polish</span><strong id="m-polish">—</strong></div>
+            <div class="t-item"><span>Frame</span><strong id="m-frame">—</strong></div>
+            <div class="t-item"><span>Glyphs</span><strong id="m-glyphs">—</strong></div>
+            <div class="t-item"><span>Atlas</span><strong id="m-atlas">—</strong></div>
+          </div>
+
+          <div id="parity-banner" class="parity-strip hidden"></div>
+        </div>
+
+        <!-- Right Inspector Rail -->
+        <aside class="rail-col">
+          <!-- Section 1: Algorithm -->
+          <div class="rail-section">
+            <div class="rail-head">
+              <h2>Algorithm</h2>
+              <span class="mono-meta" id="mode-status-tag">Unified Auto sRGB</span>
+            </div>
+            <div class="mode-list" id="mode-buttons">
+              <button class="mode-item active" data-mode="1">
+                <span class="mode-row"><strong>Auto</strong><span class="mode-kbd">sRGB</span></span>
+                <span class="mode-sub">PGOC v2 outlines + WGSL coverage polish</span>
+              </button>
+              <button class="mode-item" data-mode="0">
+                <span class="mode-row"><strong>Off</strong><span class="mode-kbd">Stock</span></span>
+                <span class="mode-sub">Unmodified outlines and coverage</span>
+              </button>
+              <button class="mode-item" data-mode="2">
+                <span class="mode-row"><strong>PGOC</strong><span class="mode-kbd">Geom</span></span>
+                <span class="mode-sub">Anisotropic stem compensation only</span>
+              </button>
+              <button class="mode-item" data-mode="3">
+                <span class="mode-row"><strong>Hydraulic</strong><span class="mode-kbd">2|A|/P</span></span>
+                <span class="mode-sub">Isotropic hydraulic baseline</span>
+              </button>
+              <button class="mode-item" data-mode="4">
+                <span class="mode-row"><strong>Linear HDR</strong><span class="mode-kbd">Linear</span></span>
+                <span class="mode-sub">5-bucket PGOC v2 + linear-light blend</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Section 2: Typeface -->
+          <div class="rail-section">
+            <div class="rail-head">
+              <h2>Typeface</h2>
+              <label class="text-action" for="input-font-file">Upload .ttf / .otf</label>
+              <input type="file" id="input-font-file" accept=".ttf,.otf,.woff" hidden />
+            </div>
+            <select id="select-font" class="select-input">
+              <optgroup label="Sans · UI &amp; Reading">
+                <option value="ibm-plex-sans" selected>IBM Plex Sans — UI Neo-Grotesque (VF)</option>
+                <option value="geist">Geist Sans — Modern UI (VF)</option>
+                <option value="atkinson">Atkinson Hyperlegible Next — Legibility (VF)</option>
+                <option value="inter">Inter Variable — Baseline Sans (VF)</option>
+              </optgroup>
+              <optgroup label="Serif · Editorial &amp; Screen">
+                <option value="literata">Literata — Screen Book Serif (VF)</option>
+                <option value="ibm-plex-serif">IBM Plex Serif — Sturdy Editorial</option>
+                <option value="source-serif-smtext">Source Serif 4 SmText — Optical Small Text</option>
+                <option value="source-serif">Source Serif 4 Regular — Baseline CFF</option>
+              </optgroup>
+              <optgroup label="Monospace · Code">
+                <option value="jetbrains-mono">JetBrains Mono — Code (VF)</option>
+                <option value="ibm-plex-mono">IBM Plex Mono — Technical Code</option>
+                <option value="noto-mono">Noto Sans Mono — Baseline Code</option>
+              </optgroup>
+              <optgroup label="RTL · Arabic">
+                <option value="noto-arabic">Noto Sans Arabic — RTL GSUB/GPOS</option>
+              </optgroup>
+            </select>
+            <div class="rail-caption" id="font-meta-line">Loading bundled SIL OFL fonts…</div>
+          </div>
+
+          <!-- Section 3: Metrics & Scale -->
+          <div class="rail-section">
+            <div class="rail-head">
+              <h2>Parameters</h2>
+              <span class="mono-meta" id="val-dpr-ppem">14.0 ppem</span>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-size">Size</label>
+                <span class="slider-val"><span id="val-size">14</span> px <em id="size-regime-badge" class="regime-tag">Active</em></span>
+              </div>
+              <input type="range" id="slider-size" min="9" max="72" step="1" value="14" />
+            </div>
+
+            <div class="slider-field" id="wght-group">
+              <div class="slider-row">
+                <label for="slider-wght">Weight (<code>wght</code>)</label>
+                <span class="slider-val" id="val-wght">400</span>
+              </div>
+              <input type="range" id="slider-wght" min="100" max="900" step="10" value="400" />
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label>Scale / DPR</label>
+                <span class="slider-val">
+                  <span id="val-dpr">1×</span>
+                  <button class="text-action" id="btn-raw-pixels" title="Render 1 canvas pixel per 1 physical screen pixel with zero scaling" hidden>1:1 Raw</button>
+                  <button class="text-action" id="btn-reset-dpr" title="Match this display’s native devicePixelRatio">Auto</button>
+                </span>
+              </div>
+              <div class="seg-group seg-full" id="dpr-buttons">
+                <button class="seg active" data-dpr="1">1×</button>
+                <button class="seg" data-dpr="1.25">1.25×</button>
+                <button class="seg" data-dpr="1.5">1.5×</button>
+                <button class="seg" data-dpr="1.75">1.75×</button>
+                <button class="seg" data-dpr="2">2×</button>
+                <button class="seg" data-dpr="3">3×</button>
+              </div>
+              <div class="dpr-status is-exact" id="dpr-pixel-status">1:1 native display pixels</div>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-row">
+                <label for="slider-strength">Strength</label>
+                <span class="slider-val">
+                  <span id="val-strength">1.00</span>
+                  <button class="text-action" id="btn-reset-strength">Reset</button>
+                </span>
+              </div>
+              <input type="range" id="slider-strength" min="0" max="1.5" step="0.05" value="1.0" />
+            </div>
+          </div>
+
+          <!-- Section 4: Mini Glyph Loupe -->
+          <div class="rail-section">
+            <div class="rail-head">
+              <h2>Glyph Loupe <span id="mini-glyph-char" class="mono-tag">—</span></h2>
+              <button class="text-action" id="btn-open-inspector">Inspect</button>
+            </div>
+            <div class="mini-loupe-grid">
+              <figure class="loupe-thumb">
+                <canvas id="mini-stock" width="96" height="96"></canvas>
+                <figcaption>Stock</figcaption>
+              </figure>
+              <figure class="loupe-thumb">
+                <canvas id="mini-cs" width="96" height="96"></canvas>
+                <figcaption>Clearstem</figcaption>
+              </figure>
+              <figure class="loupe-thumb">
+                <canvas id="mini-diff" width="96" height="96"></canvas>
+                <figcaption>Diff ×4</figcaption>
+              </figure>
+            </div>
+            <pre class="mini-diag" id="mini-stats">Click any glyph on the canvas to inspect.</pre>
+          </div>
+        </aside>
+      </div>
+
+      <footer class="footnote">
+        <span>Drag split curtain to compare · Click any glyph to inspect · Drop any .ttf/.otf font onto the canvas.</span>
+        <span>Rendered inside <code>&lt;canvas&gt;</code> via Rust WASM (<code>harfrust</code> + <code>skrifa</code> + <code>clearstem</code>) and WebGPU compute shaders; does not replace native DOM text.</span>
+      </footer>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: GLYPH INSPECTOR                                              -->
+    <!-- =================================================================== -->
+    <section id="tab-inspector" class="tab-panel">
+      <div class="workspace-frame inspector-frame">
+        <aside class="inspector-sidebar">
+          <div class="rail-section">
+            <div class="rail-head">
+              <h2>Run Glyphs</h2>
+              <span class="mono-meta" id="insp-count">0 tiles</span>
+            </div>
+            <p class="rail-caption">Click a tile from the current layout run to read back its GPU atlas pixels and PGOC geometry metrics.</p>
+            <div id="insp-glyph-list" class="glyph-grid"></div>
+          </div>
+        </aside>
+
+        <div class="inspector-stage">
+          <div class="stage-bar">
+            <div class="insp-title-row">
+              <strong id="insp-title">Glyph Inspector</strong>
+              <span id="insp-status-badge" class="mono-tag">Active</span>
+            </div>
+            <div class="seg-group" id="insp-zoom-group">
+              <button class="seg" data-zoom="6">6×</button>
+              <button class="seg active" data-zoom="10">10×</button>
+              <button class="seg" data-zoom="14">14×</button>
+            </div>
+          </div>
+
+          <div class="loupe-stage-grid">
+            <div class="loupe-cell">
+              <div class="loupe-head">Stock (Unmodified)</div>
+              <div class="loupe-box"><canvas id="insp-canvas-stock" width="220" height="220"></canvas></div>
+            </div>
+            <div class="loupe-cell">
+              <div class="loupe-head">Clearstem Output</div>
+              <div class="loupe-box"><canvas id="insp-canvas-cs" width="220" height="220"></canvas></div>
+            </div>
+            <div class="loupe-cell">
+              <div class="loupe-head">Signed Coverage Diff (×4)</div>
+              <div class="loupe-box"><canvas id="insp-canvas-diff" width="220" height="220"></canvas></div>
+            </div>
+          </div>
+
+          <div class="diag-table-wrap">
+            <div class="rail-head">
+              <h2>PGOC v2 Geometry &amp; Stage 2 Coverage Diagnostics</h2>
+            </div>
+            <div class="diag-grid" id="insp-diag-grid"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: MACOS REFERENCE GALLERY                                      -->
+    <!-- =================================================================== -->
+    <section id="tab-refs" class="tab-panel">
+      <div class="workspace-frame single-frame">
+        <div class="stage-bar">
+          <div>
+            <strong>Captured macOS Reference Gallery</strong>
+            <span class="rail-caption-inline">Real CoreText captures alongside Linux FreeType Stock and Clearstem Unified Auto.</span>
+          </div>
+          <div class="seg-group" id="ref-zoom-group">
+            <button class="seg active" data-refzoom="1">1× Native</button>
+            <button class="seg" data-refzoom="2">2× Pixel Grid</button>
+          </div>
+        </div>
+
+        <div class="presets-bar" id="ref-selector">
+          <button class="preset-tab active" data-ref="ui_light">UI Light</button>
+          <button class="preset-tab" data-ref="ui_dark">UI Dark</button>
+          <button class="preset-tab" data-ref="serif_light">Editorial Serif</button>
+          <button class="preset-tab" data-ref="thin_dark">Thin Dark</button>
+          <button class="preset-tab" data-ref="japanese_dark">Japanese CJK</button>
+          <button class="preset-tab" data-ref="grid_light">Pixel-Grid Protection</button>
+        </div>
+
+        <div class="ref-caption" id="ref-caption"></div>
+
+        <div class="ref-viewport">
+          <img id="ref-image" src="./refs/sheet_ui_light.png" alt="Captured macOS reference comparison sheet" />
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: BLIND A/B TEST                                               -->
+    <!-- =================================================================== -->
+    <section id="tab-blind" class="tab-panel">
+      <div class="workspace-frame single-frame">
+        <div class="stage-bar">
+          <div class="seg-group" id="blind-mode-switch">
+            <button class="seg active" data-bmode="public3way">Public 3-Way Study</button>
+            <button class="seg" data-bmode="live">Live WebGPU Gauntlet (8)</button>
+            <button class="seg" data-bmode="autoneedv2">Hardened AutoNeedV2 (22)</button>
+            <button class="seg" data-bmode="autoneed">AutoNeed v1 (18)</button>
+            <button class="seg" data-bmode="retina2x">Native 2× Retina Study (18)</button>
+            <button class="seg" data-bmode="formal">Formal 24-Trial FreeType Study</button>
+          </div>
+          <span class="mono-meta" id="blind-subtitle">Neutral 3-way randomized evaluation · automatic anonymized submission</span>
+        </div>
+
+        <div id="blind-public3way-panel" class="formal-body">
+          <div class="blind-meta-bar">
+            <strong>Public Typography Rendering Study (Stock · Unified Auto · AutoNeedV2)</strong>
+            <a class="btn-outline" href="./public_blind_study.html" target="_blank" rel="noopener">Open Fullscreen (Recommended)</a>
+          </div>
+          <iframe id="public3way-study-iframe" title="Public Typography Rendering Study" src="about:blank"></iframe>
+        </div>
+
+        <div id="blind-live-panel" class="blind-body hidden">
+          <div id="blind-trial-view">
+            <div class="blind-meta-bar">
+              <strong id="blind-trial-label">Trial 1 of 8</strong>
+              <span class="mono-meta" id="blind-trial-meta">—</span>
+            </div>
+            <div class="blind-pair">
+              <div class="blind-cell">
+                <div class="blind-cell-head">Sample A</div>
+                <canvas id="blind-canvas-a" width="460" height="220"></canvas>
+                <button class="btn-solid blind-pick" data-choice="A">Prefer Sample A</button>
+              </div>
+              <div class="blind-cell">
+                <div class="blind-cell-head">Sample B</div>
+                <canvas id="blind-canvas-b" width="460" height="220"></canvas>
+                <button class="btn-solid blind-pick" data-choice="B">Prefer Sample B</button>
+              </div>
+            </div>
+            <div class="blind-footer-actions">
+              <button class="btn-outline blind-pick" data-choice="tie">No Preference / Tie</button>
+              <button class="btn-outline" id="btn-blind-restart">Restart</button>
+            </div>
+          </div>
+
+          <div id="blind-results-view" class="hidden">
+            <div class="blind-meta-bar">
+              <strong>Blind Gauntlet Unblinded Results</strong>
+              <div class="row-gap">
+                <button class="btn-outline" id="btn-blind-copy">Copy Markdown</button>
+                <button class="btn-solid" id="btn-blind-again">Run Again</button>
+              </div>
+            </div>
+            <div id="blind-summary-stats" class="diag-grid"></div>
+            <table class="results-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Scenario</th>
+                  <th>Left (A)</th>
+                  <th>Right (B)</th>
+                  <th>Pick</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody id="blind-results-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="blind-autoneedv2-panel" class="formal-body hidden">
+          <div class="blind-meta-bar">
+            <strong>Hardened AutoNeedV2 vs Frozen Auto &amp; Stock (22 Trials, incl. 6 Native CJK JP/ZH)</strong>
+            <a class="btn-outline" href="./autoneed_v2_blind_study.html" target="_blank" rel="noopener">Open Fullscreen</a>
+          </div>
+          <iframe id="autoneedv2-study-iframe" title="Clearstem Hardened AutoNeedV2 Blinded A/B Study" src="about:blank"></iframe>
+        </div>
+
+        <div id="blind-autoneed-panel" class="formal-body hidden">
+          <div class="blind-meta-bar">
+            <strong>Experimental AutoNeed vs Frozen Auto (1× / 2× / 3× Native Blinded Study)</strong>
+            <a class="btn-outline" href="./need_aware_blind_study.html" target="_blank" rel="noopener">Open Fullscreen</a>
+          </div>
+          <iframe id="autoneed-study-iframe" title="Clearstem AutoNeed vs Frozen Auto Blinded A/B Study" src="about:blank"></iframe>
+        </div>
+
+        <div id="blind-retina2x-panel" class="formal-body hidden">
+          <div class="blind-meta-bar">
+            <strong>Native 2× Retina Blinded A/B Study (20–32 ppem, Zero Resampling)</strong>
+            <a class="btn-outline" href="./retina_2x_blind_study.html" target="_blank" rel="noopener">Open Fullscreen</a>
+          </div>
+          <iframe id="retina2x-study-iframe" title="Clearstem Native 2x Retina Blinded A/B Study" src="about:blank"></iframe>
+        </div>
+
+        <div id="blind-formal-panel" class="formal-body hidden">
+          <div class="blind-meta-bar">
+            <strong>Formal 24-Trial Sealed FreeType Study</strong>
+            <a class="btn-outline" href="./blind_study.html" target="_blank" rel="noopener">Open Fullscreen</a>
+          </div>
+          <iframe id="formal-study-iframe" title="Clearstem Formal Blinded A/B Study" src="about:blank"></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./app.js?v=20261228-3"></script>
+</body>
+</html>

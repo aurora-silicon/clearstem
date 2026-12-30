@@ -1,0 +1,25 @@
+id	path	face_index	wght_override	category	script	label	sha256	font_revision
+unseen_c059_bold	/usr/share/fonts/gsfonts/C059-Bold.otf	0	0	serif-cff-bold	latin	C059 Bold (CFF)	75dea10068264324522e7b96612083582eee0158eb728fa9c219279890f33e26	0.0
+unseen_c059_italic	/usr/share/fonts/gsfonts/C059-Italic.otf	0	0	serif-cff-italic	latin	C059 Italic (CFF)	77852deabd3a84f7d0213932239de522410309374c2255ccbd510f01dc7c6e80	0.0
+unseen_nimbus_roman_bold	/usr/share/fonts/gsfonts/NimbusRoman-Bold.otf	0	0	serif-cff-bold	latin	Nimbus Roman Bold (CFF)	e0ad81923bc6d85d5426f796217c87963ca1ae3c65e22c87a25b6c6353de299e	0.0
+unseen_nimbus_mono_bold	/usr/share/fonts/gsfonts/NimbusMonoPS-Bold.otf	0	0	mono-cff-bold	latin	Nimbus Mono PS Bold (CFF)	f036d05d2168c7f71cb11d31e81d11133f3d09711e24ebde19d08a24842384d5	0.0
+unseen_src_serif_caption_reg	/usr/share/fonts/adobe-source-serif/SourceSerif4Caption-Regular.otf	0	0	opsz-caption	latin	Source Serif 4 Caption Reg (CFF)	312a15e15369b7b54527c288e2391ff14cb73bcf41520d3a5c34b4c259e99a3a	0.0
+unseen_src_serif_display_reg	/usr/share/fonts/adobe-source-serif/SourceSerif4Display-Regular.otf	0	0	opsz-display	latin	Source Serif 4 Display Reg (CFF)	0525aba71e1d7293d3ef645f5a9b56101432d1f6c676cba388f800523c7b2111	0.0
+unseen_src_serif_extralight	/usr/share/fonts/adobe-source-serif/SourceSerif4-ExtraLight.otf	0	0	thin-serif	latin	Source Serif 4 ExtraLight (CFF)	29b8e7e8179978ce9b608460d9af71ac3da723687712e291fb0bedadede7f97a	0.0
+unseen_geist_mono_extralight	/usr/share/fonts/OTF/GeistMonoNerdFont-ExtraLight.otf	0	0	thin-mono	latin	GeistMono NF ExtraLight (CFF)	8719fae76305f100c5079e1756295675c27f8e8dd2fa8407867507afeb8ed354	0.0
+unseen_geist_mono_black	/usr/share/fonts/OTF/GeistMonoNerdFont-Black.otf	0	0	heavy-mono	latin	GeistMono NF Black (CFF)	daa56fe3ca910636c1e4c0f23d22724b431548f67852c60d9703d82dc3e7af0c	0.0
+unseen_jetbrains_bold	/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Bold.ttf	0	0	mono-bold	latin	JetBrainsMono NF Bold	e490660ad75e0b152c93b1604c2ea1a4ea675f1b8a3fe0d005b1998568f99f1f	0.0
+unseen_jetbrains_italic	/usr/share/fonts/TTF/JetBrainsMonoNerdFont-Italic.ttf	0	0	mono-italic	latin	JetBrainsMono NF Italic	71d5466cc3ab31bee38b4e2c5cc99c2b41a749c4973ed4579b814ec992b0738e	0.0
+unseen_lib_mono_bold	/usr/share/fonts/liberation/LiberationMono-Bold.ttf	0	0	mono-bold	latin	Liberation Mono Bold	1d8d631105d4cb6c562a0d90f591d6393007d71350c089aec81c37dc8da293ed	0.0
+unseen_lib_sans_boldit	/usr/share/fonts/liberation/LiberationSans-BoldItalic.ttf	0	0	sans-bolditalic	latin	Liberation Sans Bold Italic	4b3d18cbd1b8c068115be4072f43418b194994313f47dbfd3588808903a55d34	0.0
+unseen_adwaita_mono_it	/usr/share/fonts/Adwaita/AdwaitaMono-Italic.ttf	0	0	mono-italic	latin	Adwaita Mono Italic	20795e28c01f7df230002925d93e16cfe1bc1ab9e84426ac106344fb419cb57b	0.0
+unseen_ia_duospace_reg	/usr/share/fonts/ttf-ia-writer/iAWriterDuospace-Regular.ttf	0	0	mono	latin	iA Writer Duospace Regular	58faf7d444401ca5260a09cfbbe04b7acfe74e6d5a5512dd2163cb29947cae1a	0.0
+unseen_inter_var_italic_400	/usr/share/fonts/inter/InterVariable-Italic.ttf	0	400	variable-italic	latin	Inter Variable Italic (wght=400)	d6f1f6a172d9e588438db9f986fd5cfad7b30f644374080a8a9d4d91e344586f	0.0
+unseen_noto_kufi_bold	/usr/share/fonts/noto/NotoKufiArabic-Bold.ttf	0	0	non-latin-arabic	arabic	Noto Kufi Arabic Bold	1feda69b8b77a5efd9c55f03081f309c8776b08030296638c519d154d9971447	0.0
+unseen_noto_serif_tamil_reg	/usr/share/fonts/noto/NotoSerifTamil-Regular.ttf	0	0	non-latin-tamil	tamil	Noto Serif Tamil Regular	8a8cb015a3afec2998e01aabcb42fb365994132d95dbc2150208b4fefd8dc2e4	0.0
+unseen_noto_serif_bengali_reg	/usr/share/fonts/noto/NotoSerifBengali-Regular.ttf	0	0	non-latin-bengali	bengali	Noto Serif Bengali Regular	c1743dce480147e4563e479ddc31d5ff6544372437428622a54c7c867c50f55b	0.0
+unseen_noto_serif_armenian_reg	/usr/share/fonts/noto/NotoSerifArmenian-Regular.ttf	0	0	non-latin-armenian	armenian	Noto Serif Armenian Regular	6dc71b17c55d398c7cc88edeec527292ba1e0573b033ac2136c636ab36c27d76	0.0
+unseen_noto_serif_georgian_reg	/usr/share/fonts/noto/NotoSerifGeorgian-Regular.ttf	0	0	non-latin-georgian	georgian	Noto Serif Georgian Regular	e222862f34ad05bdf950de1049abf6149d250b9e27c1cc482dd645412afb64ff	0.0
+unseen_noto_sans_cjk_thin	/usr/share/fonts/noto-cjk/NotoSansCJK-Thin.ttc	0	0	non-latin-cjk-thin	cjk	Noto Sans CJK Thin	6efb3dfee32c261d6be3c2b1f89928afc1d18328499cddda4b1833338e7054b7	0.0
+unseen_noto_serif_cjk_black	/usr/share/fonts/noto-cjk/NotoSerifCJK-Black.ttc	0	0	non-latin-cjk-heavy	cjk	Noto Serif CJK Black	6e157ad56a601db8a9f19032aadf56d6ceb20db7acc22223dfa70d313fba76bc	0.0
+unseen_noto_serif_thai_black	/usr/share/fonts/noto/NotoSerifThai-Black.ttf	0	0	non-latin-thai	thai	Noto Serif Thai Black	495c31538daca2f6664907005af4ebbc46c49805b37d8e184562e630ba349c60	0.0

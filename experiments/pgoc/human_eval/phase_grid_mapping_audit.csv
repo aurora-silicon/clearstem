@@ -1,0 +1,8 @@
+case,ppem,glyphs,ink_bbox_span_jump_glyph_pct,max_grid_cell_shift,max_cov_diff_u8,mean_abs_edge_diff_u8,phase16_ink_cv_inkbbox_pct,phase16_ink_cv_outlinebbox_pct
+InterReg_14,14,9,44.4,0.578,6,0.195,0.277,0.276
+InterReg_24,24,9,88.9,0.340,4,0.116,0.132,0.131
+InterThin200_24,24,9,100.0,0.367,2,0.058,0.324,0.328
+SourceSerif4_14,14,8,87.5,0.537,1,0.080,0.167,0.167
+SourceSerif4_24,24,8,100.0,0.309,5,0.227,0.194,0.171
+CJKSerifDense_14,14,5,40.0,0.275,1,0.017,0.034,0.034
+CJKSerifDense_24,24,5,100.0,0.163,2,0.076,0.063,0.065

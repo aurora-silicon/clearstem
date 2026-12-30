@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    {"id": "ui_light", "label": "Light UI (Inter 14px)", "width": 540, "height": 112, "stimuli": ["s_96708962", "s_fc188c93", "s_8c705dbf", "s_f61a3f76"]},
+    {"id": "ui_dark", "label": "Dark UI (Inter 14px)", "width": 540, "height": 112, "stimuli": ["s_026f8ee7", "s_ee930a37", "s_5efcd51b", "s_8b3a99d1"]},
+    {"id": "serif_book", "label": "Editorial Serif (Source Serif 4 CFF, 15px)", "width": 540, "height": 112, "stimuli": ["s_008487f8", "s_41cd3788", "s_4747d844", "s_bc81cc9f"]},
+    {"id": "code_dark", "label": "Code Editor (JetBrains Mono 13px Dark)", "width": 540, "height": 112, "stimuli": ["s_89b8955f", "s_3afb3808", "s_53226575", "s_4974cff6"]},
+    {"id": "thin_light", "label": "Thin Weight (Inter 200, 14px Light)", "width": 540, "height": 112, "stimuli": ["s_0561f059", "s_e98648ce", "s_30c4df58", "s_1177e3f1"]},
+    {"id": "cjk_mixed", "label": "Dense CJK + Kana (Noto Sans CJK 14px)", "width": 540, "height": 112, "stimuli": ["s_32d49fc1", "s_47de7738", "s_3ffe52e2", "s_21093930"]},
+    {"id": "small_diacritics", "label": "Small Captions & Diacritics (Inter 11px)", "width": 540, "height": 112, "stimuli": ["s_75efbb34", "s_13217f2c", "s_1f514210", "s_8873a2ec"]},
+    {"id": "large_display", "label": "Large Display Taper (Inter 500, 56px)", "width": 540, "height": 112, "stimuli": ["s_02266f23", "s_76317d0b", "s_608c3d9f", "s_e90290d9"]}
+  ]
+}

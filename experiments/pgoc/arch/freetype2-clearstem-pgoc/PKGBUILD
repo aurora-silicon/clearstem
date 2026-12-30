@@ -1,0 +1,85 @@
+# Maintainer: Aurora Silicon <https://github.com/aurora-silicon/clearstem>
+# Experimental opt-in FreeType 2.15.0 package layering 0005 (PGOC/Hydraulic,
+# OFF by default) cleanly on top of shipping Clearstem 0001..0004 patches.
+# Existing presets (coretext, oled, accurate, retina, stock) remain 100% intact.
+pkgname=freetype2-clearstem-pgoc
+pkgver=2.15.0
+pkgrel=1
+pkgdesc="Font rasterization library with Clearstem + experimental opt-in PGOC optical compensation"
+url="https://github.com/aurora-silicon/clearstem"
+arch=(x86_64 aarch64)
+license=('FTL OR GPL-2.0-or-later')
+depends=(
+  brotli
+  bzip2
+  glibc
+  libpng
+  zlib
+)
+makedepends=(
+  harfbuzz
+  meson
+  ninja
+)
+optdepends=(
+  'harfbuzz: Improved autohinting'
+)
+provides=(
+  "freetype2=$pkgver-$pkgrel"
+  "freetype2-clearstem=$pkgver-$pkgrel"
+  libfreetype.so
+)
+conflicts=(freetype2 freetype2-clearstem freetype2-macos)
+backup=(etc/profile.d/freetype2.sh)
+source=(
+  "https://download-mirror.savannah.gnu.org/releases/freetype/freetype-$pkgver.tar.xz"
+  "../../../../arch/freetype2-clearstem/freetype2.sh"
+  "../../../../arch/freetype2-clearstem/0001-Enable-table-validation-modules.patch"
+  "../../../../arch/freetype2-clearstem/0002-Enable-subpixel-rendering.patch"
+  "../../../../arch/freetype2-clearstem/0003-Enable-long-PCF-family-names.patch"
+  "../../../../arch/freetype2-clearstem/0004-clearstem-stem-darkening-and-gamma.patch"
+  "../../patches/freetype2/0005-experimental-pgoc-optical-compensation.patch"
+)
+b2sums=(
+  'b49bbcf6eae90159b8c3f315a8175d23a0c6a8f8574361aaff1b05d19984b31c000c1d637ba128e6f2f09d984d583f36cc7dd84e196152214f6fc8bed20e810d'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+  'SKIP'
+)
+
+prepare() {
+  cd "freetype-$pkgver"
+
+  patch -Np1 -i ../0001-Enable-table-validation-modules.patch
+  patch -Np1 -i ../0002-Enable-subpixel-rendering.patch
+  patch -Np1 -i ../0003-Enable-long-PCF-family-names.patch
+  patch -Np1 -i ../0004-clearstem-stem-darkening-and-gamma.patch
+  patch -Np1 -i ../0005-experimental-pgoc-optical-compensation.patch
+}
+
+build() {
+  local meson_options=(
+    -D default_library=shared
+    -D error_strings=true
+    -D harfbuzz=dynamic
+    -D hvf=disabled
+  )
+
+  arch-meson "freetype-$pkgver" build "${meson_options[@]}"
+  meson compile -C build
+}
+
+check() {
+  meson test -C build --print-errorlogs
+}
+
+package() {
+  meson install -C build --destdir="$pkgdir"
+
+  install -Dm644 freetype2.sh -t "$pkgdir/etc/profile.d"
+  install -Dm644 "freetype-$pkgver/docs/FTL.TXT" \
+    -t "$pkgdir/usr/share/licenses/$pkgname"
+}
