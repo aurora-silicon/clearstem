@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1240" height="480" viewBox="0 0 1240 480">
+  <style>
+    text { font-family: 'Inter', 'Adwaita Sans', 'Liberation Sans', sans-serif; fill: #182026; }
+    .title { font-size: 19px; font-weight: 700; }
+    .sub { font-size: 12.5px; fill: #5c7080; }
+    .ax { font-size: 11.5px; fill: #394b59; }
+    .tk { font-size: 10.5px; fill: #5c7080; }
+    .lb { font-size: 11px; }
+    .grid { stroke: #e1e8ed; stroke-width: 1; }
+  </style>
+  <rect width="1240" height="480" fill="#ffffff" rx="8"/>
+  <text x="28" y="34" class="title">Chromatic &amp; Semi-Transparent Compositing Error (Mean CIE ΔE76 vs Exact Linear Light)</text>
+  <text x="28" y="54" class="sub">Quantifying chromatic fringing &amp; alpha-compositing error across all 254 partial coverage levels (lower ΔE = closer to physical linear light)</text>
+
+<rect x="70" y="88" width="1130" height="300" fill="#fafcfd" stroke="#d8e1e8"/>
+<line x1="70" y1="388.0" x2="1200" y2="388.0" class="grid"/>
+<text x="62" y="392.0" text-anchor="end" class="tk">0</text>
+<line x1="70" y1="338.0" x2="1200" y2="338.0" class="grid"/>
+<text x="62" y="342.0" text-anchor="end" class="tk">5</text>
+<line x1="70" y1="288.0" x2="1200" y2="288.0" class="grid"/>
+<text x="62" y="292.0" text-anchor="end" class="tk">10</text>
+<line x1="70" y1="238.0" x2="1200" y2="238.0" class="grid"/>
+<text x="62" y="242.0" text-anchor="end" class="tk">15</text>
+<line x1="70" y1="188.0" x2="1200" y2="188.0" class="grid"/>
+<text x="62" y="192.0" text-anchor="end" class="tk">20</text>
+<line x1="70" y1="138.0" x2="1200" y2="138.0" class="grid"/>
+<text x="62" y="142.0" text-anchor="end" class="tk">25</text>
+<line x1="70" y1="88.0" x2="1200" y2="88.0" class="grid"/>
+<text x="62" y="92.0" text-anchor="end" class="tk">30</text>
+<text x="22" y="238.0" text-anchor="middle" transform="rotate(-90 22 238.0)" class="ax">Mean CIE ΔE76 vs Linear Light</text>
+<rect x="88.0" y="195.3" width="22" height="192.7" rx="2" fill="#738694" opacity="0.9"/>
+<text x="99.0" y="191.3" text-anchor="middle" class="tk">19.3</text>
+<rect x="114.0" y="305.6" width="22" height="82.4" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="125.0" y="301.6" text-anchor="middle" class="tk">8.2</text>
+<rect x="140.0" y="279.0" width="22" height="109.0" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="151.0" y="275.0" text-anchor="middle" class="tk">10.9</text>
+<rect x="166.0" y="290.8" width="22" height="97.2" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="177.0" y="286.8" text-anchor="middle" class="tk">9.7</text>
+<text x="140.6" y="406" text-anchor="middle" class="lb">BoW (0 on 1)</text>
+<rect x="229.2" y="195.3" width="22" height="192.7" rx="2" fill="#738694" opacity="0.9"/>
+<text x="240.2" y="191.3" text-anchor="middle" class="tk">19.3</text>
+<rect x="255.2" y="341.5" width="22" height="46.5" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="266.2" y="337.5" text-anchor="middle" class="tk">4.7</text>
+<rect x="281.2" y="220.0" width="22" height="168.0" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="292.2" y="216.0" text-anchor="middle" class="tk">16.8</text>
+<rect x="307.2" y="388.0" width="22" height="0.0" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="318.2" y="384.0" text-anchor="middle" class="tk">0.0</text>
+<text x="281.9" y="406" text-anchor="middle" class="lb">WoB (1 on 0)</text>
+<rect x="370.5" y="199.0" width="22" height="189.0" rx="2" fill="#738694" opacity="0.9"/>
+<text x="381.5" y="195.0" text-anchor="middle" class="tk">18.9</text>
+<rect x="396.5" y="198.3" width="22" height="189.7" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="407.5" y="194.3" text-anchor="middle" class="tk">19.0</text>
+<rect x="422.5" y="259.4" width="22" height="128.6" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="433.5" y="255.4" text-anchor="middle" class="tk">12.9</text>
+<rect x="448.5" y="297.8" width="22" height="90.2" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="459.5" y="293.8" text-anchor="middle" class="tk">9.0</text>
+<text x="423.1" y="406" text-anchor="middle" class="lb">Red on Green</text>
+<rect x="511.8" y="234.8" width="22" height="153.2" rx="2" fill="#738694" opacity="0.9"/>
+<text x="522.8" y="230.8" text-anchor="middle" class="tk">15.3</text>
+<rect x="537.8" y="252.8" width="22" height="135.2" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="548.8" y="248.8" text-anchor="middle" class="tk">13.5</text>
+<rect x="563.8" y="265.6" width="22" height="122.4" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="574.8" y="261.6" text-anchor="middle" class="tk">12.2</text>
+<rect x="589.8" y="360.4" width="22" height="27.6" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="600.8" y="356.4" text-anchor="middle" class="tk">2.8</text>
+<text x="564.4" y="406" text-anchor="middle" class="lb">Cyan on Red</text>
+<rect x="653.0" y="280.8" width="22" height="107.2" rx="2" fill="#738694" opacity="0.9"/>
+<text x="664.0" y="276.8" text-anchor="middle" class="tk">10.7</text>
+<rect x="679.0" y="277.5" width="22" height="110.5" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="690.0" y="273.5" text-anchor="middle" class="tk">11.1</text>
+<rect x="705.0" y="303.2" width="22" height="84.7" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="716.0" y="299.2" text-anchor="middle" class="tk">8.5</text>
+<rect x="731.0" y="339.2" width="22" height="48.8" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="742.0" y="335.2" text-anchor="middle" class="tk">4.9</text>
+<text x="705.6" y="406" text-anchor="middle" class="lb">Blue on White</text>
+<rect x="794.2" y="222.6" width="22" height="165.4" rx="2" fill="#738694" opacity="0.9"/>
+<text x="805.2" y="218.6" text-anchor="middle" class="tk">16.5</text>
+<rect x="820.2" y="310.1" width="22" height="77.9" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="831.2" y="306.1" text-anchor="middle" class="tk">7.8</text>
+<rect x="846.2" y="263.3" width="22" height="124.7" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="857.2" y="259.3" text-anchor="middle" class="tk">12.5</text>
+<rect x="872.2" y="363.8" width="22" height="24.2" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="883.2" y="359.8" text-anchor="middle" class="tk">2.4</text>
+<text x="846.9" y="406" text-anchor="middle" class="lb">Amber on Dark</text>
+<rect x="935.5" y="275.5" width="22" height="112.5" rx="2" fill="#738694" opacity="0.9"/>
+<text x="946.5" y="271.5" text-anchor="middle" class="tk">11.3</text>
+<rect x="961.5" y="323.5" width="22" height="64.5" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="972.5" y="319.5" text-anchor="middle" class="tk">6.5</text>
+<rect x="987.5" y="335.1" width="22" height="52.9" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="998.5" y="331.1" text-anchor="middle" class="tk">5.3</text>
+<rect x="1013.5" y="357.7" width="22" height="30.3" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="1024.5" y="353.7" text-anchor="middle" class="tk">3.0</text>
+<text x="988.1" y="406" text-anchor="middle" class="lb">50% Alpha BoW</text>
+<rect x="1076.8" y="287.7" width="22" height="100.3" rx="2" fill="#738694" opacity="0.9"/>
+<text x="1087.8" y="283.7" text-anchor="middle" class="tk">10.0</text>
+<rect x="1102.8" y="288.8" width="22" height="99.3" rx="2" fill="#8f398f" opacity="0.9"/>
+<text x="1113.8" y="284.8" text-anchor="middle" class="tk">9.9</text>
+<rect x="1128.8" y="320.7" width="22" height="67.3" rx="2" fill="#0f9960" opacity="0.9"/>
+<text x="1139.8" y="316.7" text-anchor="middle" class="tk">6.7</text>
+<rect x="1154.8" y="358.6" width="22" height="29.4" rx="2" fill="#d9822b" opacity="0.9"/>
+<text x="1165.8" y="354.6" text-anchor="middle" class="tk">2.9</text>
+<text x="1129.4" y="406" text-anchor="middle" class="lb">50% Alpha RGB</text>
+<rect x="70" y="440" width="16" height="12" rx="2" fill="#738694"/>
+<text x="92" y="450" class="lb">C0 Stock sRGB</text>
+<rect x="340" y="440" width="16" height="12" rx="2" fill="#8f398f"/>
+<text x="362" y="450" class="lb">Shipping SkMaskGamma LUT</text>
+<rect x="610" y="440" width="16" height="12" rx="2" fill="#0f9960"/>
+<text x="632" y="450" class="lb">C2 PGOC Fg-Gamma</text>
+<rect x="880" y="440" width="16" height="12" rx="2" fill="#d9822b"/>
+<text x="902" y="450" class="lb">C3 Coverage-Only</text>
+</svg>

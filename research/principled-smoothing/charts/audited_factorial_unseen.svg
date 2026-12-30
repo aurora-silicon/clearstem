@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="620" viewBox="0 0 1320 620">
+  <style>
+    text { font-family: 'Inter', 'Adwaita Sans', 'Liberation Sans', sans-serif; fill: #182026; }
+    .title { font-size: 19px; font-weight: 700; }
+    .sub { font-size: 12.5px; fill: #5c7080; }
+    .pt { font-size: 13.5px; font-weight: 600; }
+    .ax { font-size: 11.5px; fill: #394b59; }
+    .tk { font-size: 10.5px; fill: #5c7080; }
+    .lb { font-size: 11px; }
+    .grid { stroke: #e1e8ed; stroke-width: 1; }
+  </style>
+  <rect width="1320" height="620" fill="#ffffff" rx="8"/>
+  <text x="28" y="34" class="title">Audited Factorial &amp; Exact Baseline Comparison (24 Strictly Unseen Faces, 10–32 ppem)</text>
+  <text x="28" y="54" class="sub">Corrected A4 (exact shipping SkMaskGamma LUT) &amp; A5a (actual PR #13 encoded-space), plus hinting/geometry/compositor controls</text>
+
+<text x="70" y="85" class="pt">Phase Shimmer CV vs Polarity Asymmetry |WoB/BoW − 1|</text>
+<rect x="70" y="95" width="560" height="440" fill="#fafcfd" stroke="#d8e1e8"/>
+<line x1="70.0" y1="95" x2="70.0" y2="535" class="grid"/>
+<text x="70.0" y="551" text-anchor="middle" class="tk">0.0%</text>
+<line x1="182.0" y1="95" x2="182.0" y2="535" class="grid"/>
+<text x="182.0" y="551" text-anchor="middle" class="tk">0.9%</text>
+<line x1="294.0" y1="95" x2="294.0" y2="535" class="grid"/>
+<text x="294.0" y="551" text-anchor="middle" class="tk">1.8%</text>
+<line x1="406.0" y1="95" x2="406.0" y2="535" class="grid"/>
+<text x="406.0" y="551" text-anchor="middle" class="tk">2.7%</text>
+<line x1="518.0" y1="95" x2="518.0" y2="535" class="grid"/>
+<text x="518.0" y="551" text-anchor="middle" class="tk">3.6%</text>
+<line x1="630.0" y1="95" x2="630.0" y2="535" class="grid"/>
+<text x="630.0" y="551" text-anchor="middle" class="tk">4.5%</text>
+<line x1="70" y1="535.0" x2="630" y2="535.0" class="grid"/>
+<text x="62" y="539.0" text-anchor="end" class="tk">0%</text>
+<line x1="70" y1="447.0" x2="630" y2="447.0" class="grid"/>
+<text x="62" y="451.0" text-anchor="end" class="tk">23%</text>
+<line x1="70" y1="359.0" x2="630" y2="359.0" class="grid"/>
+<text x="62" y="363.0" text-anchor="end" class="tk">46%</text>
+<line x1="70" y1="271.0" x2="630" y2="271.0" class="grid"/>
+<text x="62" y="275.0" text-anchor="end" class="tk">69%</text>
+<line x1="70" y1="183.0" x2="630" y2="183.0" class="grid"/>
+<text x="62" y="187.0" text-anchor="end" class="tk">92%</text>
+<line x1="70" y1="95.0" x2="630" y2="95.0" class="grid"/>
+<text x="62" y="99.0" text-anchor="end" class="tk">115%</text>
+<text x="350.0" y="573" text-anchor="middle" class="ax">Mean Fractional-Phase Peak Contrast CV (%)</text>
+<text x="20" y="315.0" text-anchor="middle" transform="rotate(-90 20 315.0)" class="ax">|WoB / BoW − 1.0| Asymmetry (%)</text>
+<circle cx="227.5" cy="513.8" r="5.5" fill="#738694" stroke="#fff" stroke-width="1.5"/>
+<text x="239.5" y="510.8" class="lb" fill="#738694">B1 Stock sRGB</text>
+<circle cx="218.4" cy="515.2" r="5.5" fill="#5c7080" stroke="#fff" stroke-width="1.5"/>
+<text x="230.4" y="529.2" class="lb" fill="#5c7080">B2 Slight+sRGB</text>
+<line x1="485.1" y1="131.9" x2="415.1" y2="127.9" stroke="#2b95d6" stroke-width="0.9" opacity="0.6"/>
+<circle cx="485.1" cy="131.9" r="5.5" fill="#2b95d6" stroke="#fff" stroke-width="1.5"/>
+<text x="373.1" y="123.9" class="lb" fill="#2b95d6">B4 Stock Linear</text>
+<line x1="323.0" y1="437.3" x2="337.0" y2="423.3" stroke="#48aff0" stroke-width="0.9" opacity="0.6"/>
+<circle cx="323.0" cy="437.3" r="5.5" fill="#48aff0" stroke="#fff" stroke-width="1.5"/>
+<text x="337.0" y="419.3" class="lb" fill="#48aff0">B5 G0+C2 Only</text>
+<circle cx="389.7" cy="181.4" r="5.5" fill="#137cbd" stroke="#fff" stroke-width="1.5"/>
+<text x="401.7" y="185.4" class="lb" fill="#137cbd">B7 PGOC+Linear</text>
+<circle cx="265.5" cy="350.7" r="5.5" fill="#8f398f" stroke="#fff" stroke-width="1.5"/>
+<text x="277.5" y="346.7" class="lb" fill="#8f398f">A4 Shipping coretext</text>
+<line x1="178.0" y1="446.3" x2="125.0" y2="430.3" stroke="#db3737" stroke-width="0.9" opacity="0.6"/>
+<circle cx="178.0" cy="446.3" r="5.5" fill="#db3737" stroke="#fff" stroke-width="1.5"/>
+<text x="83.0" y="426.3" class="lb" fill="#db3737">A5a PR#13 Encoded</text>
+<line x1="391.0" y1="95.0" x2="311.0" y2="107.0" stroke="#ff7373" stroke-width="0.9" opacity="0.6"/>
+<circle cx="391.0" cy="95.0" r="5.5" fill="#ff7373" stroke="#fff" stroke-width="1.5"/>
+<text x="269.0" y="111.0" class="lb" fill="#ff7373">A5b PR#13 Linear</text>
+<line x1="257.1" y1="446.9" x2="259.1" y2="418.9" stroke="#0f9960" stroke-width="0.9" opacity="0.6"/>
+<circle cx="257.1" cy="446.9" r="5.5" fill="#0f9960" stroke="#fff" stroke-width="1.5"/>
+<text x="259.1" y="414.9" class="lb" fill="#0f9960">A6 PGOC+C2</text>
+<line x1="243.4" y1="451.0" x2="183.4" y2="473.0" stroke="#008075" stroke-width="0.9" opacity="0.6"/>
+<circle cx="243.4" cy="451.0" r="5.5" fill="#008075" stroke="#fff" stroke-width="1.5"/>
+<text x="141.4" y="477.0" class="lb" fill="#008075">A7 PGOC+ContY</text>
+<line x1="265.7" y1="446.5" x2="289.7" y2="466.5" stroke="#d9822b" stroke-width="0.9" opacity="0.6"/>
+<circle cx="265.7" cy="446.5" r="5.5" fill="#d9822b" stroke="#fff" stroke-width="1.5"/>
+<text x="289.7" y="470.5" class="lb" fill="#d9822b">A9 SimpleHyd+C2</text>
+<text x="685" y="85" class="pt">4-Connected Counter Area Ratio (vs Stock sRGB) &amp; Hole Loss %</text>
+<rect x="685" y="95" width="600" height="440" fill="#fafcfd" stroke="#d8e1e8"/>
+<text x="693" y="119.0" class="lb">B1 Stock sRGB</text>
+<rect x="865" y="107.0" width="136.4" height="15" rx="3" fill="#738694" opacity="0.88"/>
+<text x="1007.4" y="119.0" class="tk">1.000 (loss 0.0%)</text>
+<text x="693" y="147.13333333333333" class="lb">B2 Stock Slight+sRGB</text>
+<rect x="865" y="135.13333333333333" width="235.9" height="15" rx="3" fill="#5c7080" opacity="0.88"/>
+<text x="1106.9" y="147.13333333333333" class="tk">1.365 (loss 5.5%)</text>
+<text x="693" y="175.26666666666665" class="lb">B3 Cont-Y Only+sRGB</text>
+<rect x="865" y="163.26666666666665" width="209.6" height="15" rx="3" fill="#394b59" opacity="0.88"/>
+<text x="1080.6" y="175.26666666666665" class="tk">1.268 (loss 3.6%)</text>
+<text x="693" y="203.4" class="lb">B4 Stock Linear</text>
+<rect x="865" y="191.4" width="22.9" height="15" rx="3" fill="#2b95d6" opacity="0.88"/>
+<text x="893.9" y="203.4" class="tk">0.584 (loss 50.3%)</text>
+<text x="693" y="231.53333333333333" class="lb">B5 G0 + C2 Only</text>
+<rect x="865" y="219.53333333333333" width="82.9" height="15" rx="3" fill="#48aff0" opacity="0.88"/>
+<text x="953.9" y="231.53333333333333" class="tk">0.804 (loss 27.1%)</text>
+<text x="693" y="259.66666666666663" class="lb">B6 PGOC + sRGB</text>
+<rect x="865" y="247.66666666666666" width="256.2" height="15" rx="3" fill="#29a634" opacity="0.88"/>
+<text x="1127.2" y="259.66666666666663" class="tk">1.439 (loss 0.9%)</text>
+<text x="693" y="287.8" class="lb">B7 PGOC + Linear</text>
+<rect x="865" y="275.8" width="46.1" height="15" rx="3" fill="#137cbd" opacity="0.88"/>
+<text x="917.1" y="287.8" class="tk">0.669 (loss 42.7%)</text>
+<text x="693" y="315.93333333333334" class="lb">B8 PGOC + ShipLUT</text>
+<rect x="865" y="303.93333333333334" width="101.3" height="15" rx="3" fill="#7157d9" opacity="0.88"/>
+<text x="972.3" y="315.93333333333334" class="tk">0.872 (loss 19.2%)</text>
+<text x="693" y="344.06666666666666" class="lb">A4 Shipping coretext</text>
+<rect x="865" y="332.06666666666666" width="129.4" height="15" rx="3" fill="#8f398f" opacity="0.88"/>
+<text x="1000.4" y="344.06666666666666" class="tk">0.974 (loss 18.3%)</text>
+<text x="693" y="372.2" class="lb">A5a PR#13 Encoded (5x)</text>
+<rect x="865" y="360.2" width="279.7" height="15" rx="3" fill="#db3737" opacity="0.88"/>
+<text x="1150.7" y="372.2" class="tk">1.526 (loss 0.9%)</text>
+<text x="693" y="400.3333333333333" class="lb">A5b PR#13 Linear (5x)</text>
+<rect x="865" y="388.3333333333333" width="54.7" height="15" rx="3" fill="#ff7373" opacity="0.88"/>
+<text x="925.7" y="400.3333333333333" class="tk">0.700 (loss 37.7%)</text>
+<text x="693" y="428.46666666666664" class="lb">A6 PGOC + C2 (1x)</text>
+<rect x="865" y="416.46666666666664" width="119.8" height="15" rx="3" fill="#0f9960" opacity="0.88"/>
+<text x="990.8" y="428.46666666666664" class="tk">0.939 (loss 11.4%)</text>
+<text x="693" y="456.6" class="lb">A7 PGOC+ContY+C2 (1x)</text>
+<rect x="865" y="444.6" width="194.0" height="15" rx="3" fill="#008075" opacity="0.88"/>
+<text x="1065.0" y="456.6" class="tk">1.211 (loss 9.6%)</text>
+<text x="693" y="484.73333333333335" class="lb">A9 SimpleHyd + C2 (1x)</text>
+<rect x="865" y="472.73333333333335" width="110.9" height="15" rx="3" fill="#d9822b" opacity="0.88"/>
+<text x="981.9" y="484.73333333333335" class="tk">0.907 (loss 13.9%)</text>
+<text x="693" y="512.8666666666667" class="lb">A8 G3 LFS-Opt (Oracle)</text>
+<rect x="865" y="500.8666666666667" width="123.2" height="15" rx="3" fill="#106ba3" opacity="0.88"/>
+<text x="994.2" y="512.8666666666667" class="tk">0.952 (loss 11.2%)</text>
+<line x1="1001.4" y1="95" x2="1001.4" y2="535" stroke="#182026" stroke-dasharray="4,3"/>
+<text x="865" y="551" class="tk">0.50</text>
+<text x="1001.4" y="551" text-anchor="middle" class="tk">1.00 (Stock)</text>
+<text x="1165.0" y="551" text-anchor="end" class="tk">1.60</text>
+</svg>

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560">
+  <style>
+    text { font-family: 'Inter', 'Adwaita Sans', 'Liberation Sans', sans-serif; fill: #182026; }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 13px; fill: #5c7080; }
+    .ax { font-size: 12px; fill: #394b59; }
+    .tick { font-size: 11px; fill: #5c7080; }
+    .leg { font-size: 11.5px; fill: #182026; }
+    .panel-title { font-size: 14px; font-weight: 600; fill: #10161a; }
+    .grid { stroke: #e1e8ed; stroke-width: 1; }
+    .axis { stroke: #8a9ba8; stroke-width: 1.2; }
+  </style>
+  <rect width="1280" height="560" fill="#ffffff" rx="8"/>
+  <text x="32" y="36" class="title">Held-Out 25-Face Validation: Trade-Off Frontier &amp; Counter Preservation</text>
+  <text x="32" y="56" class="sub">Strictly disjoint held-out corpus (25 faces × 8 sizes, 10–32 ppem) comparing all 7 architectures + G3 reference optimization</text>
+
+<text x="70" y="93" class="panel-title">Phase Stability vs Polarity Symmetry (lower-left = better)</text>
+<rect x="70" y="105" width="530" height="350" fill="#fafcfd" stroke="#d8e1e8"/>
+<line x1="70.0" y1="105" x2="70.0" y2="455" class="grid"/>
+<text x="70.0" y="471" text-anchor="middle" class="tick">0.0%</text>
+<line x1="202.5" y1="105" x2="202.5" y2="455" class="grid"/>
+<text x="202.5" y="471" text-anchor="middle" class="tick">1.0%</text>
+<line x1="335.0" y1="105" x2="335.0" y2="455" class="grid"/>
+<text x="335.0" y="471" text-anchor="middle" class="tick">2.0%</text>
+<line x1="467.5" y1="105" x2="467.5" y2="455" class="grid"/>
+<text x="467.5" y="471" text-anchor="middle" class="tick">3.0%</text>
+<line x1="600.0" y1="105" x2="600.0" y2="455" class="grid"/>
+<text x="600.0" y="471" text-anchor="middle" class="tick">4.0%</text>
+<line x1="70" y1="455.0" x2="600" y2="455.0" class="grid"/>
+<text x="62" y="459.0" text-anchor="end" class="tick">0%</text>
+<line x1="70" y1="385.0" x2="600" y2="385.0" class="grid"/>
+<text x="62" y="389.0" text-anchor="end" class="tick">23%</text>
+<line x1="70" y1="315.0" x2="600" y2="315.0" class="grid"/>
+<text x="62" y="319.0" text-anchor="end" class="tick">46%</text>
+<line x1="70" y1="245.0" x2="600" y2="245.0" class="grid"/>
+<text x="62" y="249.0" text-anchor="end" class="tick">69%</text>
+<line x1="70" y1="175.0" x2="600" y2="175.0" class="grid"/>
+<text x="62" y="179.0" text-anchor="end" class="tick">92%</text>
+<line x1="70" y1="105.0" x2="600" y2="105.0" class="grid"/>
+<text x="62" y="109.0" text-anchor="end" class="tick">115%</text>
+<text x="335.0" y="493" text-anchor="middle" class="ax">Mean Fractional-Phase Peak Contrast CV (%)</text>
+<text x="20" y="280.0" text-anchor="middle" transform="rotate(-90 20 280.0)" class="ax">|WoB / BoW − 1.0| Asymmetry (%)</text>
+<rect x="70" y="378.9" width="212.0" height="76.1" fill="#0f9960" opacity="0.09"/>
+<text x="78" y="392.9" class="tick" fill="#0f9960">Target low-shimmer / symmetric zone</text>
+<circle cx="208.0" cy="440.6" r="6.0" fill="#738694" stroke="#ffffff" stroke-width="1.5"/>
+<text x="219.0" y="444.6" class="leg" fill="#738694">A1 Stock sRGB</text>
+<circle cx="503.4" cy="196.0" r="6.0" fill="#2b95d6" stroke="#ffffff" stroke-width="1.5"/>
+<text x="395.4" y="186.0" class="leg" fill="#2b95d6">A2 Stock Linear</text>
+<circle cx="386.7" cy="295.1" r="6.0" fill="#d9822b" stroke="#ffffff" stroke-width="1.5"/>
+<text x="397.7" y="299.1" class="leg" fill="#d9822b">A3 Coverage-Only</text>
+<circle cx="233.7" cy="323.7" r="6.0" fill="#8f398f" stroke="#ffffff" stroke-width="1.5"/>
+<text x="244.7" y="327.7" class="leg" fill="#8f398f">A4 Legacy coretext</text>
+<circle cx="389.6" cy="150.8" r="6.0" fill="#db3737" stroke="#ffffff" stroke-width="1.5"/>
+<text x="259.6" y="164.8" class="leg" fill="#db3737">A5 PR#13 macOS-fit (5x)</text>
+<circle cx="234.0" cy="394.8" r="7.5" fill="#0f9960" stroke="#ffffff" stroke-width="1.5"/>
+<text x="246.0" y="390.8" class="leg" fill="#0f9960">A6 PGOC Fast (1x)</text>
+<circle cx="205.5" cy="398.4" r="7.5" fill="#008075" stroke="#ffffff" stroke-width="1.5"/>
+<text x="217.5" y="414.4" class="leg" fill="#008075">A7 PGOC + Cont-Y (1x)</text>
+<circle cx="240.3" cy="394.3" r="7.5" fill="#106ba3" stroke="#ffffff" stroke-width="1.5"/>
+<text x="116.3" y="380.3" class="leg" fill="#106ba3">A8 G3 Ref LFS-Opt</text>
+<text x="685" y="93" class="panel-title">Counter Openness (1.0 = fully open) &amp; Geometry Cost (µs/glyph)</text>
+<rect x="685" y="105" width="555" height="350" fill="#fafcfd" stroke="#d8e1e8"/>
+<text x="695" y="136.0" class="leg">A1 Stock sRGB</text>
+<rect x="870" y="122.0" width="300.4" height="20" rx="3" fill="#738694" opacity="0.88"/>
+<text x="1177.4" y="136.0" class="tick">0.977  (1.5 µs)</text>
+<text x="695" y="176.75" class="leg">A2 Stock Linear</text>
+<rect x="870" y="162.75" width="306.8" height="20" rx="3" fill="#2b95d6" opacity="0.88"/>
+<text x="1183.8" y="176.75" class="tick">0.987  (1.4 µs)</text>
+<text x="695" y="217.5" class="leg">A3 Coverage-Only</text>
+<rect x="870" y="203.5" width="299.9" height="20" rx="3" fill="#d9822b" opacity="0.88"/>
+<text x="1176.9" y="217.5" class="tick">0.976  (1.4 µs)</text>
+<text x="695" y="258.25" class="leg">A4 Legacy coretext</text>
+<rect x="870" y="244.25" width="294.5" height="20" rx="3" fill="#8f398f" opacity="0.88"/>
+<text x="1171.5" y="258.25" class="tick">0.967  (2.4 µs)</text>
+<text x="695" y="299.0" class="leg">A5 PR#13 macOS-fit (5x)</text>
+<rect x="870" y="285.0" width="302.8" height="20" rx="3" fill="#db3737" opacity="0.88"/>
+<text x="1179.8" y="299.0" class="tick">0.981  (2.6 µs)</text>
+<text x="695" y="339.75" class="leg">A6 PGOC Fast (1x)</text>
+<rect x="870" y="325.75" width="298.2" height="20" rx="3" fill="#0f9960" opacity="0.88"/>
+<text x="1175.2" y="339.75" class="tick">0.973  (2.6 µs)</text>
+<text x="695" y="380.5" class="leg">A7 PGOC + Cont-Y (1x)</text>
+<rect x="870" y="366.5" width="297.6" height="20" rx="3" fill="#008075" opacity="0.88"/>
+<text x="1174.6" y="380.5" class="tick">0.972  (2.3 µs)</text>
+<text x="695" y="421.25" class="leg">A8 G3 Ref LFS-Opt</text>
+<rect x="870" y="407.25" width="298.8" height="20" rx="3" fill="#106ba3" opacity="0.88"/>
+<text x="1175.8" y="421.25" class="tick">0.974  (95.1 µs)</text>
+<text x="870" y="475" class="tick">0.50</text>
+<text x="1027.5" y="475" text-anchor="middle" class="tick">0.75</text>
+<text x="1185" y="475" text-anchor="end" class="tick">1.00 (open)</text>
+<text x="1027.5" y="493" text-anchor="middle" class="ax">Mean Interior Counter Luminance (BoW, higher = less plugging)</text>
+</svg>

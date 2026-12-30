@@ -1,0 +1,300 @@
+
+================ CHROMATIC & LAYERED COMPOSITING AUDIT (Item 4) ================
+Scenario               Mode                      MeanΔE   MaxΔE  MidLum%  2PassΔE
+---------------------------------------------------------------------------------
+BoW_achromatic         C0_sRGB                    19.27   30.61   -57.4%    30.12
+BoW_achromatic         C1_Linear_GT                0.00    0.00    +0.0%     0.00
+BoW_achromatic         C_Ship_SkMaskGamma_LUT      8.24   12.86   -28.4%    13.83
+BoW_achromatic         C2_PGOC_FgGamma            10.90   16.97   -36.1%    17.94
+BoW_achromatic         C3_CovOnly                  9.72   11.85   -33.8%    17.54
+WoB_achromatic         C0_sRGB                    19.27   30.61   -57.0%    11.87
+WoB_achromatic         C1_Linear_GT                0.00    0.00    +0.0%     0.00
+WoB_achromatic         C_Ship_SkMaskGamma_LUT      4.65    8.05   -15.7%     1.55
+WoB_achromatic         C2_PGOC_FgGamma            16.80   27.05   -50.7%    10.04
+WoB_achromatic         C3_CovOnly                  0.00    0.00    +0.0%     0.00
+Red_on_Green_fringe    C0_sRGB                    18.90   25.92   -56.5%    23.03
+Red_on_Green_fringe    C1_Linear_GT                0.00    0.00    +0.0%     0.00
+Red_on_Green_fringe    C_Ship_SkMaskGamma_LUT     18.97   26.47   -56.9%    23.47
+Red_on_Green_fringe    C2_PGOC_FgGamma            12.86   18.26   -38.8%    17.86
+Red_on_Green_fringe    C3_CovOnly                  9.02   13.09    -5.3%    11.22
+Cyan_on_Red_fringe     C0_sRGB                    15.32   22.80   -52.0%    12.05
+Cyan_on_Red_fringe     C1_Linear_GT                0.00    0.00    +0.0%     0.00
+Cyan_on_Red_fringe     C_Ship_SkMaskGamma_LUT     13.52   21.25   -35.3%    12.43
+Cyan_on_Red_fringe     C2_PGOC_FgGamma            12.24   18.66   -41.4%     9.63
+Cyan_on_Red_fringe     C3_CovOnly                  2.76    4.70    +3.4%     2.28
+Blue_on_White_UI       C0_sRGB                    10.72   16.19   -20.8%    13.98
+Blue_on_White_UI       C1_Linear_GT                0.00    0.00    +0.0%     0.00
+Blue_on_White_UI       C_Ship_SkMaskGamma_LUT     11.05   16.71   -21.8%    14.44
+Blue_on_White_UI       C2_PGOC_FgGamma             8.47   12.79   -17.8%    12.07
+Blue_on_White_UI       C3_CovOnly                  4.88    6.58   -10.2%     8.21
+Amber_on_Dark_UI       C0_sRGB                    16.54   26.14   -43.4%    10.67
+Amber_on_Dark_UI       C1_Linear_GT                0.00    0.00    +0.0%     0.00
+Amber_on_Dark_UI       C_Ship_SkMaskGamma_LUT      7.79   13.89   -19.3%     1.38
+Amber_on_Dark_UI       C2_PGOC_FgGamma            12.47   20.51   -33.2%     7.15
+Amber_on_Dark_UI       C3_CovOnly                  2.42    4.88    +6.6%     1.71
+SemiTransp_50pct_BoW   C0_sRGB                    11.25   21.61   -30.3%    19.36
+SemiTransp_50pct_BoW   C1_Linear_GT                0.00    0.00    +0.0%     0.00
+SemiTransp_50pct_BoW   C_Ship_SkMaskGamma_LUT      6.45   19.93   -15.7%     9.72
+SemiTransp_50pct_BoW   C2_PGOC_FgGamma             5.29    8.61   -16.2%    10.03
+SemiTransp_50pct_BoW   C3_CovOnly                  3.03    4.28   -11.2%     7.04
+SemiTransp_50pct_RGB   C0_sRGB                    10.03   13.71   -27.2%    13.60
+SemiTransp_50pct_RGB   C1_Linear_GT                0.00    0.00    +0.0%     0.00
+SemiTransp_50pct_RGB   C_Ship_SkMaskGamma_LUT      9.93   13.60   -27.6%    13.24
+SemiTransp_50pct_RGB   C2_PGOC_FgGamma             6.73    8.71   -20.0%     7.88
+SemiTransp_50pct_RGB   C3_CovOnly                  2.94    4.27    -1.1%     5.96
+
+================ EXACT BYTE-LEVEL PIXEL-FONT AUDIT (Item 7) ================
+  Unbroken-Regular @ 10 ppem (4 origins x 2 polarities = 8 cases):
+    B1_stock_srgb          exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    B2_stock_slight_srgb   exact_cases=0/8  origin0(BoW diff=   3px, WoB diff=   3px)  max_u8_diff= 16
+    B3_cont_y_only_srgb    exact_cases=0/8  origin0(BoW diff=   3px, WoB diff=   3px)  max_u8_diff= 16
+    B4_stock_linear        exact_cases=0/8  origin0(BoW diff= 217px, WoB diff= 217px)  max_u8_diff= 73
+    A4_shipping_coretext   exact_cases=0/8  origin0(BoW diff= 445px, WoB diff= 446px)  max_u8_diff=157
+    A5a_pr13_encoded       exact_cases=0/8  origin0(BoW diff= 640px, WoB diff= 667px)  max_u8_diff=107
+    A6_pgoc_c2             exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    A7_pgoc_cont_y_c2      exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+  Unbroken-Regular @ 20 ppem (4 origins x 2 polarities = 8 cases):
+    B1_stock_srgb          exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    B2_stock_slight_srgb   exact_cases=0/8  origin0(BoW diff=  12px, WoB diff=  12px)  max_u8_diff= 52
+    B3_cont_y_only_srgb    exact_cases=0/8  origin0(BoW diff=  12px, WoB diff=  12px)  max_u8_diff=  8
+    B4_stock_linear        exact_cases=0/8  origin0(BoW diff= 544px, WoB diff= 544px)  max_u8_diff= 73
+    A4_shipping_coretext   exact_cases=0/8  origin0(BoW diff= 952px, WoB diff= 956px)  max_u8_diff=135
+    A5a_pr13_encoded       exact_cases=0/8  origin0(BoW diff=1354px, WoB diff=1451px)  max_u8_diff=139
+    A6_pgoc_c2             exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    A7_pgoc_cont_y_c2      exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+  Unbroken-Regular @ 30 ppem (4 origins x 2 polarities = 8 cases):
+    B1_stock_srgb          exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    B2_stock_slight_srgb   exact_cases=0/8  origin0(BoW diff=  17px, WoB diff=  17px)  max_u8_diff= 76
+    B3_cont_y_only_srgb    exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    B4_stock_linear        exact_cases=0/8  origin0(BoW diff= 857px, WoB diff= 857px)  max_u8_diff= 73
+    A4_shipping_coretext   exact_cases=0/8  origin0(BoW diff=1109px, WoB diff=1153px)  max_u8_diff= 64
+    A5a_pr13_encoded       exact_cases=0/8  origin0(BoW diff=2099px, WoB diff=2143px)  max_u8_diff=129
+    A6_pgoc_c2             exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    A7_pgoc_cont_y_c2      exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+  Unbroken-Regular @ 14 ppem (4 origins x 2 polarities = 8 cases):
+    B1_stock_srgb          exact_cases=8/8  origin0(BoW diff=   0px, WoB diff=   0px)  max_u8_diff=  0
+    B2_stock_slight_srgb   exact_cases=0/8  origin0(BoW diff= 233px, WoB diff= 233px)  max_u8_diff=128
+    B3_cont_y_only_srgb    exact_cases=0/8  origin0(BoW diff= 233px, WoB diff= 233px)  max_u8_diff=124
+    B4_stock_linear        exact_cases=0/8  origin0(BoW diff= 769px, WoB diff= 769px)  max_u8_diff= 73
+    A4_shipping_coretext   exact_cases=0/8  origin0(BoW diff= 888px, WoB diff= 882px)  max_u8_diff=143
+    A5a_pr13_encoded       exact_cases=0/8  origin0(BoW diff= 936px, WoB diff=1072px)  max_u8_diff=111
+    A6_pgoc_c2             exact_cases=0/8  origin0(BoW diff= 922px, WoB diff= 950px)  max_u8_diff= 54
+    A7_pgoc_cont_y_c2      exact_cases=0/8  origin0(BoW diff= 956px, WoB diff= 979px)  max_u8_diff=126
+
+================ PIXEL-GRID DETECTOR FALSE-POSITIVE AUDIT (Item 8) ================
+  Total (face, size) pairs with >=1 false positive glyph (f_grid>=0.82): 5
+    [dev] noto_sans_hebrew_reg (script-hebrew) @ 32ppem: fp90=1/13, fp82=1/13, face_mean=0.374  glyphs=3(1.00
+    [dev] noto_sans_hebrew_bold (script-hebrew) @ 10ppem: fp90=1/13, fp82=1/13, face_mean=0.386  glyphs=3(1.00
+    [heldout] heldout_lib_serif_it_cyr (non-latin-cyrillic) @ 24ppem: fp90=1/11, fp82=1/11, face_mean=0.286  glyphs=1011(1.00
+    [heldout] heldout_lib_sans_it_grk (non-latin-greek) @ 16ppem: fp90=1/16, fp82=1/16, face_mean=0.153  glyphs=845(1.00
+    [heldout] heldout_lib_sans_it_grk (non-latin-greek) @ 32ppem: fp90=1/16, fp82=1/16, face_mean=0.161  glyphs=845(1.00
+
+================ H2 CONTINUOUS-Y SAFETY & SMOOTHNESS AUDIT (Item 9) ================
+  Faces audited: 24 (57 fractional ppem steps 10.00..24.00 @ 0.25 ppem)
+  Total contour/point/tag correspondence mismatches: 0
+  Max |FT_TARGET_LIGHT linearHoriAdvance - design_adv|: 0.000203 px
+  Max |FT_TARGET_LIGHT rounded horiAdvance - design_adv|: 0.507812 px
+  Max 0.25-ppem Y vertex jump (mean / p90 / worst):
+    H0 (Unhinted)    : 0.201 / 0.219 / 0.266 px
+    H1 (Hintslight)  : 1.915 / 2.172 / 2.953 px
+    H2 (Continuous-Y): 1.808 / 2.031 / 2.062 px
+  Top-5 worst H2 fractional-ppem Y jumps:
+    unseen_noto_serif_thai_black     H2=2.062px  H1=2.953px  H0=0.266px  corr_fail=0
+    unseen_src_serif_extralight      H2=2.047px  H1=2.062px  H0=0.203px  corr_fail=0
+    unseen_c059_italic               H2=2.031px  H1=2.062px  H0=0.188px  corr_fail=0
+    unseen_c059_bold                 H2=2.000px  H1=2.000px  H0=0.188px  corr_fail=0
+    unseen_nimbus_roman_bold         H2=2.000px  H1=2.000px  H0=0.188px  corr_fail=0
+
+================ DEV CORPUS (69 FACES x 8 SIZES) — FULL FACTORIAL ================
+Arch                   LinAdv HntAdv Clip% PhCV% Ink/GT WoB/BoW   ShH   ShV HLoss% CArea  Aper    dx  s1µs   s2µs  rsµs  cpµs Allc Cch
+--------------------------------------------------------------------------------------------------------------------------------------
+B1_stock_srgb           0.000  0.000  0.00  1.54  0.970   1.054 0.569 0.578   0.00 1.000 1.000 0.000   1.2   0.02   1.8   8.0    0  1x
+B2_stock_slight_srgb    0.000  0.508  0.00  1.39  0.989   1.049 0.628 0.590   3.78 1.273 1.035 0.000  13.5   0.02   1.8   7.7    0  1x
+B3_cont_y_only_srgb     0.000  0.508  0.00  1.40  0.985   1.051 0.600 0.587   3.17 1.254 1.028 0.000   3.6   0.02   1.8   7.9    0  1x
+B4_stock_linear         0.000  0.000  0.00  4.27  0.699   2.004 0.501 0.523  48.88 0.631 1.013 0.000   1.3   0.02   1.8  12.3    0  1x
+A3_coverage_only        0.000  0.000  0.00  3.10  0.843   1.593 0.481 0.494  32.91 0.761 1.031 0.000   1.3   0.02   1.7  13.1    0  1x
+B5_g0_c2_only           0.000  0.000  0.00  2.56  0.853   1.252 0.526 0.539  26.37 0.808 1.028 0.000   1.3   2.19   1.7  12.9    0  1x
+B6_pgoc_srgb            0.000  0.000  0.00  0.99  1.080   1.047 0.577 0.586   0.78 1.340 1.002 0.143   1.3   3.33   1.8   8.2    0  1x
+B7_pgoc_linear          0.000  0.000  0.00  3.23  0.796   1.869 0.528 0.550  39.05 0.725 1.038 0.143   1.3   3.12   1.8  12.7    0  1x
+B8_pgoc_ship_lut        0.000  0.000  0.00  2.16  0.918   1.500 0.531 0.546  18.18 0.879 1.022 0.143   1.3   3.08   1.8   9.2    0  1x
+A4_shipping_coretext    0.000  0.000  0.00  1.92  0.945   1.466 0.543 0.555  16.31 0.919 1.065 0.171   1.3   0.98   1.8   9.1    0  1x
+A5a_pr13_encoded        0.000  0.000  0.00  1.04  1.118   1.224 0.570 0.585   0.43 1.331 0.997 0.217   1.3   1.16   1.8   8.2    0  5x
+A5b_pr13_linear         0.000  0.000  0.00  3.29  0.833   2.122 0.526 0.546  35.72 0.738 1.021 0.217   1.3   1.13   1.8  12.7    0  5x
+A6_pgoc_c2              0.000  0.000  0.00  1.82  0.958   1.224 0.540 0.554   9.46 0.952 1.009 0.143   1.3   3.31   1.8  13.3    0  1x
+A7_pgoc_cont_y_c2       0.000  0.508  0.00  1.54  0.976   1.210 0.572 0.562   6.71 1.212 1.040 0.143   5.1   2.84   1.8  13.4    0  1x
+A9_simple_hyd_c2        0.000  0.000  0.00  1.94  0.951   1.225 0.539 0.553  12.66 0.921 1.012 0.153   1.3   3.13   1.8  13.3    0  1x
+
+--- Dev Inter Variable Weight Progression Distortion (14 ppem) ---
+  GT vector ratio: w200/w400=0.529, w700/w400=1.505
+  B1_stock_srgb          w200/w400=0.510 ( -3.8%)  w700/w400=1.507 ( +0.2%)
+  B2_stock_slight_srgb   w200/w400=0.509 ( -3.9%)  w700/w400=1.514 ( +0.6%)
+  B3_cont_y_only_srgb    w200/w400=0.509 ( -3.9%)  w700/w400=1.514 ( +0.6%)
+  B4_stock_linear        w200/w400=0.402 (-24.1%)  w700/w400=1.769 (+17.6%)
+  A3_coverage_only       w200/w400=0.496 ( -6.2%)  w700/w400=1.605 ( +6.7%)
+  B5_g0_c2_only          w200/w400=0.472 (-10.8%)  w700/w400=1.595 ( +6.0%)
+  B6_pgoc_srgb           w200/w400=0.542 ( +2.3%)  w700/w400=1.400 ( -6.9%)
+  B7_pgoc_linear         w200/w400=0.420 (-20.7%)  w700/w400=1.571 ( +4.4%)
+  B8_pgoc_ship_lut       w200/w400=0.483 ( -8.7%)  w700/w400=1.483 ( -1.4%)
+  A4_shipping_coretext   w200/w400=0.565 ( +6.7%)  w700/w400=1.475 ( -1.9%)
+  A5a_pr13_encoded       w200/w400=0.565 ( +6.7%)  w700/w400=1.453 ( -3.4%)
+  A5b_pr13_linear        w200/w400=0.445 (-16.0%)  w700/w400=1.648 ( +9.6%)
+  A6_pgoc_c2             w200/w400=0.498 ( -6.0%)  w700/w400=1.460 ( -2.9%)
+  A7_pgoc_cont_y_c2      w200/w400=0.495 ( -6.6%)  w700/w400=1.457 ( -3.2%)
+  A9_simple_hyd_c2       w200/w400=0.491 ( -7.2%)  w700/w400=1.476 ( -1.9%)
+
+================ HELD-OUT CORPUS (25 FACES x 8 SIZES) — FULL FACTORIAL ================
+Arch                   LinAdv HntAdv Clip% PhCV% Ink/GT WoB/BoW   ShH   ShV HLoss% CArea  Aper    dx  s1µs   s2µs  rsµs  cpµs Allc Cch
+--------------------------------------------------------------------------------------------------------------------------------------
+B1_stock_srgb           0.000  0.000  0.00  1.04  0.974   1.048 0.568 0.590   0.00 1.000 1.000 0.000   1.3   0.02   1.7   7.0    0  1x
+B2_stock_slight_srgb    0.000  0.504  0.00  0.92  0.995   1.044 0.615 0.600   6.20 1.468 1.024 0.000   9.4   0.02   1.7   6.7    0  1x
+B3_cont_y_only_srgb     0.000  0.502  0.00  0.93  0.992   1.046 0.592 0.597   4.64 1.378 1.021 0.000   3.3   0.02   1.7   6.9    0  1x
+B4_stock_linear         0.000  0.000  0.00  3.29  0.725   1.864 0.509 0.549  54.59 0.549 1.004 0.000   1.3   0.02   1.7  10.6    0  1x
+A3_coverage_only        0.000  0.000  0.00  2.39  0.857   1.530 0.482 0.510  39.40 0.695 1.023 0.000   1.3   0.02   1.6  11.2    0  1x
+B5_g0_c2_only           0.000  0.000  0.00  1.88  0.867   1.222 0.527 0.556  32.03 0.751 1.014 0.000   1.3   1.56   1.6  11.0    0  1x
+B6_pgoc_srgb            0.000  0.000  0.00  0.59  1.072   1.042 0.573 0.595   1.19 1.358 0.989 0.138   1.3   2.63   1.7   7.2    0  1x
+B7_pgoc_linear          0.000  0.000  0.00  2.29  0.812   1.764 0.530 0.569  46.03 0.633 1.024 0.138   1.3   2.47   1.7  10.9    0  1x
+B8_pgoc_ship_lut        0.000  0.000  0.00  1.48  0.925   1.447 0.529 0.560  22.13 0.841 1.019 0.138   1.3   2.42   1.6   8.1    0  1x
+A4_shipping_coretext    0.000  0.000  0.00  1.27  0.941   1.426 0.537 0.564  21.80 0.879 1.030 0.153   1.3   0.81   1.7   8.0    0  1x
+A5a_pr13_encoded        0.000  0.000  0.00  0.67  1.111   1.209 0.563 0.592   0.50 1.320 0.984 0.221   1.3   1.09   1.7   7.3    0  5x
+A5b_pr13_linear         0.000  0.000  0.00  2.47  0.849   1.999 0.527 0.565  40.85 0.668 1.005 0.221   1.3   1.06   1.7  11.0    0  5x
+A6_pgoc_c2              0.000  0.000  0.00  1.22  0.960   1.200 0.538 0.566  10.59 0.937 1.014 0.138   1.3   2.59   1.7  11.4    0  1x
+A7_pgoc_cont_y_c2       0.000  0.502  0.00  1.00  0.981   1.187 0.563 0.572  11.91 1.292 1.035 0.137   4.3   2.31   1.7  11.5    0  1x
+A9_simple_hyd_c2        0.000  0.000  0.00  1.31  0.958   1.201 0.537 0.565  14.93 0.892 1.013 0.151   1.3   2.46   1.7  11.5    0  1x
+A8_g3_ref_opt_c2        0.000  0.000  0.00  1.26  0.959   1.202 0.538 0.565  12.62 0.921 1.018 0.127   1.4  98.75   2.0  11.5    0  1x
+
+================ BRAND-NEW UNSEEN AUDIT CORPUS (24 FACES x 8 SIZES) — FULL FACTORIAL ================
+Arch                   LinAdv HntAdv Clip% PhCV% Ink/GT WoB/BoW   ShH   ShV HLoss% CArea  Aper    dx  s1µs   s2µs  rsµs  cpµs Allc Cch
+--------------------------------------------------------------------------------------------------------------------------------------
+B1_stock_srgb           0.000  0.000  0.00  1.27  0.971   1.056 0.551 0.569   0.00 1.000 1.000 0.000   1.4   0.02   1.9   7.9    0  1x
+B2_stock_slight_srgb    0.000  0.504  0.00  1.19  0.990   1.052 0.599 0.579   5.50 1.365 1.047 0.000  10.4   0.02   1.9   7.4    0  1x
+B3_cont_y_only_srgb     0.000  0.500  0.00  1.22  0.986   1.054 0.573 0.576   3.61 1.268 1.043 0.000   3.8   0.02   1.8   7.7    0  1x
+B4_stock_linear         0.000  0.000  0.00  3.34  0.703   2.053 0.481 0.519  50.25 0.584 0.975 0.000   1.5   0.02   1.8  11.9    0  1x
+A3_coverage_only        0.000  0.000  0.00  2.41  0.850   1.604 0.464 0.488  34.69 0.735 0.986 0.000   1.5   0.02   1.8  12.6    0  1x
+B5_g0_c2_only           0.000  0.000  0.00  2.03  0.855   1.255 0.507 0.532  27.12 0.804 0.981 0.000   1.5   1.91   1.8  12.4    0  1x
+B6_pgoc_srgb            0.000  0.000  0.00  0.88  1.076   1.049 0.560 0.577   0.92 1.439 1.046 0.137   1.5   3.12   1.9   8.0    0  1x
+B7_pgoc_linear          0.000  0.000  0.00  2.57  0.792   1.924 0.505 0.541  42.70 0.669 0.992 0.137   1.5   2.94   1.8  12.2    0  1x
+B8_pgoc_ship_lut        0.000  0.000  0.00  1.76  0.914   1.525 0.511 0.537  19.23 0.872 0.988 0.137   1.5   2.87   1.8   9.0    0  1x
+A4_shipping_coretext    0.000  0.000  0.00  1.57  0.947   1.482 0.524 0.546  18.34 0.974 1.093 0.162   1.5   0.93   1.8   8.8    0  1x
+A5a_pr13_encoded        0.000  0.000  0.00  0.87  1.127   1.232 0.556 0.578   0.89 1.526 1.060 0.219   1.5   1.22   1.9   8.0    0  5x
+A5b_pr13_linear         0.000  0.000  0.00  2.58  0.838   2.175 0.508 0.541  37.73 0.700 0.986 0.219   1.5   1.19   1.8  12.3    0  5x
+A6_pgoc_c2              0.000  0.000  0.00  1.50  0.953   1.230 0.521 0.545  11.37 0.939 0.985 0.137   1.5   3.07   1.8  12.8    0  1x
+A7_pgoc_cont_y_c2       0.000  0.500  0.00  1.39  0.970   1.219 0.544 0.551   9.56 1.211 1.024 0.136   5.0   2.72   1.9  12.8    0  1x
+A9_simple_hyd_c2        0.000  0.000  0.00  1.57  0.950   1.231 0.520 0.544  13.89 0.907 0.983 0.149   1.5   2.92   1.9  12.8    0  1x
+A8_g3_ref_opt_c2        0.000  0.000  0.00  1.45  0.957   1.231 0.521 0.545  11.20 0.952 0.994 0.130   1.6 119.00   2.2  12.8    0  1x
+
+--- UNSEEN AUDIT CORPUS (24 FACES): Small (10-16) vs Retina (20-28) vs Display (32) ---
+  Band 10-16 ppem:
+    B1_stock_srgb          dx=0.000  PhCV= 2.20%  Ink/GT=0.960  WoB/BoW=1.072  ShH=0.513  HLoss= 0.00%  CArea=1.000
+    B2_stock_slight_srgb   dx=0.000  PhCV= 2.09%  Ink/GT=0.991  WoB/BoW=1.068  ShH=0.562  HLoss= 7.41%  CArea=1.548
+    B3_cont_y_only_srgb    dx=0.000  PhCV= 2.10%  Ink/GT=0.989  WoB/BoW=1.069  ShH=0.557  HLoss= 6.78%  CArea=1.534
+    B4_stock_linear        dx=0.000  PhCV= 5.67%  Ink/GT=0.627  WoB/BoW=2.446  ShH=0.410  HLoss=63.61%  CArea=0.426
+    A3_coverage_only       dx=0.000  PhCV= 4.10%  Ink/GT=0.815  WoB/BoW=1.792  ShH=0.414  HLoss=47.98%  CArea=0.590
+    B5_g0_c2_only          dx=0.000  PhCV= 3.48%  Ink/GT=0.816  WoB/BoW=1.333  ShH=0.458  HLoss=37.43%  CArea=0.695
+    B6_pgoc_srgb           dx=0.157  PhCV= 1.54%  Ink/GT=1.105  WoB/BoW=1.063  ShH=0.528  HLoss= 1.21%  CArea=1.679
+    B7_pgoc_linear         dx=0.157  PhCV= 4.40%  Ink/GT=0.747  WoB/BoW=2.249  ShH=0.445  HLoss=55.14%  CArea=0.525
+    B8_pgoc_ship_lut       dx=0.157  PhCV= 3.03%  Ink/GT=0.901  WoB/BoW=1.689  ShH=0.466  HLoss=26.33%  CArea=0.794
+    A4_shipping_coretext   dx=0.242  PhCV= 2.65%  Ink/GT=0.978  WoB/BoW=1.607  ShH=0.490  HLoss=20.16%  CArea=0.973
+    A5a_pr13_encoded       dx=0.137  PhCV= 1.59%  Ink/GT=1.107  WoB/BoW=1.294  ShH=0.530  HLoss= 0.75%  CArea=1.679
+    A5b_pr13_linear        dx=0.137  PhCV= 4.62%  Ink/GT=0.746  WoB/BoW=2.625  ShH=0.445  HLoss=56.11%  CArea=0.509
+    A6_pgoc_c2             dx=0.157  PhCV= 2.60%  Ink/GT=0.951  WoB/BoW=1.296  ShH=0.480  HLoss=15.08%  CArea=0.917
+    A7_pgoc_cont_y_c2      dx=0.156  PhCV= 2.38%  Ink/GT=0.984  WoB/BoW=1.275  ShH=0.526  HLoss=11.77%  CArea=1.461
+    A9_simple_hyd_c2       dx=0.164  PhCV= 2.71%  Ink/GT=0.943  WoB/BoW=1.298  ShH=0.478  HLoss=20.11%  CArea=0.844
+    A8_g3_ref_opt_c2       dx=0.146  PhCV= 2.49%  Ink/GT=0.954  WoB/BoW=1.297  ShH=0.482  HLoss=15.54%  CArea=0.919
+  Band 20-28 ppem:
+    B1_stock_srgb          dx=0.000  PhCV= 0.41%  Ink/GT=0.980  WoB/BoW=1.041  ShH=0.585  HLoss= 0.00%  CArea=1.000
+    B2_stock_slight_srgb   dx=0.000  PhCV= 0.37%  Ink/GT=0.988  WoB/BoW=1.038  ShH=0.632  HLoss= 4.41%  CArea=1.223
+    B3_cont_y_only_srgb    dx=0.000  PhCV= 0.41%  Ink/GT=0.980  WoB/BoW=1.041  ShH=0.586  HLoss= 0.58%  CArea=1.003
+    B4_stock_linear        dx=0.000  PhCV= 1.09%  Ink/GT=0.765  WoB/BoW=1.715  ShH=0.546  HLoss=41.79%  CArea=0.687
+    A3_coverage_only       dx=0.000  PhCV= 0.79%  Ink/GT=0.878  WoB/BoW=1.446  ShH=0.510  HLoss=24.60%  CArea=0.852
+    B5_g0_c2_only          dx=0.000  PhCV= 0.67%  Ink/GT=0.887  WoB/BoW=1.190  ShH=0.552  HLoss=18.91%  CArea=0.892
+    B6_pgoc_srgb           dx=0.123  PhCV= 0.27%  Ink/GT=1.051  WoB/BoW=1.038  ShH=0.587  HLoss= 0.81%  CArea=1.269
+    B7_pgoc_linear         dx=0.123  PhCV= 0.86%  Ink/GT=0.829  WoB/BoW=1.646  ShH=0.560  HLoss=34.23%  CArea=0.773
+    B8_pgoc_ship_lut       dx=0.123  PhCV= 0.58%  Ink/GT=0.924  WoB/BoW=1.385  ShH=0.551  HLoss=13.34%  CArea=0.937
+    A4_shipping_coretext   dx=0.102  PhCV= 0.58%  Ink/GT=0.919  WoB/BoW=1.378  ShH=0.555  HLoss=18.35%  CArea=0.978
+    A5a_pr13_encoded       dx=0.280  PhCV= 0.19%  Ink/GT=1.145  WoB/BoW=1.190  ShH=0.578  HLoss= 1.10%  CArea=1.491
+    A5b_pr13_linear        dx=0.280  PhCV= 0.71%  Ink/GT=0.916  WoB/BoW=1.797  ShH=0.565  HLoss=22.65%  CArea=0.865
+    A6_pgoc_c2             dx=0.123  PhCV= 0.49%  Ink/GT=0.955  WoB/BoW=1.175  ShH=0.558  HLoss= 7.89%  CArea=0.956
+    A7_pgoc_cont_y_c2      dx=0.123  PhCV= 0.49%  Ink/GT=0.956  WoB/BoW=1.174  ShH=0.558  HLoss= 7.46%  CArea=0.956
+    A9_simple_hyd_c2       dx=0.141  PhCV= 0.53%  Ink/GT=0.957  WoB/BoW=1.175  ShH=0.557  HLoss= 8.07%  CArea=0.963
+    A8_g3_ref_opt_c2       dx=0.120  PhCV= 0.50%  Ink/GT=0.959  WoB/BoW=1.175  ShH=0.558  HLoss= 7.79%  CArea=0.971
+  Band 32 ppem:
+    B1_stock_srgb          dx=0.000  PhCV= 0.12%  Ink/GT=0.988  WoB/BoW=1.031  ShH=0.600  HLoss= 0.00%  CArea=1.000
+    B2_stock_slight_srgb   dx=0.000  PhCV= 0.10%  Ink/GT=0.991  WoB/BoW=1.027  ShH=0.651  HLoss= 1.13%  CArea=1.058
+    B3_cont_y_only_srgb    dx=0.000  PhCV= 0.12%  Ink/GT=0.988  WoB/BoW=1.031  ShH=0.600  HLoss= 0.00%  CArea=1.000
+    B4_stock_linear        dx=0.000  PhCV= 0.74%  Ink/GT=0.816  WoB/BoW=1.501  ShH=0.568  HLoss=22.24%  CArea=0.903
+    A3_coverage_only       dx=0.000  PhCV= 0.54%  Ink/GT=0.903  WoB/BoW=1.330  ShH=0.527  HLoss=11.80%  CArea=0.969
+    B5_g0_c2_only          dx=0.000  PhCV= 0.35%  Ink/GT=0.913  WoB/BoW=1.142  ShH=0.567  HLoss=10.56%  CArea=0.977
+    B6_pgoc_srgb           dx=0.095  PhCV= 0.04%  Ink/GT=1.032  WoB/BoW=1.028  ShH=0.603  HLoss= 0.07%  CArea=0.993
+    B7_pgoc_linear         dx=0.095  PhCV= 0.37%  Ink/GT=0.859  WoB/BoW=1.460  ShH=0.578  HLoss=18.32%  CArea=0.933
+    B8_pgoc_ship_lut       dx=0.095  PhCV= 0.21%  Ink/GT=0.933  WoB/BoW=1.283  ShH=0.566  HLoss= 8.54%  CArea=0.986
+    A4_shipping_coretext   dx=0.020  PhCV= 0.25%  Ink/GT=0.904  WoB/BoW=1.292  ShH=0.563  HLoss=11.02%  CArea=0.968
+    A5a_pr13_encoded       dx=0.366  PhCV= 0.00%  Ink/GT=1.150  WoB/BoW=1.107  ShH=0.594  HLoss= 0.80%  CArea=1.015
+    A5b_pr13_linear        dx=0.366  PhCV= 0.05%  Ink/GT=0.975  WoB/BoW=1.506  ShH=0.587  HLoss= 9.47%  CArea=0.974
+    A6_pgoc_c2             dx=0.095  PhCV= 0.15%  Ink/GT=0.957  WoB/BoW=1.132  ShH=0.573  HLoss= 6.99%  CArea=0.977
+    A7_pgoc_cont_y_c2      dx=0.095  PhCV= 0.15%  Ink/GT=0.957  WoB/BoW=1.132  ShH=0.573  HLoss= 6.99%  CArea=0.977
+    A9_simple_hyd_c2       dx=0.111  PhCV= 0.16%  Ink/GT=0.958  WoB/BoW=1.132  ShH=0.572  HLoss= 6.47%  CArea=0.986
+    A8_g3_ref_opt_c2       dx=0.097  PhCV= 0.16%  Ink/GT=0.960  WoB/BoW=1.133  ShH=0.572  HLoss= 4.05%  CArea=1.028
+
+================ DEV SENSITIVITY & SIMPLER-ALTERNATIVE SWEEP (Item 11) ================
+Arch                   LinAdv HntAdv Clip% PhCV% Ink/GT WoB/BoW   ShH   ShV HLoss% CArea  Aper    dx  s1µs   s2µs  rsµs  cpµs Allc Cch
+--------------------------------------------------------------------------------------------------------------------------------------
+PGOC_default_w180_d16   0.000  0.000  0.00  2.25  0.956   1.240 0.529 0.546   9.86 0.949 1.005 0.147   1.2   2.99   1.7  11.5    0  1x
+PGOC_w0_140             0.000  0.000  0.00  2.33  0.940   1.243 0.529 0.545  12.40 0.930 1.010 0.124   1.2   2.88   1.6  11.4    0  1x
+PGOC_w0_220             0.000  0.000  0.00  2.22  0.966   1.238 0.530 0.546   8.93 0.950 1.002 0.164   1.2   2.84   1.6  11.4    0  1x
+PGOC_dmax_12            0.000  0.000  0.00  2.38  0.934   1.245 0.527 0.544  13.78 0.916 1.008 0.117   1.2   2.80   1.6  11.3    0  1x
+PGOC_dmax_20            0.000  0.000  0.00  2.16  0.975   1.236 0.531 0.547   6.88 0.972 1.001 0.172   1.2   2.79   1.6  11.4    0  1x
+PGOC_c2_g140_100_c00    0.000  0.000  0.00  2.19  0.952   1.202 0.537 0.554  11.26 0.938 1.007 0.147   1.2   2.78   1.6  11.3    0  1x
+PGOC_c2_g180_120_c20    0.000  0.000  0.00  2.76  0.898   1.369 0.518 0.536  22.46 0.846 1.020 0.147   1.2   2.75   1.5  11.4    0  1x
+PGOC_c2_g180_180_c25    0.000  0.000  0.00  2.69  0.907   1.554 0.517 0.536  20.95 0.857 1.017 0.147   1.2   2.74   1.5  11.4    0  1x
+SIMPLE_hyd_c2_default   0.000  0.000  0.00  2.38  0.948   1.242 0.528 0.545  14.27 0.906 1.011 0.156   1.2   2.72   1.5  11.4    0  1x
+SIMPLE_hyd_srgb         0.000  0.000  0.00  1.37  1.078   1.051 0.567 0.580   1.16 1.322 1.001 0.156   1.2   2.70   1.5   6.9    0  1x
+
+================ GLYPH-LEVEL DISTRIBUTIONS & WORST CASES: HELD-OUT 25 FACES (Item 12) ================
+  B1_stock_srgb          Ink/GT[p10/p50/p90]=0.95/0.98/0.99  WoB/BoW[p50/p90/p99]=1.04/1.08/1.12  PhCV[p90/p99]= 4.1/12.5%  CArea[p10/p50]=1.00/1.00  HoleLostGlyphs=0
+      worst counter glyph: heldout_lib_serif_reg gid=27@12ppem (holes 1->1, area_ratio=1.0000)
+  B2_stock_slight_srgb   Ink/GT[p10/p50/p90]=0.95/0.99/1.04  WoB/BoW[p50/p90/p99]=1.04/1.08/1.11  PhCV[p90/p99]= 3.3/12.2%  CArea[p10/p50]=0.80/1.00  HoleLostGlyphs=60
+      worst counter glyph: heldout_lib_serif_bold gid=86@12ppem (holes 1->0, area_ratio=0.0000)
+  A4_shipping_coretext   Ink/GT[p10/p50/p90]=0.89/0.94/0.99  WoB/BoW[p50/p90/p99]=1.40/1.70/1.95  PhCV[p90/p99]= 5.4/16.1%  CArea[p10/p50]=0.00/1.03  HoleLostGlyphs=223
+      worst counter glyph: heldout_lib_serif_reg gid=27@12ppem (holes 1->0, area_ratio=0.0000)
+  A5a_pr13_encoded       Ink/GT[p10/p50/p90]=1.05/1.11/1.17  WoB/BoW[p50/p90/p99]=1.20/1.34/1.44  PhCV[p90/p99]= 2.1/10.4%  CArea[p10/p50]=0.75/0.93  HoleLostGlyphs=9
+      worst counter glyph: heldout_lib_sans_it_grk gid=876@20ppem (holes 1->0, area_ratio=0.0000)
+  A6_pgoc_c2             Ink/GT[p10/p50/p90]=0.93/0.96/0.99  WoB/BoW[p50/p90/p99]=1.18/1.34/1.45  PhCV[p90/p99]= 5.0/15.4%  CArea[p10/p50]=0.50/1.00  HoleLostGlyphs=134
+      worst counter glyph: heldout_lib_serif_reg gid=72@28ppem (holes 1->0, area_ratio=0.0000)
+  A7_pgoc_cont_y_c2      Ink/GT[p10/p50/p90]=0.94/0.97/1.05  WoB/BoW[p50/p90/p99]=1.18/1.31/1.44  PhCV[p90/p99]= 3.8/14.5%  CArea[p10/p50]=0.50/1.00  HoleLostGlyphs=134
+      worst counter glyph: heldout_lib_serif_reg gid=27@20ppem (holes 2->0, area_ratio=0.0000)
+  A9_simple_hyd_c2       Ink/GT[p10/p50/p90]=0.93/0.96/0.98  WoB/BoW[p50/p90/p99]=1.19/1.35/1.46  PhCV[p90/p99]= 5.6/15.9%  CArea[p10/p50]=0.40/1.00  HoleLostGlyphs=147
+      worst counter glyph: heldout_lib_serif_reg gid=27@12ppem (holes 1->0, area_ratio=0.0000)
+  A8_g3_ref_opt_c2       Ink/GT[p10/p50/p90]=0.93/0.96/0.98  WoB/BoW[p50/p90/p99]=1.19/1.34/1.46  PhCV[p90/p99]= 5.4/16.2%  CArea[p10/p50]=1.00/1.00  HoleLostGlyphs=118
+      worst counter glyph: heldout_lib_serif_reg gid=27@12ppem (holes 1->0, area_ratio=0.0000)
+
+  Paired Glyph Discrepancy |G4_PGOC - G3_Oracle| (n=3368 glyphs):
+    |Δ(Ink/GT)| : p50=0.0145, p90=0.0443, p99=0.0760, max=0.1338
+    |Δ(dx_px)|  : p50=0.0171, p90=0.0541, p99=0.1173, max=0.1663
+    |Δ(CArea)|  : p50=0.0000, p90=0.1429, p99=1.1250, max=2.0000
+    Worst glyph: heldout_src_serif_var_it_400 gid=46@10ppem: G4 Ink/GT=0.8384 (dx=0.1158) vs G3 Ink/GT=0.9722 (dx=0.1403)
+
+================ GLYPH-LEVEL DISTRIBUTIONS & WORST CASES: BRAND-NEW UNSEEN 24 FACES (Item 12) ================
+  B1_stock_srgb          Ink/GT[p10/p50/p90]=0.94/0.98/0.99  WoB/BoW[p50/p90/p99]=1.04/1.10/1.16  PhCV[p90/p99]= 5.1/12.0%  CArea[p10/p50]=1.00/1.00  HoleLostGlyphs=0
+      worst counter glyph: unseen_c059_bold gid=66@10ppem (holes 2->2, area_ratio=1.0000)
+  B2_stock_slight_srgb   Ink/GT[p10/p50/p90]=0.94/0.99/1.04  WoB/BoW[p50/p90/p99]=1.04/1.10/1.17  PhCV[p90/p99]= 4.9/11.3%  CArea[p10/p50]=0.80/1.00  HoleLostGlyphs=65
+      worst counter glyph: unseen_c059_bold gid=84@14ppem (holes 1->0, area_ratio=0.0000)
+  A4_shipping_coretext   Ink/GT[p10/p50/p90]=0.89/0.94/1.00  WoB/BoW[p50/p90/p99]=1.41/1.86/2.32  PhCV[p90/p99]= 7.0/14.5%  CArea[p10/p50]=0.00/1.03  HoleLostGlyphs=221
+      worst counter glyph: unseen_c059_bold gid=84@14ppem (holes 1->0, area_ratio=0.0000)
+  A5a_pr13_encoded       Ink/GT[p10/p50/p90]=1.06/1.12/1.21  WoB/BoW[p50/p90/p99]=1.21/1.37/1.75  PhCV[p90/p99]= 3.3/10.2%  CArea[p10/p50]=0.75/0.93  HoleLostGlyphs=19
+      worst counter glyph: unseen_geist_mono_black gid=84@10ppem (holes 1->0, area_ratio=0.0000)
+  A6_pgoc_c2             Ink/GT[p10/p50/p90]=0.92/0.96/0.99  WoB/BoW[p50/p90/p99]=1.19/1.41/1.65  PhCV[p90/p99]= 6.5/14.0%  CArea[p10/p50]=0.68/1.00  HoleLostGlyphs=132
+      worst counter glyph: unseen_c059_bold gid=67@10ppem (holes 1->0, area_ratio=0.0000)
+  A7_pgoc_cont_y_c2      Ink/GT[p10/p50/p90]=0.92/0.97/1.04  WoB/BoW[p50/p90/p99]=1.19/1.38/1.65  PhCV[p90/p99]= 6.0/13.3%  CArea[p10/p50]=0.75/1.01  HoleLostGlyphs=126
+      worst counter glyph: unseen_c059_bold gid=84@14ppem (holes 1->0, area_ratio=0.0000)
+  A9_simple_hyd_c2       Ink/GT[p10/p50/p90]=0.91/0.96/0.98  WoB/BoW[p50/p90/p99]=1.19/1.41/1.66  PhCV[p90/p99]= 6.9/14.2%  CArea[p10/p50]=0.67/1.00  HoleLostGlyphs=141
+      worst counter glyph: unseen_c059_bold gid=67@10ppem (holes 1->0, area_ratio=0.0000)
+  A8_g3_ref_opt_c2       Ink/GT[p10/p50/p90]=0.93/0.96/0.98  WoB/BoW[p50/p90/p99]=1.19/1.41/1.65  PhCV[p90/p99]= 6.4/13.6%  CArea[p10/p50]=0.69/1.01  HoleLostGlyphs=136
+      worst counter glyph: unseen_c059_bold gid=67@10ppem (holes 1->0, area_ratio=0.0000)
+
+  Paired Glyph Discrepancy |G4_PGOC - G3_Oracle| (n=3072 glyphs):
+    |Δ(Ink/GT)| : p50=0.0154, p90=0.0428, p99=0.0975, max=0.1642
+    |Δ(dx_px)|  : p50=0.0168, p90=0.0468, p99=0.1018, max=0.1711
+    |Δ(CArea)|  : p50=0.0000, p90=0.1428, p99=1.0333, max=12.0000
+    Worst glyph: unseen_noto_serif_tamil_reg gid=60@10ppem: G4 Ink/GT=0.8398 (dx=0.1292) vs G3 Ink/GT=1.0040 (dx=0.1914)
+[OK] Rendered charts/audited_factorial_unseen.png
+[OK] Rendered charts/audit_chromatic_deltaE.png
