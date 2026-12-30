@@ -9,6 +9,7 @@
  *   3. oled mode matches perceptual direction (darker BoW, restrained WoB)
  *   4. Zero double-correction when both cairo-clearstem & gtk4-clearstem are active
  *   5. Cairo vs GTK4 GPU mean edge parity across light, dark, and colored text
+ *   6. Stock mode keeps the full glyph coverage Cairo draws
  */
 
 #include <gtk/gtk.h>
@@ -270,7 +271,7 @@ static int verify_backend(const char *backend, int strict,
     fails++;
   }
 
-  /* 4. Zero double-correction: GTK4 atlas uses CAIRO_OPERATOR_SOURCE, so changing
+  /* 4. Zero double-correction: GTK4 atlas uses CAIRO_OPERATOR_ADD, so changing
    *    CLEARSTEM_CAIRO_GAMMA must NOT alter GTK4 GPU output at all! */
   if (fabs(g_nodbl.bow_ink - g_acc.bow_ink) > 0.001 ||
       fabs(g_nodbl.wob_ink - g_acc.wob_ink) > 0.001) {
@@ -295,6 +296,16 @@ static int verify_backend(const char *backend, int strict,
               backend, pairs[i].n, d_bow * 100.0, d_wob * 100.0, d_blue * 100.0);
       fails++;
     }
+  }
+
+  /* 6. Stock applies no correction, so the atlas must hold the same coverage
+   *    Cairo draws. The 4% above would hide edge pixels lost on upload. */
+  if (fabs(g_stock.bow_ink - c_stock.bow_ink) > 0.05 ||
+      fabs(g_stock.wob_ink - c_stock.wob_ink) > 0.05) {
+    fprintf(stderr, "FAIL: [%s] GTK4 stock glyph coverage differs from Cairo "
+                    "(BoW GTK %.3f vs Cairo %.3f, WoB GTK %.3f vs Cairo %.3f)\n",
+            backend, g_stock.bow_ink, c_stock.bow_ink, g_stock.wob_ink, c_stock.wob_ink);
+    fails++;
   }
   return fails;
 }

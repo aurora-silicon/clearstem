@@ -3,7 +3,7 @@
 
 pkgname=gtk4-clearstem
 pkgver=4.24.2
-pkgrel=1
+pkgrel=2
 epoch=1
 pkgdesc="GObject-based multi-platform GUI toolkit (Clearstem GSK GPU linear-light & perceptual text coverage)"
 url="https://github.com/aurora-silicon/clearstem"
