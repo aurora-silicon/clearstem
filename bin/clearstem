@@ -7,7 +7,8 @@ LEGACY_ENV_FILE="$HOME/.config/environment.d/10-macos-fonts.conf"
 PLASMA_ENV_FILE="$HOME/.config/plasma-workspace/env/10-clearstem.sh"
 HYPR_LUA="$HOME/.config/hypr/hyprland.lua"
 HYPR_CONF="$HOME/.config/hypr/clearstem.conf"
-QT_ENV=(QML_DISABLE_DISTANCEFIELD=1 QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough)
+QT_ENV=(QT_SCALE_FACTOR_ROUNDING_POLICY=PassThrough)
+LEGACY_QT_ENV=(QML_DISABLE_DISTANCEFIELD=1)
 
 usage() {
   cat <<'EOF'
@@ -107,9 +108,16 @@ apply_values() {
 
   # Hyprland Lua (Omarchy)
   if [[ -f "$HYPR_LUA" ]]; then
-    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" "${QT_ENV[@]}" <<'PY'
+    python3 - "$HYPR_LUA" "$ft_props" "$mode" "$ft_darken" "$ft_gamma" "$cairo_gamma" \
+      --qt "${QT_ENV[@]}" --legacy "${LEGACY_QT_ENV[@]}" <<'PY'
 import re, sys
 path, ft_props, mode, darken, ft_gamma, cairo_gamma = sys.argv[1:7]
+rest = sys.argv[7:]
+qt_idx = rest.index("--qt")
+legacy_idx = rest.index("--legacy")
+qt_pairs = [setting.split("=", 1) for setting in rest[qt_idx + 1 : legacy_idx]]
+legacy_pairs = [setting.split("=", 1) for setting in rest[legacy_idx + 1 :]]
+
 s = open(path, "r", encoding="utf-8").read()
 pairs = [
     ("FREETYPE_PROPERTIES", ft_props),
@@ -122,12 +130,12 @@ pairs = [
     ("FREETYPE_MACOS_GAMMA", ft_gamma),
     ("CAIRO_MACOS_GAMMA", cairo_gamma),
 ]
-qt_pairs = [setting.split("=", 1) for setting in sys.argv[7:]]
+remove_lines = {f'hl.env("{k}", "{v}")' for k, v in legacy_pairs}
 if mode == "stock":
-    generated = {f'hl.env("{k}", "{v}")' for k, v in qt_pairs}
-    s = "".join(line for line in s.splitlines(keepends=True) if line.strip() not in generated)
+    remove_lines |= {f'hl.env("{k}", "{v}")' for k, v in qt_pairs}
 else:
     pairs.extend(qt_pairs)
+s = "".join(line for line in s.splitlines(keepends=True) if line.strip() not in remove_lines)
 for k, v in pairs:
     pat = rf'hl\.env\("{k}",[^\n]*\)'
     rep = f'hl.env("{k}", "{v}")'
@@ -162,11 +170,13 @@ EOF
   # Live systemd user session environment (Wayland/X11 compositor-agnostic)
   if command -v systemctl >/dev/null 2>&1; then
     local qt_env=()
+    local unset_vars=("${LEGACY_QT_ENV[@]%%=*}")
     if [[ "$mode" == stock ]]; then
-      systemctl --user unset-environment "${QT_ENV[@]%%=*}" 2>/dev/null || true
+      unset_vars+=("${QT_ENV[@]%%=*}")
     else
       qt_env=("${QT_ENV[@]}")
     fi
+    systemctl --user unset-environment "${unset_vars[@]}" 2>/dev/null || true
     systemctl --user set-environment \
       "FREETYPE_PROPERTIES=$ft_props" \
       "CLEARSTEM_MODE=$mode" \
