@@ -87,6 +87,8 @@ prepare() {
 }
 
 build() {
+  # g-ir-scanner uses /usr/bin/env python3 and needs Arch's Python modules.
+  local -x PATH="/usr/bin:$PATH"
   local meson_options=(
     -D broadway-backend=true
     -D cloudproviders=enabled
